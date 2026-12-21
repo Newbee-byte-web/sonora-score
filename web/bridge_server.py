@@ -38,6 +38,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from auth_service import AuthError, AuthService, SESSION_TTL_SECONDS
+import engine_status
 import transcribe_job
 
 
@@ -46,7 +47,7 @@ JOBS_DIR = ROOT / "logs" / "web" / "jobs"
 UPLOAD_DIR = ROOT / "logs" / "web" / "uploads"
 DB_PATH = ROOT / "logs" / "web" / "sonora.sqlite3"
 SERVICE_NAME = "sonora-local-bridge"
-SERVICE_VERSION = "0.3.0"
+SERVICE_VERSION = "0.4.0"
 MODEL_ID = "transkun-2+beat-this"
 MAX_UPLOAD_BYTES = 320 * 1024 * 1024
 MAX_AUDIO_SECONDS = transcribe_job.MAX_DURATION_SECONDS
@@ -331,7 +332,7 @@ def _configured_extra_origins() -> set[str]:
 def make_handler(manager: JobManager, token: str, auth: AuthService, static_root: Path = ROOT,
                  static_enabled: bool = True):
     class Handler(BaseHTTPRequestHandler):
-        server_version = "SonoraApp/0.3"
+        server_version = "SonoraApp/0.4"
         protocol_version = "HTTP/1.1"
 
         def log_message(self, fmt, *args):
@@ -525,19 +526,19 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
                 return
 
             if path == "/api/v1/health":
-                self._json(200, {
+                engine_snapshot = engine_status.collect_engine_status()
+                modes = engine_snapshot["modes"]
+                payload = {
                     "ok": True, "serviceName": SERVICE_NAME, "version": SERVICE_VERSION,
-                    "engineReady": True, "models": [{
+                    "engineReady": any(mode.get("ready") for mode in modes), "models": [{
                         "id": MODEL_ID, "name": "Transkun 2 + Beat This!",
-                        "description": "本项目现有的本地 CPU 钢琴转谱流程",
+                        "description": "Sonora 本地桥接服务：同一连接下提供钢琴独奏与多乐器 / 混合音乐两种模式",
                         "durationMode": "raw+pedal",
                     }],
-                    "transcriptionModes": [
-                        {"id": "piano", "name": "钢琴独奏",
-                         "description": "Transkun 2 + Beat This!，保留踏板与钢琴细节"},
-                        {"id": "general", "name": "多乐器 / 混合音乐（实验）",
-                         "description": "HDEMUCS 去鼓后由 Basic Pitch 输出钢琴缩谱初稿"},
-                    ],
+                    "transcriptionModes": modes,
+                    "engineCache": engine_snapshot["cache"],
+                    "engineProbe": {"checkedAt": engine_snapshot["checkedAt"],
+                                    "method": engine_snapshot["probeMethod"]},
                     "limits": {"maxUploadBytes": MAX_UPLOAD_BYTES, "maxAudioSeconds": MAX_AUDIO_SECONDS,
                                "concurrency": 1, "maxActiveJobsPerUser": MAX_ACTIVE_JOBS_PER_USER,
                                "maxActiveJobsTotal": MAX_ACTIVE_JOBS_TOTAL},
@@ -546,14 +547,52 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
                                  "general_transcription"],
                     "activeJobs": manager.active_count(),
                     "authRequiredForJobs": True,
-                })
+                }
+                self._json(200, payload)
                 return
 
             if path == "/api/v1/models":
                 self._json(200, {"ok": True, "models": [{
                     "id": MODEL_ID, "name": "Transkun 2 + Beat This!",
-                    "description": "本项目现有的本地 CPU 钢琴转谱流程",
+                    "description": "Sonora 本地桥接服务：同一连接下提供钢琴独奏与多乐器 / 混合音乐两种模式",
                 }]})
+                return
+
+            if path == "/api/v1/engine/log":
+                user = self._require_user()
+                if not user:
+                    return
+                log_job = None
+                for job in manager.list(user, limit=20):
+                    rel = job.get("logFile")
+                    if not rel:
+                        continue
+                    candidate = (ROOT / rel).resolve()
+                    if not candidate.is_relative_to((ROOT / "logs" / "web" / "jobs").resolve()):
+                        continue
+                    if candidate.is_file():
+                        log_job = (job, candidate)
+                        break
+                if not log_job:
+                    self._error(404, "还没有可查看的转谱日志。先在工作台跑一次转谱，再回来查看。")
+                    return
+                job, log_path = log_job
+                try:
+                    size = log_path.stat().st_size
+                    with log_path.open("rb") as fh:
+                        if size > 16000:
+                            fh.seek(size - 16000)
+                        raw = fh.read()
+                    tail = raw.decode("utf-8", "replace")
+                except OSError as err:
+                    self._error(500, f"读取转谱日志失败：{err}")
+                    return
+                self._json(200, {
+                    "ok": True, "jobId": job.get("jobId"), "scoreId": job.get("scoreId"),
+                    "title": job.get("title"), "status": job.get("status"),
+                    "logFile": job.get("logFile"), "sizeBytes": size,
+                    "truncated": size > 16000, "tail": tail,
+                })
                 return
 
             if path == "/api/v1/jobs":

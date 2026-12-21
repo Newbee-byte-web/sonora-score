@@ -194,7 +194,11 @@ node --check web\app.js
   `web/transcription_general_test.py` **6/6**；`web/smoke_test.py` **83/83**、`web/home_section_test.py` **40/40**、
   `web/bridge_smoke_test.py` **26/26**、`tools/check_midi_export.py` **24/24**。
   报告 `logs/web/WORKBENCH_SECTION_VALIDATION.md`，截图 `33`–`41`。
-- **下一块建议：模型连接页**（现有文案仍写「只用 Transkun」，应补上工作台双模式与通用引擎说明；等用户确认后再动）。
+- **2026-12-21 下午迭代 1（已完成）：模型连接 → 转谱引擎页**。双模式卡（钢琴独奏 / 多乐器·混合音乐）、当前工作台模式标记、
+  `/api/v1/health` 的真实就绪探测（包 + 4 类权重、7/11 个检查项、缺失清单）、`engineCache` 占用、重新检测、
+  未登录可拦截的 `/api/v1/engine/log` 最近日志弹窗；`startTranscription` 在模式 `ready:false` 时前置拦截。
+  `web/engine_section_test.py` **49/49**，回归 smoke **83/83**、home **40/40**、workbench **57/57**、job_manager **12/12**。
+  报告待写 `logs/web/ITERATION1_ENGINE_ROOM_VALIDATION.md`。下一块可选建议：通用模式转谱报告/边界提示。
 
 ## 下一步（可选，不属于本轮）
 

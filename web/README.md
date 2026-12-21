@@ -8,6 +8,17 @@ Transkun + Beat This! → 量化谱面 → 卷帘 / 五线谱 / 简谱 → 保�
 
 > 当前是**本机使用版**，没有公网部署，没有 HTTPS 终止、邮件验证、找回密码或 OAuth；不要把服务直接暴露到公网。
 
+## 转谱引擎页（2026-12-21 下午，迭代 1）
+
+- 原“模型连接”入口升级为 **「转谱引擎」**（路由仍是 `#/connect`）：页面同时展示**钢琴独奏**与**多乐器 / 混合音乐（实验）**两张引擎卡，标明当前工作台模式、各引擎的模型/适用音频与关键依赖。
+- `GET /api/v1/health` 的 `transcriptionModes` 不再是只写文案：现在报告每个模式的 `ready` / `missing` / `requirements`，并新增 `engineCache`（4 类模型权重的文件就绪情况与字节数）和 `engineProbe` 检测时间。检测通过 `web/engine_status.py` 查已安装的包 + 已知权重文件，**不启动推理、不伪造在线**；空缓存或缺少权重时对应模式明确显示“缺少组件”。
+- “测试连接”仍只发一个真实健康检查；成功后逐模式显示 **已就绪 / 缺少组件 / 待检测**，结果写进 `state.connection.modes`。按钮在已连接后变为“重新检测”，状态显示服务版本、上次检测时间和 **450.5 MB / 4 个权重文件**（本机实测）。
+- 下方“模型缓存与本地诊断”列出 Transkun 2、Beat This!、HDEMUCS、Basic Pitch ONNX 各自的大小和位置标签（不回传本机绝对路径）；“查看最近转谱日志”通过需登录的 `GET /api/v1/engine/log` 打开当前账号最近一条有日志任务的尾部 16 KB。
+- 安全/边界：日志接口按当前账号过滤，别的账号仍返回 404；`startTranscription` 若发现当前工作台模式 `ready:false`，会在发 `POST /api/v1/jobs` 之前阻止并说明缺的组件，保留草稿并引导到转谱引擎页。`transcriptionMode` 仍是工作台的选择；`model` 固定 ID `transkun-2+beat-this` 作为整个本地服务的连接 ID，两个模式共用。
+- 模型连接页的旧文案“只用 Transkun / 账号后端尚未接入”已移除；`PROVIDERS`、服务 `/api/v1/models` 和页面提示统一说明现在是双模式服务。接口版本 **0.4.0**，`server_version=SonoraApp/0.4`。
+- 验收：新增 `web/engine_section_test.py` **49/49 PASS**（隔离 8877）：真实 health 两模式就绪 + 空缓存缺组件、零外露绝对路径、未登录日志 401、新账号日志 404、未检测→已就绪、重新检测、模式标记跟随、日志弹窗、390 单列、缺组件状态与作业前置拦截。回归 `smoke_test.py` **83/83**、`home_section_test.py` **40/40**、`workbench_section_test.py` **57/57**、`job_manager_test.py` **12/12**。
+  截图：`logs/web/49-engine-section-before-test.png`、`50-engine-section-ready.png`、`51-engine-section-mobile.png`；详见 `logs/web/ITERATION1_ENGINE_ROOM_VALIDATION.md`。
+
 ## 首页板块精修（2026-12-20）
 
 - 顶部导航整体略放大：高度 74→82px，品牌/导航字号与头像同步上调，桌面与 390px 仍无横溢。
@@ -84,7 +95,7 @@ $env:PYTHONUTF8='1'
 4. **导入音频**：点击/回车/拖放。接受 MP3 / WAV / FLAC / M4A / AAC / OGG / OGA / Opus / WMA / AIFF / AIF / AMR / WebM / MP4，上传上限 250 MB（服务 HTTP 上限 320 MB）。
    浏览器 WebAudio 能解码时显示时长、采样率、声道、波形与试听；提交前整理为 WAV。不能解码时保留原文件，服务用 `soundfile` 尝试。
 5. **草稿**：原始 Blob 进 IndexedDB，元数据进 localStorage；可改**谱名**，标题随草稿保存/恢复、也随上传表单发送。刷新后在谱库“继续转谱”。
-6. **模型连接**：默认 `Sonora 本地转谱服务` / `http://127.0.0.1:8765` / `transkun-2+beat-this`。测试连接发真实 `GET /api/v1/health`；密钥只在当前标签页 `sessionStorage['sonora.apiKey']`。
+6. **转谱引擎**：默认 `Sonora 本地转谱服务` / `http://127.0.0.1:8765` / `transkun-2+beat-this`（这是服务连接 ID，不是模式）。测试连接发真实 `GET /api/v1/health`，逐模式显示 `ready`；密钥只在当前标签页 `sessionStorage['sonora.apiKey']`。
 7. **转谱**：`POST /api/v1/jobs`（需登录账号 Cookie）→ 真实阶段：准备 → Transkun → Beat This! → 结构/量化 → 卷帘 → 五线谱 → MIDI → 页面。进度面板刷新后续跟同一 `jobId`。
    - **取消**：正在跑或已排队的任务都能从面板“取消转谱 → 确认取消”；正在跑的模型子进程会被中止，不发布 player/MIDI，草稿保留。
    - **失败**：显示可读原因 + “再试一次 / 收起并保留草稿”。401/404 有单独提示（登录过期或作业记录丢失）。
@@ -115,10 +126,12 @@ $env:PYTHONUTF8='1'
 | [app.js](app.js) | hash 路由、账号、音频解码、草稿/标题、API 连接、转谱模式、作业轮询/取消、谱库同步/删除、首页翻转卡、工作台试听播放器与“我的谱子” |
 | [auth_service.py](auth_service.py) | SQLite 账号、PBKDF2、哈希会话、按用户谱库、限流与输入校验 |
 | [bridge_server.py](bridge_server.py) | 同源静态 + 账号/谱库 API + 转谱 API + job 恢复/取消/优雅停止 |
+| [engine_status.py](engine_status.py) | 不导入模型的就绪探测：已安装包 + Transkun/Beat This!/HDEMUCS/Basic Pitch 权重文件；输出每模式 `ready/missing/requirements` 与缓存字节数 |
 | [transcribe_job.py](transcribe_job.py) | 真实转谱流水线与新曲目产物（不覆盖 clean01 / 正式页） |
 | [smoke_test.py](smoke_test.py) | 浏览器 UI 全流程（模拟转谱 API，真实账号/核验/同步/删除）；最近 **83/83** |
 | [home_section_test.py](home_section_test.py) | 首页板块验收：导航放大、悬停意图 3D 翻转、头像“我的谱子”空态/同步/删除/移动/reduced-motion；**40/40** |
 | [workbench_section_test.py](workbench_section_test.py) | 工作台验收：三块对齐、试听播放与飞音符、最新生成谱、模式切换、真实通用作业（中文标题）、390/reduced-motion；**57/57** |
+| [engine_section_test.py](engine_section_test.py) | 转谱引擎页验收：真实 health 就绪、空缓存缺权重、缓存占用、未登录/无日志边界、详情/重新检测、日志弹窗、模式拦截、390；**49/49** |
 | [transcription_general_test.py](transcription_general_test.py) | 通用转谱鲁棒性：短片段不规则 Beat This! 拍位→近似4/4回退、正常拍位路径、未知模式拒绝；**6/6** |
 | [bridge_smoke_test.py](bridge_smoke_test.py) | 真实浏览器→账号→桥接→Transkun→新 player 端到端；最近 **26/26** |
 | [auth_smoke_test.py](auth_smoke_test.py) | SQLite/API 安全与多用户隔离、Hash 落库、限流；最近 **34/34** |

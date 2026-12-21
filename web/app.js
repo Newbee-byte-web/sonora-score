@@ -39,7 +39,9 @@
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-9.5v.2"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v6m4-6v6"/>',
     outer: '<path d="M14 4h6v6M20 4 11 13M10 5H5v14h14v-5"/>',
-    key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9 2 2-2 2 2 2-2 2-2-2-2 2"/>'
+    key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9 2 2-2 2 2 2-2 2-2-2-2 2"/>',
+    refresh: '<path d="M20 5v5h-5M4 19v-5h5"/><path d="M6.1 8.7A7 7 0 0 1 19 9M17.9 15.3A7 7 0 0 1 5 15"/>',
+    fileText: '<path d="M6 3h8l4 4v14H6zM14 3v5h5M9 13h6M9 17h6"/>'
   };
 
   function icon(name, cls = 'icon') {
@@ -78,13 +80,25 @@
   const PROVIDERS = {
     'local-bridge': {
       title: 'Sonora 本地转谱服务', short: '本地转谱', badge: '推荐',
-      desc: '连接本机运行的转谱服务，使用当前 Transkun 2 + Beat This! 流程处理音频。',
+      desc: '连接本机运行的 Sonora 转谱服务：同一连接下使用钢琴独奏或多乐器 / 混合音乐模式。',
       baseUrl: 'http://127.0.0.1:8765', model: 'transkun-2+beat-this'
     },
     custom: {
       title: '自定义转谱 API', short: '自定义 API', badge: '可扩展',
       desc: '任何实现同一套作业协议的服务都可以接入：填写 Base URL、密钥和模型 ID。',
       baseUrl: '', model: ''
+    }
+  };
+  const ENGINE_META = {
+    piano: {
+      index: '01', name: '钢琴独奏', badge: '默认 · 更精细', engine: 'Transkun 2 + Beat This!',
+      description: 'Transkun 2 识别钢琴音符，Beat This! 估计节拍；保留踏板与钢琴细节，量化到五线谱、卷帘与 MIDI。',
+      bestFor: '清晰的钢琴独奏录音'
+    },
+    general: {
+      index: '02', name: '多乐器 / 混合音乐（实验）', badge: '实验 · 多乐器', engine: 'HDEMUCS + Basic Pitch ONNX',
+      description: 'HDEMUCS 先分离鼓点，再由 Basic Pitch ONNX 做乐器无关的音高识别；输出钢琴缩谱初稿。',
+      bestFor: '人声、吉他、弦乐、乐队等非钢琴音频'
     }
   };
 
@@ -357,7 +371,7 @@
     }
     root.hidden = false;
     const user = currentAccount();
-    const links = [['/', '首页', 'home'], ['/app', '工作台', 'wave'], ['/library', '谱库', 'library'], ['/connect', '模型连接', 'link']];
+    const links = [['/', '首页', 'home'], ['/app', '工作台', 'wave'], ['/library', '谱库', 'library'], ['/connect', '转谱引擎', 'link']];
     const linkHtml = links.map(([href, label, ico]) => {
       const active = path === href || (href === '/library' && path === '/my-scores');
       const current = path === href ? 'aria-current="page"' : active ? 'aria-current="location"' : '';
@@ -488,14 +502,31 @@
     el.classList.add('show');
   }
 
+  function storedEngineModes() {
+    const c = state.connection;
+    return c && Array.isArray(c.modes) ? c.modes.filter(m => m && typeof m.id === 'string') : [];
+  }
+
+  function selectedModeIssue() {
+    const probe = storedEngineModes().find(m => m.id === selectedTranscriptionMode());
+    if (!probe || probe.ready !== false) return '';
+    const missing = Array.isArray(probe.missing) && probe.missing.length ? probe.missing.join('、') : '必要的模型组件';
+    return `当前模式缺少组件：${missing}`;
+  }
+
   function connectionSummary() {
     const c = state.connection;
     if (c && c.status === 'connected') {
-      return { connected: true, title: '已连接模型', detail: `${PROVIDERS[c.provider]?.title || c.provider} · ${c.model || '—'}`, statusClass: '', orbClass: 'status-orb', orbLabel: 'ONLINE' };
+      const modes = storedEngineModes();
+      const readyCount = modes.filter(m => m.ready === true).length;
+      const detail = modes.length
+        ? `转谱服务在线 · ${readyCount}/${modes.length} 个模式已就绪`
+        : `${PROVIDERS[c.provider]?.title || c.provider} · ${c.model || '—'}`;
+      return { connected: true, title: '已连接模型', detail, statusClass: '', orbClass: 'status-orb', orbLabel: 'ONLINE' };
     }
-    if (c && c.status === 'saved') return { connected: false, title: '配置已保存', detail: '尚未测试连接。前往模型连接点一下测试。', statusClass: 'saved', orbClass: 'status-orb off', orbLabel: 'SAVED' };
+    if (c && c.status === 'saved') return { connected: false, title: '配置已保存', detail: '尚未测试连接。前往转谱引擎点一下“重新检测”。', statusClass: 'saved', orbClass: 'status-orb off', orbLabel: 'SAVED' };
     if (c && c.status === 'error') return { connected: false, title: '连接未通过', detail: c.error || '请检查地址与本地服务。', statusClass: 'error', orbClass: 'status-orb off', orbLabel: 'OFFLINE' };
-    return { connected: false, title: '尚未连接模型', detail: '连接转谱 API 后，就能把导入的音频交给模型。', statusClass: 'off', orbClass: 'status-orb off', orbLabel: 'OFFLINE' };
+    return { connected: false, title: '尚未连接模型', detail: '连接转谱引擎后，就能把导入的音频交给模型。', statusClass: 'off', orbClass: 'status-orb off', orbLabel: 'OFFLINE' };
   }
 
   function selectedTranscriptionMode() {
@@ -604,7 +635,7 @@
         <div class="file-cta-row">
           <button class="btn primary" type="button" data-action="start-transcribe">开始转谱 ${icon('arrow')}</button>
           <button class="btn" type="button" data-action="save-draft" ${saved ? 'disabled' : ''}>${saved ? '草稿已保存' : '保存草稿'}</button>
-          <span class="hint">${conn.connected ? '将使用 ' + esc(state.connection.model) : '还没有连接模型，先前往「模型连接」。'}</span>
+          <span class="hint">${conn.connected ? '将使用 ' + esc(state.connection.model) : '还没有连接转谱引擎，先前往「转谱引擎」。'}</span>
         </div>
       </div>
     </div>`;
@@ -648,7 +679,7 @@
       <div class="dashboard-layout">
         <section class="panel upload-panel reveal d1" aria-labelledby="uploadTitle"><div class="panel-head"><h2 id="uploadTitle">导入音频</h2><span>STEP 01 / UPLOAD</span></div>${uploadPanelHtml()}</section>
         <aside class="sidebar-stack reveal d2">
-          <section class="side-card panel"><div class="kicker"><span>MODEL LINK</span><span class="${conn.orbClass}">${conn.orbLabel}</span></div><div class="connector-row"><span class="connector-dot">${icon('link')}</span><div><strong>${esc(conn.title)}</strong><small>${esc(conn.detail)}</small></div></div><p>${conn.connected ? '连接已就绪。模型将读取你上传的音频，并返回可播放的乐谱结果。' : '连接转谱 API，下一步才能把音频交给模型。支持本地服务或你自己的兼容接口。'}</p><a class="btn ${conn.connected ? '' : 'gold'} wide" href="#/connect">${conn.connected ? '查看模型连接' : '去连接模型'} ${icon('arrow')}</a></section>
+          <section class="side-card panel"><div class="kicker"><span>TRANSCRIPTION ENGINE</span><span class="${conn.orbClass}">${conn.orbLabel}</span></div><div class="connector-row"><span class="connector-dot">${icon('link')}</span><div><strong>${esc(conn.title)}</strong><small>${esc(conn.detail)}</small></div></div><p>${conn.connected ? '连接已就绪。转谱引擎会按工作台选择的模式读取音频，并返回可播放的乐谱结果。' : '连接转谱引擎，下一步才能把音频交给模型。支持本地服务或你自己的兼容接口。'}</p><a class="btn ${conn.connected ? '' : 'gold'} wide" href="#/connect">${conn.connected ? '查看转谱引擎' : '去配置引擎'} ${icon('arrow')}</a></section>
           <section class="side-card panel"><div class="kicker"><span>YOUR SOUND</span><span>♩ 83.33</span></div><h3>从声音到谱面，<br>一步都不会丢。</h3><div class="side-stat-row"><div class="mini-stat"><b>${visibleProjects(account).length}</b><span>张谱面</span></div><div class="mini-stat"><b>${state.drafts.filter(d => d.ownerEmail === account.email).length}</b><span>份草稿</span></div><div class="mini-stat"><b>2</b><span>种导出</span></div></div></section>
         </aside>
       </div>
@@ -688,6 +719,44 @@
     </div></div>`;
   }
 
+  function engineCardHtml(modeId) {
+    const meta = ENGINE_META[modeId];
+    const probe = storedEngineModes().find(m => m.id === modeId);
+    const ready = probe && typeof probe.ready === 'boolean' ? probe.ready : null;
+    const current = selectedTranscriptionMode() === modeId;
+    const stateClass = ready === true ? 'is-ok' : ready === false ? 'is-missing' : 'is-unknown';
+    const stateText = ready === true ? '已就绪' : ready === false ? '缺少组件' : '待检测';
+    const missing = Array.isArray(probe?.missing) ? probe.missing.filter(Boolean) : [];
+    const checks = Array.isArray(probe?.requirements) ? probe.requirements : [];
+    const passed = checks.filter(r => r && r.ready).length;
+    const checkList = checks.length ? `<details class="engine-checks"${ready === false ? ' open' : ''}><summary><span>就绪检查项</span><b>${passed}/${checks.length}</b></summary><ul>${checks.map(r => `<li class="${r.ready ? 'ok' : 'missing'}">${icon(r.ready ? 'check' : 'close')}<span>${esc(r.label)}</span>${r.kind === 'weight' && r.ready ? `<small>${esc(formatBytes(r.bytes))}</small>` : ''}</li>`).join('')}</ul></details>` : '';
+    return `<article class="engine-card engine-${modeId} ${current ? 'is-current' : ''} ${ready === true ? 'is-ready' : ready === false ? 'is-missing' : ''}" aria-label="${esc(probe?.name || meta.name)}引擎">
+      <div class="engine-card-top"><span class="engine-index">${meta.index}</span><span class="engine-state ${stateClass}"><i aria-hidden="true"></i>${stateText}</span></div>
+      <div class="engine-tag-row"><span class="tag ${modeId === 'piano' ? 'good' : ''}">${esc(probe?.badge || meta.badge)}</span>${current ? '<span class="engine-current">工作台当前选择</span>' : ''}</div>
+      <h2>${esc(probe?.name || meta.name)}</h2>
+      <p class="engine-name">${esc(probe?.engine || meta.engine)}</p>
+      <p class="engine-desc">${esc(probe?.description || meta.description)}</p>
+      <p class="engine-best"><span>适合</span>${esc(probe?.bestFor || meta.bestFor)}</p>
+      ${ready === false ? `<p class="engine-missing">缺少：${esc(missing.join('、') || '必要的模型组件')}</p>` : ''}
+      ${checkList}
+    </article>`;
+  }
+
+  function engineInventoryHtml() {
+    const c = state.connection;
+    const cache = c && c.status === 'connected' && c.engineCache ? c.engineCache : null;
+    const items = cache && Array.isArray(cache.items) ? cache.items : [];
+    const total = cache && Number.isFinite(Number(cache.totalBytes)) ? Number(cache.totalBytes) : null;
+    const found = items.filter(item => item && item.present).length;
+    const checkedAt = c?.engineProbe?.checkedAt || c?.lastTestedAt;
+    const rows = items.map(item => `<li class="${item.present ? 'ok' : 'missing'}"><span class="cache-dot" aria-hidden="true"></span><span class="cache-name">${esc(item.label)}<small>${esc(item.location || '')}</small></span><b>${item.present ? esc(formatBytes(item.bytes)) : '未缓存'}</b></li>`).join('');
+    return `<section class="engine-inventory panel reveal d3" aria-labelledby="engineInventoryTitle">
+      <div class="engine-inventory-head"><div><span class="eyebrow">MODEL CACHE &amp; DIAGNOSTICS</span><h2 id="engineInventoryTitle">模型缓存与本地诊断</h2><p>只统计 Sonora 使用的模型权重，不读取曲目内容。最近检测：${checkedAt ? esc(formatDate(checkedAt)) : '尚未进行'}。</p></div>${total === null ? '' : `<div class="engine-cache-total"><span>已检测到的权重</span><strong>${esc(formatBytes(total))}</strong><small>${found}/${items.length} 个文件就绪</small></div>`}</div>
+      ${rows ? `<ul class="engine-cache-list">${rows}</ul>` : '<p class="engine-inventory-empty">测试连接后，这里会显示四类模型权重的缓存占用，并判断两种模式是否都已就绪。</p>'}
+      <div class="engine-inventory-actions"><button class="btn ghost small" type="button" data-action="view-engine-log">${icon('fileText')}查看最近转谱日志</button><span>仅显示当前账号最近一条有日志的转谱任务</span><a class="text-link" href="API_CONTRACT.md" target="_blank" rel="noopener">接口约定</a></div>
+    </section>`;
+  }
+
   function connectHtml() {
     const c = state.connection || {};
     const provider = c.provider || 'local-bridge';
@@ -696,9 +765,14 @@
     const model = c.model ?? def.model;
     const apiKey = sessionStorage.getItem(API_KEY) || '';
     const status = connectionSummary();
+    const currentEngine = ENGINE_META[selectedTranscriptionMode()];
     const radios = Object.entries(PROVIDERS).map(([key, p]) => `<label class="provider-option ${key === provider ? 'selected' : ''}"><input type="radio" name="connProvider" value="${key}" ${key === provider ? 'checked' : ''}><span><strong>${esc(p.title)} <span class="tag ${key === 'local-bridge' ? 'good' : ''}">${esc(p.badge)}</span></strong><small>${esc(p.desc)}</small></span></label>`).join('');
     return `<div class="app-view route-in"><div class="app-main container">
-      <header class="app-header reveal"><div><span class="eyebrow">MODEL LINK · 模型连接</span><h1>带一位转谱引擎，<br>回到你的工作台。</h1><p>连接你的转谱服务。Sonora 当前提供本地服务适配器和自定义 API 适配器；所有设置仅保存在这个浏览器。</p></div><span class="header-note"><span class="dot-live"></span>浏览器端配置 · 后续接后端</span></header>
+      <header class="app-header reveal"><div><span class="eyebrow">ENGINE ROOM · 转谱引擎</span><h1>两位引擎，<br>各擅其长。</h1><p>钢琴独奏与多乐器模式共用同一个本地连接。先看哪种引擎就绪，再用适合这段声音的那一种；具体模式仍在工作台选择。</p></div><span class="header-note"><span class="dot-live"></span>当前工作台：${esc(currentEngine.name)}</span></header>
+      <section class="engine-section" aria-label="转谱引擎就绪状态">
+        <div class="engine-grid-head"><div><span class="eyebrow">CHECK THE ENGINE</span><h2>引擎就绪状态</h2></div><span>点下方“测试连接”读取；检测不会启动推理</span></div>
+        <div class="engine-grid">${engineCardHtml('piano')}${engineCardHtml('general')}</div>
+      </section>
       <div class="connect-layout">
         <section class="panel connect-intro reveal d1"><span class="tag ${provider === 'local-bridge' ? 'good' : ''}">${def.badge}</span><h2 style="margin-top:16px">连接步骤</h2><p>先把模型服务跑起来，再让 Sonora 找到它。</p><div class="provider-stack" role="radiogroup" aria-label="转谱服务类型">${radios}</div>
           <ol class="guide-list"><li>另开一个终端，在项目根目录运行 <code>.venv\\Scripts\\python.exe web\\bridge_server.py</code>（默认 <code>http://127.0.0.1:8765</code>）。任何实现同一协议的 API 也可以。</li><li>在右侧填写服务地址、访问密钥（如需要）和模型 ID。</li><li>点击“测试连接”。成功后，回到工作台导入音频并点击“开始转谱”，等待真实进度并保存进谱库。</li></ol>
@@ -707,13 +781,14 @@
         <section class="panel connect-form-panel reveal d2"><span class="eyebrow">CONNECTION</span><h2 style="margin-top:10px">连接配置</h2><p>填写服务信息并测试。密钥只放在当前标签页会话，不会写进账号或 localStorage。</p>
           <form id="connectForm" class="form-stack" novalidate>
             <div class="form-row"><div class="field"><label for="connBase">Base URL</label><div class="input-wrap">${icon('link', 'field-icon')}<input id="connBase" name="baseUrl" type="url" spincheck="false" placeholder="http://127.0.0.1:8765" value="${esc(base)}" required></div></div><div class="field"><label for="connKey">API 密钥 <span class="muted" style="font-weight:400">（可选）</span></label><div class="input-wrap">${icon('key', 'field-icon')}<input id="connKey" name="apiKey" type="password" autocomplete="off" placeholder="本地服务可留空" value="${esc(apiKey)}"></div></div></div>
-            <div class="field" style="margin-top:15px"><label for="connModel">模型 ID</label><div class="input-wrap">${icon('spark', 'field-icon')}<input id="connModel" name="model" type="text" list="modelOptions" value="${esc(model)}" placeholder="transkun-2+beat-this"><datalist id="modelOptions"><option value="transkun-2+beat-this">Transkun 2 + Beat This!</option><option value="piano-transcription">钢琴转谱 · 自定义</option></datalist></div><span class="hint">本地桥接使用当前流程：Transkun 2（钢琴转谱）+ Beat This!（节拍）。</span></div>
-            <div class="form-actions"><button class="btn primary" type="submit">测试连接 ${icon('link')}</button><button class="btn" type="button" data-action="save-connection">保存配置</button><span class="result" id="connResult" role="status"></span>${state.connection?.status === 'connected' ? `<button class="btn ghost danger" type="button" data-action="disconnect">断开</button>` : ''}</div>
+            <div class="field" style="margin-top:15px"><label for="connModel">服务模型 ID</label><div class="input-wrap">${icon('spark', 'field-icon')}<input id="connModel" name="model" type="text" list="modelOptions" value="${esc(model)}" placeholder="transkun-2+beat-this"><datalist id="modelOptions"><option value="transkun-2+beat-this">Sonora 本地桥接（钢琴 + 通用）</option></datalist></div><span class="hint">这是连接 ID，不是转谱模式：钢琴独奏与多乐器模式共用 <code>transkun-2+beat-this</code>，模式在工作台选择。</span></div>
+            <div class="form-actions"><button class="btn primary" type="submit">${state.connection?.status === 'connected' ? `重新检测 ${icon('refresh')}` : `测试连接 ${icon('link')}`}</button><button class="btn" type="button" data-action="save-connection">保存配置</button><span class="result" id="connResult" role="status"></span>${state.connection?.status === 'connected' ? `<button class="btn ghost danger" type="button" data-action="disconnect">断开</button>` : ''}</div>
           </form>
           <div class="connect-status ${status.connected ? '' : 'off'}"><span class="status-glyph">${icon(status.connected ? 'check' : 'link')}</span><div><strong>${esc(status.title)}${status.connected ? ' · ' + esc(state.connection.model || '') : ''}</strong><p>${esc(status.detail)}${state.connection?.lastTestedAt ? ' · ' + esc(formatDate(state.connection.lastTestedAt)) : ''}</p></div></div>
-          <div class="notice">本地桥接只监听 127.0.0.1，使用本机 CPU 做 Transkun + Beat This! 转谱，一次跑一个任务。测试连接会发真实的 <code>GET /api/v1/health</code> 请求；未启动服务时会明确报错，不会伪造在线状态。账号后端仍未接入。</div>
+          <div class="notice">本地桥接只监听 127.0.0.1，使用本机 CPU、一次跑一个任务。测试连接会发真实的 <code>GET /api/v1/health</code>，读取两种模式各自的关键依赖与权重状态；未启动服务时会明确报错，不会伪造在线状态。</div>
         </section>
       </div>
+      ${engineInventoryHtml()}
     </div></div>`;
   }
 
@@ -751,7 +826,7 @@
     else if (path === '/app') { html = dashboardHtml(account); title = '工作台 · Sonora 声谱'; }
     else if (path === '/library') { html = libraryHtml(account); title = '谱库 · Sonora 声谱'; }
     else if (path === '/my-scores') { html = myScoresHtml(account); title = '我的谱子 · Sonora 声谱'; }
-    else if (path === '/connect') { html = connectHtml(); title = '模型连接 · Sonora 声谱'; }
+    else if (path === '/connect') { html = connectHtml(); title = '转谱引擎 · Sonora 声谱'; }
     else html = notFoundHtml();
     view.innerHTML = html;
     document.title = title;
@@ -820,9 +895,9 @@
     const conn = connectionSummary();
     openModal(`<div class="modal-head"><div><span class="eyebrow">PROFILE</span><h2>个人信息</h2></div></div>
       <div class="profile-hero">${avatar(a, 'large')}<div><h3>${esc(a.name)}</h3><p>${esc(a.email)}</p><span class="tag" style="margin-top:8px">本地服务账号</span></div></div>
-      <div class="profile-fields"><div class="profile-field"><span>账号类型</span><b>Sonora 本地服务 · SQLite</b></div><div class="profile-field"><span>当前套餐</span><b>${esc(a.plan || '探索者')}</b></div><div class="profile-field"><span>加入时间</span><b>${esc(formatDate(a.createdAt))}</b></div><div class="profile-field"><span>已保存内容</span><b>${visibleProjects(a).length} 张谱 · ${state.drafts.filter(d => d.ownerEmail === a.email).length} 份草稿</b></div><div class="profile-field" style="grid-column:1/-1"><span>模型连接</span><b>${esc(conn.title)}${conn.connected ? ' · ' + esc(state.connection.model || '') : ''}</b></div></div>
+      <div class="profile-fields"><div class="profile-field"><span>账号类型</span><b>Sonora 本地服务 · SQLite</b></div><div class="profile-field"><span>当前套餐</span><b>${esc(a.plan || '探索者')}</b></div><div class="profile-field"><span>加入时间</span><b>${esc(formatDate(a.createdAt))}</b></div><div class="profile-field"><span>已保存内容</span><b>${visibleProjects(a).length} 张谱 · ${state.drafts.filter(d => d.ownerEmail === a.email).length} 份草稿</b></div><div class="profile-field" style="grid-column:1/-1"><span>转谱引擎</span><b>${esc(conn.title)}${conn.connected ? ' · ' + esc(state.connection.model || '') : ''}</b></div></div>
       <p class="modal-copy" style="margin-top:17px">账号资料与已完成谱库由本机 Sonora 服务保存；密码只保存 PBKDF2-SHA256 摘要，浏览器保存 HttpOnly 会话 Cookie。头像由姓名自动生成。</p>
-      <div class="modal-actions"><a class="btn ghost" href="#/connect">模型连接</a><button class="btn" type="button" data-action="open-switch">切换账号</button><button class="btn ghost danger" type="button" data-action="logout">退出登录</button></div>`);
+      <div class="modal-actions"><a class="btn ghost" href="#/connect">转谱引擎</a><button class="btn" type="button" data-action="open-switch">切换账号</button><button class="btn ghost danger" type="button" data-action="logout">退出登录</button></div>`);
   }
 
   function hasActiveJob() {
@@ -1245,6 +1320,38 @@
   }
 
   /* ---------- API connection ---------- */
+  function normaliseServiceModes(body) {
+    const raw = body && Array.isArray(body.transcriptionModes) ? body.transcriptionModes : [];
+    const seen = new Set();
+    return raw.filter(mode => mode && typeof mode.id === 'string' && !seen.has(mode.id) && seen.add(mode.id)).map(mode => {
+      const meta = ENGINE_META[mode.id] || {};
+      const requirements = Array.isArray(mode.requirements) ? mode.requirements.filter(r => r && typeof r === 'object').map(r => ({
+        kind: String(r.kind || ''), id: String(r.id || ''), label: String(r.label || r.id || ''),
+        ready: r.ready === true, bytes: Number.isFinite(Number(r.bytes)) ? Number(r.bytes) : 0
+      })).filter(r => r.label).slice(0, 30) : [];
+      return {
+        id: mode.id, name: String(mode.name || meta.name || mode.id),
+        engine: String(mode.engine || meta.engine || ''), badge: String(mode.badge || meta.badge || ''),
+        bestFor: String(mode.bestFor || meta.bestFor || ''), description: String(mode.description || meta.description || ''),
+        ready: typeof mode.ready === 'boolean' ? mode.ready : null,
+        missing: Array.isArray(mode.missing) ? mode.missing.map(String).filter(Boolean).slice(0, 20) : [],
+        requirements
+      };
+    }).slice(0, 12);
+  }
+
+  function normaliseEngineCache(cache) {
+    if (!cache || typeof cache !== 'object') return null;
+    const rawItems = Array.isArray(cache.items) ? cache.items : [];
+    const items = rawItems.filter(item => item && typeof item === 'object').map(item => ({
+      id: String(item.id || ''), label: String(item.label || item.id || ''),
+      location: String(item.location || ''), present: item.present === true,
+      bytes: Number.isFinite(Number(item.bytes)) ? Number(item.bytes) : 0
+    })).filter(item => item.label).slice(0, 20);
+    const totalBytes = Number.isFinite(Number(cache.totalBytes)) ? Number(cache.totalBytes) : items.reduce((sum, item) => sum + (item.present ? item.bytes : 0), 0);
+    return { label: String(cache.label || '本地模型权重缓存'), totalBytes, items };
+  }
+
   function readConnectForm(form) {
     const data = new FormData(form);
     return {
@@ -1282,13 +1389,32 @@
       const serviceModels = Array.isArray(body.models) ? body.models : [];
       const ids = serviceModels.map(m => typeof m === 'string' ? m : m.id).filter(Boolean);
       if (ids.length && !ids.includes(c.model)) throw new Error('服务未提供这个模型：' + c.model);
+      const serviceModes = normaliseServiceModes(body);
+      const hasModeInfo = serviceModes.some(mode => typeof mode.ready === 'boolean');
+      const readyCount = serviceModes.filter(mode => mode.ready === true).length;
+      const modeMessage = !serviceModes.length
+        ? '连接成功 · 服务未报告分模式就绪状态'
+        : !hasModeInfo ? '已连接 · 服务未报告分模式就绪状态'
+          : `${readyCount}/${serviceModes.length} 个模式已就绪${readyCount === serviceModes.length ? ' · 可以开始转谱' : readyCount ? ' · 其余模式缺少组件' : ' · 请查看缺少的组件'}`;
+      const probeAt = body.engineProbe && typeof body.engineProbe.checkedAt === 'string' ? body.engineProbe.checkedAt : null;
+      const hasProbe = Boolean(probeAt || (body.engineProbe && typeof body.engineProbe.method === 'string'));
       state.connection = { provider: c.provider, baseUrl: base, model: c.model, status: 'connected',
-        lastTestedAt: new Date().toISOString(), serviceName: body.serviceName || body.name || '', availableModels: ids };
+        lastTestedAt: new Date().toISOString(), serviceName: body.serviceName || body.name || '', availableModels: ids,
+        version: body.version || '', modes: serviceModes, engineReady: body.engineReady === true,
+        engineCache: normaliseEngineCache(body.engineCache),
+        engineProbe: hasProbe ? { checkedAt: probeAt, method: body.engineProbe?.method || '' } : null };
       sessionStorage.setItem(API_KEY, c.apiKey); saveState();
-      toast('连接成功 · ' + c.model); renderRoute();
+      toast(modeMessage.startsWith('连接成功') ? modeMessage : '连接成功 · ' + modeMessage);
+      renderRoute();
+      const afterSuccess = $('#connResult');
+      if (afterSuccess) {
+        afterSuccess.className = 'result ' + (hasModeInfo && readyCount < serviceModes.length ? 'err' : 'ok');
+        afterSuccess.textContent = modeMessage;
+      }
     } catch (err) {
       const msg = err.name === 'AbortError' ? '连接超时（6.5 秒）。本地服务启动了吗？' : (err.message || '连接失败');
-      state.connection = { provider: c.provider, baseUrl: base, model: c.model, status: 'error', error: msg, lastTestedAt: new Date().toISOString() };
+      state.connection = { provider: c.provider, baseUrl: base, model: c.model, status: 'error', error: msg,
+        lastTestedAt: new Date().toISOString(), modes: [], engineCache: null, engineProbe: null };
       sessionStorage.setItem(API_KEY, c.apiKey); saveState(); renderRoute();
       const after = $('#connResult'); if (after) { after.className = 'result err'; after.textContent = msg; }
     } finally { clearTimeout(timer); connectionBusy = false; }
@@ -1297,14 +1423,29 @@
     const c = readConnectForm(form);
     let base;
     try { base = validateConnectionInput(c); } catch (err) { const r = $('#connResult'); r.className = 'result err'; r.textContent = err.message; return; }
-    state.connection = { provider: c.provider, baseUrl: base, model: c.model, status: 'saved', lastTestedAt: null };
+    state.connection = { provider: c.provider, baseUrl: base, model: c.model, status: 'saved', lastTestedAt: null,
+      modes: [], engineCache: null, engineProbe: null };
     sessionStorage.setItem(API_KEY, c.apiKey); saveState(); renderRoute(); toast('配置已保存，尚未测试连接');
   }
   function disconnectApi() {
     if (state.activeJob && ['preparing', 'queued', 'processing'].includes(state.activeJob.status)) {
       toast('转谱任务还在进行，完成后再断开连接。', 'error'); return;
     }
-    state.connection = null; sessionStorage.removeItem(API_KEY); saveState(); renderRoute(); toast('已断开模型连接');
+    state.connection = null; sessionStorage.removeItem(API_KEY); saveState(); renderRoute(); toast('已断开转谱引擎');
+  }
+  async function viewLatestTranscriptionLog() {
+    try {
+      const res = await fetch('/api/v1/engine/log', { headers: jobRequestHeaders(), credentials: 'include' });
+      const payload = await res.json().catch(() => null);
+      if (!res.ok || !payload || !payload.ok) throw new Error(payload?.error || `读取日志失败（HTTP ${res.status}）`);
+      const meta = [payload.title, payload.status, payload.jobId].filter(Boolean).map(esc).join(' · ');
+      const truncatedNote = payload.truncated
+        ? `仅显示最后 16 KB（文件共 ${formatBytes(payload.sizeBytes)}）。`
+        : `共 ${formatBytes(payload.sizeBytes)}。`;
+      openModal(`<div class="modal-head"><div><span class="eyebrow">ENGINE DIAGNOSTICS</span><h2>最近转谱日志</h2></div></div><p class="modal-copy">${meta || '最近任务'}</p><pre class="engine-log-pre" tabindex="0" aria-label="最近转谱日志">${esc(payload.tail || '')}</pre><p class="engine-log-note">${esc(truncatedNote)} 仅显示当前账号的最近一条有日志任务，不会读取其他账号的记录。</p><div class="modal-actions"><button class="btn primary" type="button" data-action="close-modal">关闭</button></div>`);
+    } catch (err) {
+      toast(err.message || '无法读取转谱日志。', 'error');
+    }
   }
   function discardDraftMemory() {
     if (draft && draft.url) URL.revokeObjectURL(draft.url);
@@ -1472,7 +1613,13 @@
     const account = currentAccount();
     if (!conn || conn.status !== 'connected' || !account) {
       if (account && !draft.id) await saveCurrentDraft(true);
-      toast('还没有连接模型。先前往模型连接，音频已保存为草稿。', 'error');
+      toast('还没有连接转谱引擎。先前往转谱引擎，音频已保存为草稿。', 'error');
+      go('/connect'); return;
+    }
+    const modeIssue = selectedModeIssue();
+    if (modeIssue) {
+      if (!draft.id) await saveCurrentDraft(true);
+      toast(modeIssue + '。请到转谱引擎查看需要补上的组件。', 'error');
       go('/connect'); return;
     }
     if (!draft.id) await saveCurrentDraft(true);
@@ -1629,6 +1776,7 @@
       if (action === 'confirm-delete-project') { deleteProject(actionEl.dataset.id || ''); return; }
       if (action === 'save-connection') { const f = $('#connectForm'); if (f) saveConnectionDraft(f); return; }
       if (action === 'disconnect') { disconnectApi(); return; }
+      if (action === 'view-engine-log') { viewLatestTranscriptionLog(); return; }
     }
     if (event.target.classList && event.target.classList.contains('modal-backdrop')) { closeModal(); return; }
     if (!event.target.closest('#navAccount')) closeAccountMenu();

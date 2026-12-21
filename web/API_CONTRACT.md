@@ -1,9 +1,9 @@
-# Sonora 本机服务 API 约定 v0.3（已实现本地版）
+# Sonora 本机服务 API 约定 v0.4（已实现本地版）
 
 > 实现：`web/bridge_server.py` + `web/auth_service.py` + `web/transcribe_job.py`。
 > 默认 `http://127.0.0.1:8765`，只监听回环地址；**本机个人版，不是公网生产 API**。
 > 同一个源同时提供 `/web/`、`/dist/` 静态文件、账号/谱库和转谱作业。
-> 前端默认模型：`transkun-2+beat-this`（现有 Transkun V2 + Beat This! 钢琴转谱流程）。
+> 前端默认服务 ID：`transkun-2+beat-this`（标识整个本地桥接服务；实际模式由工作台 `transcriptionMode` 选择）。
 
 ## 0. 通用约定
 
@@ -27,7 +27,7 @@
   每账号同时最多 3 个、整机最多 12 个 `queued/processing` 任务（超过返回 400）。启动时清理无主/终态的 upload 临时文件。
 - 路径只由服务端生成：`scoreId=web_…`、`jobId=job_…`；上传文件名先取 basename。静态只开放 `/web/`、`/dist/`。
 
-## 1. 健康检查与模型
+## 1. 健康检查、模型与引擎就绪
 
 ```http
 GET /api/v1/health
@@ -41,18 +41,40 @@ HTTP 200：
 {
   "ok": true,
   "serviceName": "sonora-local-bridge",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "engineReady": true,
   "models": [
     { "id": "transkun-2+beat-this", "name": "Transkun 2 + Beat This!",
-      "description": "本项目现有的本地 CPU 钢琴转谱流程", "durationMode": "raw+pedal" }
+      "description": "Sonora 本地桥接服务：同一连接下提供钢琴独奏与多乐器 / 混合音乐两种模式",
+      "durationMode": "raw+pedal" }
   ],
   "transcriptionModes": [
-    { "id": "piano", "name": "钢琴独奏",
-      "description": "Transkun 2 + Beat This!，保留踏板与钢琴细节" },
-    { "id": "general", "name": "多乐器 / 混合音乐（实验）",
-      "description": "HDEMUCS 去鼓后由 Basic Pitch 输出钢琴缩谱初稿" }
+    { "id": "piano", "name": "钢琴独奏", "badge": "默认 · 更精细",
+      "engine": "Transkun 2 + Beat This!", "bestFor": "清晰的钢琴独奏录音",
+      "description": "Transkun 2 识别钢琴音符，Beat This! 估计节拍；保留踏板与钢琴细节，量化到五线谱、卷帘与 MIDI。",
+      "ready": true, "missing": [],
+      "requirements": [
+        { "kind": "package", "id": "torch", "label": "PyTorch", "ready": true },
+        { "kind": "weight", "id": "transkun_weights", "label": "Transkun 2 权重", "ready": true, "bytes": 56408978 }
+      ] },
+    { "id": "general", "name": "多乐器 / 混合音乐（实验）", "badge": "实验 · 多乐器",
+      "engine": "HDEMUCS + Basic Pitch ONNX", "bestFor": "人声、吉他、弦乐、乐队等非钢琴音频",
+      "description": "HDEMUCS 先分离鼓点，再由 Basic Pitch ONNX 做乐器无关的音高识别；输出钢琴缩谱初稿。",
+      "ready": true, "missing": [],
+      "requirements": [
+        { "kind": "package", "id": "onnxruntime", "label": "ONNX Runtime", "ready": true },
+        { "kind": "weight", "id": "hdemucs_weights", "label": "HDEMUCS 去鼓权重", "ready": true, "bytes": 334697255 }
+      ] }
   ],
+  "engineCache": {
+    "label": "本地模型权重缓存", "totalBytes": 472394818,
+    "items": [
+      { "id": "transkun_weights", "label": "Transkun 2 权重", "location": "Transkun 包内默认权重",
+        "present": true, "bytes": 56408978 }
+    ]
+  },
+  "engineProbe": { "checkedAt": "2026-12-21T15:42:04",
+                   "method": "local package + weight-file check (no inference started)" },
   "limits": { "maxUploadBytes": 335544320, "maxAudioSeconds": 900.0, "concurrency": 1,
               "maxActiveJobsPerUser": 3, "maxActiveJobsTotal": 12 },
   "features": ["accounts", "scores_sync", "audio_upload", "background_jobs",
@@ -66,8 +88,29 @@ HTTP 200：
 - 前端要求 `ok:true`、HTTP 200，并在 `models` 非空时要求填写的模型 ID 在列表中；超时 6.5s。
 - 另有 `GET /api/v1/models` → `{ok:true, models:[…]}`。
 - `activeJobs` = 当前内存中 `queued` + `processing` 数量。
-- `transcriptionModes` 是工作台「转谱模式」的选择项。`model` 仍标识本地桥接服务；
-  引擎由每次新建作业时的 `transcriptionMode` 决定（缺省 `piano`，兼容旧客户端）。
+- `models` 仍只有服务连接 ID `transkun-2+beat-this`，它**不代表只能做钢琴**；真正的模式是 `transcriptionMode`（缺省 `piano`，兼容旧客户端）。两个模式共用同一个连接 ID、同一个 `/api/v1/jobs` 与 `model` 字段。
+- `transcriptionModes` 稳定顺序为 `piano` → `general`，每项有 `ready`（布尔，非字符串）、`missing`（用户可读的缺项名数组）、`requirements`（`kind: package|weight`，`ready`，权重还带 `bytes`）、`engine/badge/bestFor/description`。实测完整环境：piano 7 个检查项、general 11 个（示例 JSON 为省略版）。
+- 就绪检查由 `web/engine_status.py` 完成：只查已安装包与已知权重文件（Transkun 包内 `2.0.pt`、Beat This! Torch Hub 权重、HDEMUCS Torch Hub 权重、Basic Pitch 包内 ONNX），**不导入模型、不运行推理**。空 Torch Hub 或缺少权重时，`ready:false` 并把缺项写进 `missing`。
+- `engineCache.totalBytes` 是当前存在的上述 4 类权重字节数之和；`items[].location` 只有相对位置标签，不返回本机绝对路径。`engineProbe.checkedAt` 是服务端本地时间（无时区）。
+- `engineReady` = 任一模式的 `ready` 为 true；界面以每模式 `ready` 为准。若所有模式都未就绪，前端连接状态可为已连上服务，但工作台会在 `POST /api/v1/jobs` 前拦截并在引擎页说明缺项。
+
+### 1.1 最近转谱日志
+
+```http
+GET /api/v1/engine/log
+Cookie: sonora_session=…        ; 必须登录；不读取其他账号的记录
+```
+
+HTTP 200（从当前账号最近一条**有日志文件**的任务读取尾部最多 16 KB）：
+
+```json
+{ "ok": true, "jobId": "job_…", "scoreId": "web_…", "title": "曲名", "status": "ready",
+  "logFile": "logs/web/jobs/web_….log", "sizeBytes": 11606, "truncated": false, "tail": "…" }
+```
+
+- 没登录 → 401；当前账号没有任务日志 → 404 `{"ok":false,"error":"还没有可查看的转谱日志。…"}`。
+- 仅使用作业记录里由服务端生成的 `logFile`，并限制在 `logs/web/jobs/` 下；`tail` 以 UTF-8 replace 解码。前端通过模态框以文本转义显示，不执行日志里的 HTML。
+- 这是本机诊断入口，不是完整的日志管理/归档 API；其他账号返回 404，不泄露任务名或路径。
 
 ## 2. 账号 API（v0.3 新增，已实现）
 

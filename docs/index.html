@@ -67,8 +67,8 @@
         <p>不是只有“上传一个文件”。从试听、识别、量化、五线谱到练习页，每一步都有真实输出。</p>
       </div>
       <div class="feature-grid">
-        <article class="feature"><span class="f-icon">◉</span><h3>真实转谱流水线</h3><p>Transkun / Basic Pitch → Beat This! 节拍 → PPQ 480 量化 → 五线谱 → MIDI → 单文件跟弹页。</p><span class="f-tag">END-TO-END</span></article>
-        <article class="feature"><span class="f-icon">⌁</span><h3>两种音乐模式</h3><p>钢琴独奏用 Transkun；人声、吉他、弦乐、小号或混合乐队可以试实验性的“多乐器 / 混合音乐”模式。</p><span class="f-tag">PIANO + GENERAL</span></article>
+        <article class="feature"><span class="f-icon">◉</span><h3>真实转谱流水线</h3><p>Transkun / Basic Pitch → Beat This! 节拍 → PPQ 480 量化 → 五线谱 → MIDI → 单文件跟弹页。引擎页还会报告两种模式是否就绪、模型缓存与最近日志。</p><span class="f-tag">END-TO-END</span></article>
+        <article class="feature"><span class="f-icon">⌁</span><h3>两种音乐模式</h3><p>钢琴独奏用 Transkun；人声、吉他、弦乐、小号或混合乐队可以试实验性的“多乐器 / 混合音乐”模式。连接 ID 与模式分开说明。</p><span class="f-tag">PIANO + GENERAL</span></article>
         <article class="feature"><span class="f-icon">▤</span><h3>三种读谱视图</h3><p>下落卷帘、五线谱、简谱同步播放；支持暂停、定位、当前小节提示，可以下载谱面 MIDI。</p><span class="f-tag">ROLL · STAFF · JIANPU</span></article>
         <article class="feature"><span class="f-icon">◈</span><h3>留在本机</h3><p>本地 SQLite 账号与谱库、HttpOnly Cookie、可取消任务、失败重试与草稿恢复。音频不离开你的电脑。</p><span class="f-tag">LOCAL-FIRST</span></article>
       </div>
@@ -98,7 +98,7 @@
     <section id="start" class="wrap section">
       <div class="section-head compact"><div><p class="eyebrow">GET STARTED</p><h2>四步，开弹。</h2></div><p>下载 → 安装依赖 → 启动 → 导入你的音频。</p></div>
       <div class="steps">
-        <article class="step"><span class="step-n">01</span><h3>下载并解压</h3><p>从 <a href="https://github.com/Newbee-byte-web/sonora-score/releases/latest">Releases</a> 取 <code>sonora-score-v1.0.0.zip</code>，解压到例如 <code>D:\Sonora</code>。</p></article>
+        <article class="step"><span class="step-n">01</span><h3>下载并解压</h3><p>从 <a href="https://github.com/Newbee-byte-web/sonora-score/releases/latest">Releases</a> 取 <code>sonora-score-v1.1.0.zip</code>，解压到例如 <code>D:\Sonora</code>。</p></article>
         <article class="step"><span class="step-n">02</span><h3>建立虚拟环境</h3><p>打开 PowerShell，在该目录运行右侧命令。首次会下载 CPU 版 PyTorch 与转谱依赖。</p></article>
         <article class="step"><span class="step-n">03</span><h3>启动本地服务</h3><p>双击 <code>StartSonora.cmd</code>，浏览器会打开 <code>127.0.0.1:8765/web/</code>。首次启动会准备演示账号。</p></article>
         <article class="step"><span class="step-n">04</span><h3>连接 → 上传 → 开弹</h3><p>用 <code>demo@sonora.app</code> / <code>demo1234</code> 登录，模型连接点“测试连接”，再回工作台上传你有权使用的音频。</p></article>
