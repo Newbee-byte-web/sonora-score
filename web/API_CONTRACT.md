@@ -1,4 +1,4 @@
-# Sonora 本机服务 API 约定 v0.4（已实现本地版）
+# Sonora 本机服务 API 约定 v0.5（已实现本地版）
 
 > 实现：`web/bridge_server.py` + `web/auth_service.py` + `web/transcribe_job.py`。
 > 默认 `http://127.0.0.1:8765`，只监听回环地址；**本机个人版，不是公网生产 API**。
@@ -41,7 +41,7 @@ HTTP 200：
 {
   "ok": true,
   "serviceName": "sonora-local-bridge",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "engineReady": true,
   "models": [
     { "id": "transkun-2+beat-this", "name": "Transkun 2 + Beat This!",
@@ -259,14 +259,50 @@ GET /api/v1/jobs/{jobId}
 `sourceEnergyShare`。它的 `20_perf_primary.json` 没有踏板（`pedal: []`）。
 中文/非 Latin-1 曲名在导出 `44_score_export.mid` 时改用 UTF-8 元数据；ASCII 曲名的文件保持原字节。
 
+**结构化转谱报告**（成功结果带 `report`，schemaVersion 1；完整示例随真实任务落盘到 `job_result.json`）：
+
+```json
+"report": {
+  "schemaVersion": 1, "mode": "general", "modeLabel": "多乐器 / 混合音乐（实验）",
+  "engine": "HDEMUCS + Basic Pitch ONNX", "engineDetail": "Basic Pitch (ICASSP 2022 ONNX, instrument-agnostic)",
+  "experimental": true, "sourceFilename": "Bridge E2E 15s.wav", "sourceFormat": "WAV",
+  "inputAudio": {
+    "selected": "00_audio.wav", "label": "原始预处理音频（00_audio.wav；鼓能量低于阈值，未使用去鼓混音）",
+    "drumSeparationUsed": false, "drumEnergyShare": 0.000003,
+    "drumSeparationThreshold": 0.005, "sourceEnergyShare": {"drums": 0.000003, "other": 0.999987}
+  },
+  "audioDurationSec": 15.0, "runtimeSeconds": 66.2,
+  "stageSeconds": {"preprocess": 1.1, "separate": 5.3, "general": 2.0, "beat": 3.0, "page": 0.3},
+  "noteCount": 155, "measureCount": 12, "bpm": 83.33, "key": "E minor", "keySig": "1=E (minor)",
+  "rhythm": {
+    "status": "regular", "isRegular": true, "usedFallback4": false,
+    "timeSignature": "2/4", "timeSignatureSource": "Beat This! beat positions 1..N repeating (N observed = 2)",
+    "sourceModel": "Beat This! final0 (CPU, installed beat-this 1.1.0)",
+    "observedBeatCount": 20, "inferredBeatCount": 3, "pickupBeats": 1,
+    "extendedBeyondAudio": 1.62, "warnings": []
+  },
+  "limitations": ["复杂编曲的节奏、和声和声部可能失真…", "拍号、小节线与调性来自模型估计…"]
+}
+```
+
+- `report.rhythm.status` ∈ `regular` | `irregular_fallback_4_4` | `approximate_meter`。后两者 `isRegular:false`、`usedFallback4:true`，`warnings[]` 里带 `code/title/detail`（友好说明）；原始 `timeSignatureSource` 和 `sourceModel` 仍保留。`observedBeatCount`、`inferredBeatCount`（系统补的拍）与 `pickupBeats` 来自 `41_structure.json`。
+- `report.inputAudio.drumSeparationUsed` 只在通用模式给出；false 时 `selected` 为原始 `00_audio.wav`（鼓能量低于阈值），true 时为 `30_general_mix.wav`。`drumEnergyShare` 是源能量占比（0..1），`drumSeparationThreshold` 为 0.005；`sourceEnergyShare` 是 HDEMUCS 源分离估计，不是准确率。
+- `report` 会随成功谱项目保存到 `/api/scores` 的 payload（额外字段原样保存），另外项目顶层写入 `sourceJobId`；旧任务/旧谱可能没有 report，界面不伪造。
+- `report.stageSeconds` 是本次实际子进程耗时（秒，可能随环境变化）；`runtimeSeconds` 是从保存输入到成谱的总墙钟。`noteCount/measureCount` 来自量化谱。
+
 **失败 `status:"error"`**：
 
 ```json
 { "status": "error", "progress": 62, "stage": "error", "stageLabel": "转谱失败",
-  "error": "…中文原因…", "result": null, "finishedAt": "…" }
+  "error": "…中文原因…", "result": null, "finishedAt": "…",
+  "failure": { "code": "no_pitched_notes", "title": "没有识别到有音高的声部",
+               "hint": "通用模式会忽略鼓声和噪声…15–60 秒片段…可改用钢琴模式。",
+               "stage": "general", "suggestedMode": "piano" } }
 ```
 
-- `error` 是用户可读原因；服务端不因单任务失败退出。
+- `error` 保留原始可读原因；`failure` 是额外结构化诊断（不替代 error），含稳定 `code`、`title`、可执行的 `hint`、失败前最后阶段 `stage` 和可选的 `suggestedMode`（仅 `piano` 时可显示“改用钢琴模式再试”）。没有匹配规则时给 `transcription_failed` 通用标题/建议。常见 code：`no_pitched_notes`、`separation_failed`、`general_pitch_failed`、`piano_pitch_failed`、`beat_failed`、`audio_too_short`、`audio_too_long`、`unreadable_audio`、`quantize_empty`、`midi_export_failed`、`score_build_failed`、`internal_error`。
+- 前端失败态显示 `failure.title` + 原始 `error` + `failure.hint`，并提供“再试一次”“改用钢琴模式再试”（若有建议）、查看最近转谱日志（当前账号最新日志）与收起保留草稿。仅失败的草稿才可重试；成功结果走报告里的服务端原音频复跑。
+- 服务端不因单任务失败退出。
 - 前端轮询每 1.2 秒；转谱中刷新从 `localStorage.activeJob` 恢复同 `jobId`。
 - `ready` 后前端把 `result` 写入归属账号谱库（`POST /api/scores`）并删草稿 Blob。
 - 重启恢复：启动读 `logs/web/jobs/<jobId>.json`：
@@ -290,6 +326,21 @@ POST /api/v1/jobs/{jobId}/cancel
 - 取消后临时上传清理；不发布 `dist/jobs/<scoreId>.html/.mid`；草稿留在浏览器可再试。
 - 取消响应：`{"ok":true,"status":"cancelled"|"processing", "progress":…, "stage":…, "stageLabel":…}`。
   运行中收到时 status 仍可能是 `processing`（仅带取消请求），请继续轮询直到 `cancelled`。
+
+### 3.4 用原音频复跑（v0.5 新增，需登录，仅本人）
+
+```http
+POST /api/v1/jobs/{jobId}/rerun
+Content-Type: application/json
+Cookie: sonora_session=…
+
+{ "transcriptionMode": "piano" }
+```
+
+- 用于成功页“转谱报告 → 用钢琴模式再转一次”：不要求浏览器再上传音频，服务端从已完成任务所属的 `曲目/<scoreId>/` 读取已规范化的 `00_audio.wav`（缺失时尝试 `00_source.*`），以内置新 `jobId`/`scoreId` 和指定模式调用 `JobManager.create()`。
+- 只有该任务属于当前会话用户、`status:"ready"` 且有 `result` 才允许；不存在/他人 → **404**，非终态/未成功 → **409**，模式不是 `piano/general` → **400**，音频缺失 → **409**。需登录（无会话 401）。原任务、原谱和报告不会被修改。
+- 成功 **202** 的响应与新建作业相近，并额外包含：`title`、`sourceFilename`（保留原文件名）、`reusedAudio:"00_audio.wav"`、`rerunOf:<原 jobId>`、`transcriptionMode:"piano"`、新 `jobId`/`scoreId`。新任务记录 `rerunOf`、`reusedAudio`，并用新目录写产物；`sourceFormat:"WAV"`（被复用的规范化音频）。
+- 同类重跑仍受每账号 3 个、整机 12 个 active 作业限制；会按普通 job 在界面轮询、可取消。仅 Sonora 本地桥接支持，自定义兼容 API 不保证实现。
 
 ## 4. 生成的文件与安全边界
 

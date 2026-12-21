@@ -8,6 +8,15 @@ Transkun + Beat This! → 量化谱面 → 卷帘 / 五线谱 / 简谱 → 保�
 
 > 当前是**本机使用版**，没有公网部署，没有 HTTPS 终止、邮件验证、找回密码或 OAuth；不要把服务直接暴露到公网。
 
+## 迭代 2（2026-12-21 晚）：首页滚轮翻转 + 通用转谱报告 / 失败指引
+
+- **首页 Hero 翻转触发改为滚轮**：鼠标停在 `.hero-deck` 上时，向下滚轮翻到“一束声音，三种读法”的结果面，向上滚轮翻回正面；悬停本身不再翻。使用累计阈值 48 与 480ms 锁定，防止触控板小抖动/连续翻面；**只有会改变当前朝向的滚轮才 `preventDefault`**，显示背面后继续同向滚动会正常滚页面。移出卡片不会自动翻回；`prefers-reduced-motion` 下不旋转，而是瞬时切换正/反面可见性。首页文案增加了“鼠标停在卡片上，滚动滚轮翻到结果面”的提示。`home_section_test.py` 更新并扩到 **50/50**。
+- **通用转谱报告**：成功结果新增结构化 `result.report`（schemaVersion 1）：模式/引擎、实际选择的音频（`00_audio.wav` 或去鼓的 `30_general_mix.wav`）、是否去鼓、鼓能量占比与阈值、源能量估计、总耗时/各阶段耗时、音符/小节、BPM/调性、`rhythm`（`regular` / `irregular_fallback_4_4` / `approximate_meter`、原始 `timeSignatureSource`、观测/推断/弱起拍数、友好 warnings）及固定限制。`finishJob` 把 report 随谱项目存到服务器；谱库卡与首页最新完成卡都有 **“转谱报告”** 按钮。
+- **报告弹窗**（可访问、自动聚焦报告标题而非底部按钮）：顶部固定提醒“实验模式：输出的是钢琴缩谱初稿，不包含鼓谱”；把拍位/回退 4/4 警告放在数据事实之前；显示 10 项关键事实、可展开的阶段耗时/HDEMUCS 源能量/原始拍号说明。通用报告含 **“用钢琴模式再转一次”**；桌面 1440 与手机 390 均验证。
+- **更明确的失败提示**：`transcribe_job.explain_job_failure()` 把异常映射为 `failure{code,title,hint,stage,suggestedMode}`，保留原始 `error`。常见分别：没有有音高声部→换清晰短片段/钢琴模式；HDEMUCS 失败→检查通用模式权重与日志；音频太短/太长/无法读取；MIDI 导出/结构/量化等。`jobPanelHtml` 显示具体标题、原始信息、下一步建议；“再试一次”、可选“改用钢琴模式再试”（切换模式后复用草稿）、“查看最近转谱日志”、“收起任务，保留草稿”。前端提交/轮询的 401/404/断连也写入结构化 failure。
+- **用钢琴模式再转一次**：新 `POST /api/v1/jobs/{jobId}/rerun {transcriptionMode:"piano"}`；服务端只允许本人已完成任务，复用 `曲目/<scoreId>/00_audio.wav`（无则 `00_source.*`）创建**新 task/新 score**，保留原任务/报告。前端在报告里点它→回到工作台，activeJob 为 piano，显示 `Transkun 识别钢琴` 的进度并照常轮询/取消。接口版本 **0.5.0**，`server_version=SonoraApp/0.5`。
+- 验收：`web/workbench_section_test.py` **82/82**（真实 general 作业产出报告、弹窗 10 facts/节拍 warnings、真实 piano rerun 并取消）、`web/home_section_test.py` **50/50**、新增 `web/transcription_report_test.py` **26/26**（分类单元 + API 校验 + 失败指引 UI + 真实 41_structure 的拍位回退告警 UI）、`web/engine_section_test.py` **49/49**、`web/smoke_test.py` **83/83**、`web/job_manager_test.py` **12/12**、`web/transcription_general_test.py` **6/6**。截图 `logs/web/53-general-transcription-report.png`、`55-general-transcription-report-mobile.png`、`56-general-failure-guidance.png`、`54-piano-rerun-from-report.png`、`57-general-rhythm-fallback-report.png`。详见 `logs/web/ITERATION2_REPORT_AND_WHEEL_VALIDATION.md`。
+
 ## 转谱引擎页（2026-12-21 下午，迭代 1）
 
 - 原“模型连接”入口升级为 **「转谱引擎」**（路由仍是 `#/connect`）：页面同时展示**钢琴独奏**与**多乐器 / 混合音乐（实验）**两张引擎卡，标明当前工作台模式、各引擎的模型/适用音频与关键依赖。
@@ -15,25 +24,24 @@ Transkun + Beat This! → 量化谱面 → 卷帘 / 五线谱 / 简谱 → 保�
 - “测试连接”仍只发一个真实健康检查；成功后逐模式显示 **已就绪 / 缺少组件 / 待检测**，结果写进 `state.connection.modes`。按钮在已连接后变为“重新检测”，状态显示服务版本、上次检测时间和 **450.5 MB / 4 个权重文件**（本机实测）。
 - 下方“模型缓存与本地诊断”列出 Transkun 2、Beat This!、HDEMUCS、Basic Pitch ONNX 各自的大小和位置标签（不回传本机绝对路径）；“查看最近转谱日志”通过需登录的 `GET /api/v1/engine/log` 打开当前账号最近一条有日志任务的尾部 16 KB。
 - 安全/边界：日志接口按当前账号过滤，别的账号仍返回 404；`startTranscription` 若发现当前工作台模式 `ready:false`，会在发 `POST /api/v1/jobs` 之前阻止并说明缺的组件，保留草稿并引导到转谱引擎页。`transcriptionMode` 仍是工作台的选择；`model` 固定 ID `transkun-2+beat-this` 作为整个本地服务的连接 ID，两个模式共用。
-- 模型连接页的旧文案“只用 Transkun / 账号后端尚未接入”已移除；`PROVIDERS`、服务 `/api/v1/models` 和页面提示统一说明现在是双模式服务。接口版本 **0.4.0**，`server_version=SonoraApp/0.4`。
-- 验收：新增 `web/engine_section_test.py` **49/49 PASS**（隔离 8877）：真实 health 两模式就绪 + 空缓存缺组件、零外露绝对路径、未登录日志 401、新账号日志 404、未检测→已就绪、重新检测、模式标记跟随、日志弹窗、390 单列、缺组件状态与作业前置拦截。回归 `smoke_test.py` **83/83**、`home_section_test.py` **40/40**、`workbench_section_test.py` **57/57**、`job_manager_test.py` **12/12**。
+- 模型连接页的旧文案“只用 Transkun / 账号后端尚未接入”已移除；`PROVIDERS`、服务 `/api/v1/models` 和页面提示统一说明现在是双模式服务。接口版本 **0.5.0**，`server_version=SonoraApp/0.5`。
+- 验收：新增 `web/engine_section_test.py` **49/49 PASS**（隔离 8877）：真实 health 两模式就绪 + 空缓存缺组件、零外露绝对路径、未登录日志 401、新账号日志 404、未检测→已就绪、重新检测、模式标记跟随、日志弹窗、390 单列、缺组件状态与作业前置拦截。回归 `smoke_test.py` **83/83**、`home_section_test.py` **50/50**、`workbench_section_test.py` **82/82**、`job_manager_test.py` **12/12**。
   截图：`logs/web/49-engine-section-before-test.png`、`50-engine-section-ready.png`、`51-engine-section-mobile.png`；详见 `logs/web/ITERATION1_ENGINE_ROOM_VALIDATION.md`。
 
 ## 首页板块精修（2026-12-20）
 
 - 顶部导航整体略放大：高度 74→82px，品牌/导航字号与头像同步上调，桌面与 390px 仍无横溢。
-- 首页 Hero 改成**悬停意图（hover intent）触发**的 **3D 翻转卡**：正面是 One night 跟弹页，背面是“一束声音，三种读法”的结果面
-  （1513 NOTES / 83 MEASURES / 480 PPQ / MIDI READY）。**不自动循环**；鼠标要在卡片上停留约 0.45s 且移动不超过 16px 才翻，
-  移动会重置计时，快速扫过不触发；移出后约 0.18s 翻回正面，翻转过渡 0.95s。触屏不翻；悬浮标签带旋转漂浮，
-  `prefers-reduced-motion` 下不翻转并关闭动画。
+- 首页 Hero 是 **3D 翻转卡**：正面是 One night 跟弹页，背面是“一束声音，三种读法”的结果面
+  （1513 NOTES / 83 MEASURES / 480 PPQ / MIDI READY）。**不自动循环**；当前触发见上面“迭代 2”——鼠标停在卡片上滚动滚轮翻面（不是悬停），
+  翻转过渡 0.95s；`prefers-reduced-motion` 下不旋转，改为瞬时换面。
 - 头像菜单新增 **“我的谱子”**（带本人生成数量；访客菜单也有，登录后自动回跳）。新路由 `#/my-scores`
   只显示当前用户生成并保存的谱子，不含样例与草稿；带计数条、空态引导、打开跟弹页/MIDI/删除。
-- 验收：`web/home_section_test.py` **40/40 PASS**（隔离服务）；`web/smoke_test.py` 回归 **83/83 PASS**。
+- 验收：`web/home_section_test.py` **50/50 PASS**（隔离服务，含滚轮翻转）；`web/smoke_test.py` 回归 **83/83 PASS**。
   详情与截图见 `logs/web/HOME_SECTION_VALIDATION.md`。
 
 ## 工作台板块精修（2026-12-21）
 
-- **三块顶部卡片对齐**：导入音频主面板与右侧 `MODEL LINK` / `YOUR SOUND` 整列的上下沿对齐；右侧两卡等高等宽；
+- **三块顶部卡片对齐**：导入音频主面板与右侧 `TRANSCRIPTION ENGINE` / `YOUR SOUND` 整列的上下沿对齐；右侧两卡等高等宽；
   主面板、侧栏卡片用 stretch 布局填充，错误/取消任务卡片变高时侧栏同样拉齐。1440 与 390 无横溢。
 - **「最近的谱面」重排**：左卡改为 One night 试听播放器（大圆形播放键、进度条、时间、5 段均衡条）；
   点击真实播放 `web/assets/one-night-preview.mp3`（原 clean01 的 `00_source.mp3` 副本，SHA 未变），
@@ -52,8 +60,8 @@ Transkun + Beat This! → 量化谱面 → 卷帘 / 五线谱 / 简谱 → 保�
   旧失败曲目（`风吹心散   梦恋`）的 `44_score_export.mid` 与 `dist/jobs/web_20261220_115104_467a.html` 已重新生成验证。
 - 依赖：`basic-pitch==0.4.0`（`--no-deps`，仅 ONNX 后端，不装 TensorFlow）、`onnxruntime==1.32.0`、`librosa==1.0.1`、
   `resampy==0.4.3`、`scikit-learn==1.10.0`；`torchaudio` 2.4.1 的 HDEMUCS 权重首次使用会下载约 319 MB 到 torchaudio 缓存。
-- 验收：`web/workbench_section_test.py` **57/57 PASS**（隔离 8877 + 真实通用模式 UI 作业，含中文标题、播放/暂停/音符/移动端/reduced-motion）；
-  `web/smoke_test.py` **83/83**、`web/home_section_test.py` **40/40**、`web/bridge_smoke_test.py` **26/26**（钢琴模式真实 15s），
+- 验收：`web/workbench_section_test.py` **82/82 PASS**（隔离 8877 + 真实通用模式 UI 作业/报告/piano rerun；含中文标题、播放/暂停/音符/移动端/reduced-motion）；
+  `web/smoke_test.py` **83/83**、`web/home_section_test.py` **50/50**、`web/bridge_smoke_test.py` **26/26**（上一轮钢琴模式真实 15s 证据，本轮不冒充重跑），
   `tools/check_midi_export.py` **24/24**（新增中文标题回归）、`web/transcription_general_test.py` **6/6**（不规则拍位回退/模式校验）。
   详见 `logs/web/WORKBENCH_SECTION_VALIDATION.md`。
 
@@ -129,9 +137,10 @@ $env:PYTHONUTF8='1'
 | [engine_status.py](engine_status.py) | 不导入模型的就绪探测：已安装包 + Transkun/Beat This!/HDEMUCS/Basic Pitch 权重文件；输出每模式 `ready/missing/requirements` 与缓存字节数 |
 | [transcribe_job.py](transcribe_job.py) | 真实转谱流水线与新曲目产物（不覆盖 clean01 / 正式页） |
 | [smoke_test.py](smoke_test.py) | 浏览器 UI 全流程（模拟转谱 API，真实账号/核验/同步/删除）；最近 **83/83** |
-| [home_section_test.py](home_section_test.py) | 首页板块验收：导航放大、悬停意图 3D 翻转、头像“我的谱子”空态/同步/删除/移动/reduced-motion；**40/40** |
-| [workbench_section_test.py](workbench_section_test.py) | 工作台验收：三块对齐、试听播放与飞音符、最新生成谱、模式切换、真实通用作业（中文标题）、390/reduced-motion；**57/57** |
+| [home_section_test.py](home_section_test.py) | 首页板块验收：滚轮翻转（阈值/锁定/页面滚动/悬停不触发）、reduced-motion 瞬时换面、“我的谱子”空态/同步/删除/移动；**50/50** |
+| [workbench_section_test.py](workbench_section_test.py) | 工作台验收：三块对齐、试听播放与飞音符、最新生成谱、真实通用作业（中文标题）、结构化报告/告警/节拍、piano rerun、390/reduced-motion；**82/82** |
 | [engine_section_test.py](engine_section_test.py) | 转谱引擎页验收：真实 health 就绪、空缓存缺权重、缓存占用、未登录/无日志边界、详情/重新检测、日志弹窗、模式拦截、390；**49/49** |
+| [transcription_report_test.py](transcription_report_test.py) | 迭代2报告与失败验收：失败分类/拍位回退单元、rerun API 校验、失败卡标题/建议/钢琴后备 UI、真实结构拍位回退告警渲染；**26/26** |
 | [transcription_general_test.py](transcription_general_test.py) | 通用转谱鲁棒性：短片段不规则 Beat This! 拍位→近似4/4回退、正常拍位路径、未知模式拒绝；**6/6** |
 | [bridge_smoke_test.py](bridge_smoke_test.py) | 真实浏览器→账号→桥接→Transkun→新 player 端到端；最近 **26/26** |
 | [auth_smoke_test.py](auth_smoke_test.py) | SQLite/API 安全与多用户隔离、Hash 落库、限流；最近 **34/34** |
@@ -155,6 +164,9 @@ node --check web\app.js
 .\.venv\Scripts\python.exe web\job_manager_test.py      # 秒级，不需要服务
 .\.venv\Scripts\python.exe web\smoke_test.py            # ~1 分钟；真实账号，转谱 API 用 Playwright 路由模拟
 .\.venv\Scripts\python.exe web\home_section_test.py     # ~15 秒；首页/头像“我的谱子”板块（用隔离服务时设 SONORA_BASE）
+.\.venv\Scripts\python.exe web\engine_section_test.py   # 转谱引擎就绪/缓存/日志；需要服务
+.\.venv\Scripts\python.exe web\transcription_report_test.py     # 报告/失败分类/rerun API/失败提示 UI
+.\.venv\Scripts\python.exe web\workbench_section_test.py         # ~1–3 分钟；真实通用作业 + 报告 + piano rerun
 .\.venv\Scripts\python.exe web\bridge_smoke_test.py     # ~2 分钟；真实 CPU 模型，15s 音频
 .\.venv\Scripts\python.exe web\auth_smoke_test.py --db logs\web\sonora.sqlite3
 .\.venv\Scripts\python.exe web\cancel_smoke_test.py    # ~10–20s；真实排队/运行中取消
@@ -170,7 +182,8 @@ node --check web\app.js
   截图 `logs/web/01-landing.png` … `20-ui-job-cancelled.png`；`17`/`18`/`19` 是真实 15s 转谱结果，`20` 是真实取消后的 UI；
   `22`/`23` 是首页翻转正反面，`24` 是头像“我的谱子”菜单，`29`/`30`/`31` 是手机“我的谱子”/桌面空态/桌面有谱。
 - 汇总：`logs/web/FINAL_M6_M9_VALIDATION.md`（M6–M9 后端/转谱）、`logs/web/HOME_SECTION_VALIDATION.md`（首页板块精修）、
-  `logs/web/WORKBENCH_SECTION_VALIDATION.md`（工作台板块精修）。
+  `logs/web/WORKBENCH_SECTION_VALIDATION.md`（工作台板块精修）、`logs/web/ITERATION1_ENGINE_ROOM_VALIDATION.md`、
+  `logs/web/ITERATION2_REPORT_AND_WHEEL_VALIDATION.md`（本轮）。
 - 受保护产物（正式 `dist/跟弹学习页_v2.html`、`dist/跟弹学习页_v2.mid`、`docs/index.html` 与 `.mid`、`曲目/clean01` 的 roll/export/logs）在真实端到端测试后再次核验 SHA 未变；测试日志里有记录。
 
 ## 已知边界与后续

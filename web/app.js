@@ -140,12 +140,15 @@
   let jobPollingId = null;
   let jobPollFailures = 0;
   let appBooted = false;
-  let heroHoverTimer = null;
-  let heroLeaveTimer = null;
-  let heroHoverOrigin = null;
+  let heroWheelAccum = 0;
+  let heroWheelDirection = 0;
+  let heroWheelResetTimer = null;
+  let heroWheelLocked = false;
+  let reportRerunBusy = false;
   let recentNoteRainTimer = null;
-  const HERO_HOVER_INTENT_MS = 450;
-  const HERO_HOVER_DRIFT_PX = 16;
+  const HERO_WHEEL_FLIP_THRESHOLD = 48;
+  const HERO_WHEEL_RESET_MS = 260;
+  const HERO_WHEEL_LOCK_MS = 480;
 
   function saveState() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) { /* private mode / quota */ }
@@ -191,6 +194,21 @@
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '—';
     return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日`;
+  }
+  function formatShare(share) {
+    const value = Number(share);
+    if (!Number.isFinite(value)) return '—';
+    if (value <= 0) return '0%';
+    if (value < 0.0001) return '<0.01%';
+    return (value * 100).toFixed(value < 0.1 ? 2 : 1).replace(/\.?0+$/, '') + '%';
+  }
+  function formatDurationWords(seconds) {
+    const value = Number(seconds);
+    if (!Number.isFinite(value) || value < 0) return '—';
+    if (value < 60) return value.toFixed(value < 10 ? 1 : 0) + ' 秒';
+    const minutes = Math.floor(value / 60);
+    const rest = Math.round(value - minutes * 60);
+    return minutes + ' 分钟' + (rest ? ' ' + rest + ' 秒' : '');
   }
   function titleFromName(name) {
     const base = String(name || '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
@@ -337,7 +355,8 @@
       dialog.removeAttribute('aria-label');
       dialog.setAttribute('aria-labelledby', heading.id);
     }
-    const focusTarget = root.querySelector('.modal input, .modal select, .modal textarea') ||
+    const focusTarget = root.querySelector('.modal [data-modal-autofocus]') ||
+      root.querySelector('.modal input, .modal select, .modal textarea') ||
       root.querySelector('.modal .modal-actions .btn:not(.danger)') ||
       root.querySelector('.modal button:not(.modal-close)') || root.querySelector('.modal-close');
     if (focusTarget) setTimeout(() => focusTarget.focus(), 30);
@@ -409,6 +428,7 @@
             <a class="btn ghost" href="../dist/跟弹学习页_v2.html" target="_blank" rel="noopener">${icon('music')}试听 One night 的谱面</a>
           </div>
           <div class="hero-meta"><span><i></i>1513 个音，从录音中还原</span><span><i></i>83 小节 · 1 拍弱起</span><span><i></i>零外链 · 离线可听</span></div>
+          <div class="hero-wheel-note"><span class="hero-wheel-glyph" aria-hidden="true">↕</span><span>把鼠标停在卡片上，滚动滚轮翻到“结果面”。</span></div>
         </div>
         <div class="hero-art" aria-hidden="true">
           <span class="orbit orbit-one"></span><span class="orbit orbit-two"></span>
@@ -556,8 +576,78 @@
     return `<article class="project-card${extraClass ? ' ' + extraClass : ''}">
       <div class="project-cover"><span class="tag gold project-cover-label">${esc(project.badge || '已保存')}</span><span class="project-cover-mark">SONORA · SCORE</span></div>
       <div class="project-card-body"><div><h3>${esc(project.title)}</h3><p>${esc(project.artist || (project.sourceType === 'upload' ? '我的录音' : '未知作者'))} · ${esc(formatSeconds(project.durationSec))} · ${esc(project.createdAt || '')}</p></div><a class="btn small primary" href="${esc(project.link)}" target="_blank" rel="noopener">打开跟弹页 ${icon('outer')}</a></div>
-      <div class="project-details">${tags}${project.midi ? `<a class="tag gold" href="${esc(project.midi)}" download>${icon('download')}MIDI</a>` : ''}${project.sourceType === 'upload' && project.ownerEmail ? `<button class="btn small danger" type="button" data-action="delete-project" data-id="${esc(project.id)}">${icon('trash')}删除</button>` : ''}</div>
+      <div class="project-details">${tags}${project.midi ? `<a class="tag gold" href="${esc(project.midi)}" download>${icon('download')}MIDI</a>` : ''}${project.report ? `<button class="btn small report-btn" type="button" data-action="open-report" data-id="${esc(project.id)}" aria-label="查看《${esc(project.title)}》的转谱报告">${icon('fileText')}转谱报告</button>` : ''}${project.sourceType === 'upload' && project.ownerEmail ? `<button class="btn small danger" type="button" data-action="delete-project" data-id="${esc(project.id)}">${icon('trash')}删除</button>` : ''}</div>
     </article>`;
+  }
+
+  function openTranscriptionReport(projectId) {
+    const project = visibleProjects(currentAccount()).find(p => p.id === projectId);
+    const report = project && project.report;
+    if (!project || !report) { toast('这份谱没有保存转谱报告（可能是旧版本生成的）。', 'error'); return; }
+    const general = report.mode === 'general' || report.experimental === true;
+    const audio = report.inputAudio && typeof report.inputAudio === 'object' ? report.inputAudio : {};
+    const rhythm = report.rhythm && typeof report.rhythm === 'object' ? report.rhythm : {};
+    const warnings = Array.isArray(rhythm.warnings) ? rhythm.warnings.filter(w => w && w.title) : [];
+    const limitations = Array.isArray(report.limitations) ? report.limitations.filter(Boolean) : [];
+    const drumUsed = audio.drumSeparationUsed === true;
+    const hasDrumShare = Number.isFinite(Number(audio.drumEnergyShare));
+    const usedFallback = rhythm.usedFallback4 === true;
+    const rhythmClass = rhythm.isRegular === true ? 'is-ok' : warnings.length ? 'is-warn' : 'is-muted';
+    const rhythmTitle = warnings[0]?.title || (rhythm.isRegular === true ? '拍位规律' : '没有拍位说明');
+    const rhythmDetail = warnings.length
+      ? warnings.map(w => `<p class="report-warning-detail">${esc(w.detail || '')}</p>`).join('')
+      : '<p class="report-ok-line">Beat This! 的拍位标签按固定顺序重复，本次没有触发不规则拍位回退。</p>';
+    const stageLabels = {
+      copy: '保存音频', preprocess: '预处理', separate: 'HDEMUCS 去鼓', general: 'Basic Pitch 识别',
+      transkun: 'Transkun 2 识别', notes: '音符与踏板提取', beat: 'Beat This! 节拍', structure: '拍号与小节',
+      score: '量化谱面', roll: '构建卷帘', staff: '绘制五线谱', midi: '导出 MIDI', page: '构建跟弹页'
+    };
+    const stages = report.stageSeconds && typeof report.stageSeconds === 'object'
+      ? Object.entries(report.stageSeconds).filter(([, sec]) => Number.isFinite(Number(sec))) : [];
+    const stagesHtml = stages.length
+      ? `<details class="report-stages"><summary><span>各阶段耗时</span><b>${stages.length} 个阶段</b></summary><ul>${stages.map(([key, sec]) => `<li><span>${esc(stageLabels[key] || key)}</span><b>${esc(formatDurationWords(Number(sec)))}</b></li>`).join('')}</ul></details>`
+      : '';
+    const energyNames = { drums: '鼓', bass: '贝斯', other: '其它和声', vocals: '人声' };
+    const energyRows = audio.sourceEnergyShare && typeof audio.sourceEnergyShare === 'object'
+      ? Object.entries(audio.sourceEnergyShare).filter(([, v]) => Number.isFinite(Number(v))).map(([key, v]) => `<li><span>${esc(energyNames[key] || key)}</span><b>${esc(formatShare(v))}</b></li>`).join('')
+      : '';
+    const energyHtml = energyRows
+      ? `<details class="report-energy"><summary><span>查看 HDEMUCS 声源能量估计</span></summary><ul>${energyRows}</ul><p>以上为模型对源音频的能量估计，不是音准或记谱准确率。</p></details>`
+      : '';
+    const drumLabel = general ? (drumUsed ? '已用去鼓混音' : '未去鼓 · 使用原音频') : '不适用（钢琴独奏）';
+    const runtime = Number(report.runtimeSeconds);
+    const totalSeconds = Number.isFinite(runtime) ? runtime : stages.reduce((sum, [, sec]) => sum + Number(sec), 0);
+    const thresholdShare = Number.isFinite(Number(audio.drumSeparationThreshold)) ? formatShare(Number(audio.drumSeparationThreshold)) : '0.5%';
+    const actions = [];
+    if (general && project.sourceJobId) actions.push(`<button class="btn primary" type="button" data-action="rerun-with-piano" data-id="${esc(project.id)}">${icon('switch')}用钢琴模式再转一次</button>`);
+    if (project.link) actions.push(`<a class="btn" href="${esc(project.link)}" target="_blank" rel="noopener">打开跟弹页 ${icon('outer')}</a>`);
+    actions.push(`<button class="btn ghost" type="button" data-action="close-modal">关闭</button>`);
+    openModal(`<div class="modal-head report-head"><div><span class="eyebrow">TRANSCRIPTION REPORT</span><h2 data-modal-autofocus tabindex="-1">转谱报告</h2><p class="report-project-title">${esc(project.title)}</p></div></div>
+      <div class="report-summary"><span class="tag ${general ? 'report-tag-experimental' : 'good'}">${general ? '通用转谱 · 实验模式' : '钢琴独奏'}</span><span class="tag">${esc(report.modeLabel || (general ? '多乐器 / 混合音乐（实验）' : '钢琴独奏'))}</span></div>
+      <div class="report-banner ${general ? 'is-experimental' : ''}"><strong>${general ? '实验模式：输出的是钢琴缩谱初稿，不包含鼓谱。' : '钢琴独奏自动初稿。'}</strong>${limitations.length ? `<ul class="report-limits">${limitations.map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : ''}</div>
+      <section class="report-rhythm ${rhythmClass}">
+        <div class="report-rhythm-head"><div><span class="eyebrow">RHYTHM CHECK</span><h3>节奏与拍号</h3></div><span class="report-rhythm-state">${esc(rhythmTitle)}</span></div>
+        <p class="report-meter">${esc(rhythm.timeSignature || '—')}${usedFallback ? ' · 近似 4/4 网格' : ''}${rhythm.sourceModel ? ' · ' + esc(rhythm.sourceModel) : ''}</p>
+        ${rhythmDetail}
+        <p class="report-rhythm-meta">观测拍位 ${esc(String(rhythm.observedBeatCount ?? '—'))} 个 · 系统推断 ${esc(String(rhythm.inferredBeatCount ?? '—'))} 个 · 弱起 ${esc(String(rhythm.pickupBeats ?? 0))} 拍</p>
+        ${rhythm.timeSignatureSource ? `<details class="report-tech"><summary><span>查看拍号判断的原始说明</span></summary><p>${esc(rhythm.timeSignatureSource)}</p></details>` : ''}
+      </section>
+      <div class="report-grid">
+        <div class="report-fact"><span>转谱模式</span><b>${esc(report.modeLabel || (general ? '多乐器 / 混合音乐（实验）' : '钢琴独奏'))}</b></div>
+        <div class="report-fact"><span>引擎</span><b>${esc(report.engine || '—')}</b></div>
+        <div class="report-fact report-fact-wide"><span>输入文件</span><b>${esc(report.sourceFilename || project.title || '—')}</b></div>
+        <div class="report-fact report-fact-wide"><span>所选音频</span><b>${esc(audio.label || '—')}</b></div>
+        <div class="report-fact"><span>是否触发去鼓</span><b class="${general ? (drumUsed ? 'report-yes' : 'report-no') : ''}">${esc(drumLabel)}</b></div>
+        <div class="report-fact"><span>鼓能量占比</span><b>${general ? esc(hasDrumShare ? formatShare(audio.drumEnergyShare) : '—') : '不适用'}${general && hasDrumShare ? `<small>去鼓阈值 ${esc(thresholdShare)}</small>` : ''}</b></div>
+        <div class="report-fact"><span>总耗时</span><b>${esc(formatDurationWords(totalSeconds))}</b></div>
+        <div class="report-fact"><span>识别音符 / 小节</span><b>${esc(String(report.noteCount ?? '—'))} 音 · ${esc(String(report.measureCount ?? '—'))} 小节</b></div>
+        <div class="report-fact"><span>速度 / 调性</span><b>♩ ${esc(String(report.bpm ?? '—'))} · ${esc(report.key || '—')}</b></div>
+        <div class="report-fact"><span>音频时长</span><b>${esc(formatSeconds(Number(report.audioDurationSec)))}</b></div>
+      </div>
+      ${stagesHtml}${energyHtml}
+      <div class="modal-actions report-actions">${actions.join('')}</div>
+      ${general && project.sourceJobId ? '<p class="report-reuse-note">钢琴复跑会复用本机已转好的 44.1 kHz 音频，不会重新上传；原谱和这份报告会保留在谱库。</p>' : ''}
+    `);
   }
 
   function draftCard(dr) {
@@ -584,10 +674,19 @@
     const steps = [['准备', '上传与解码'], ['听音', generalMode ? '去鼓 + Basic Pitch' : 'Transkun 识别钢琴'], ['小节', 'Beat This! 节拍与量化'], ['成谱', '谱面、五线谱与页面']];
     const doneIndex = percent >= 100 ? 4 : percent >= 86 ? 3 : percent >= 62 ? 2 : percent >= 8 ? 1 : 0;
     const stepsHtml = steps.map(([label, note], i) => `<li class="${i < doneIndex ? 'done' : i === doneIndex && !isStopped ? 'active' : ''}" data-step="${i}"><b>${esc(label)}</b><span>${esc(note)}</span></li>`).join('');
-    const stoppedMessage = isError ? '没有生成乐谱' : '本次转谱已取消';
-    const stoppedDetail = isError ? (job.error || '未知错误，请查看桥接服务日志。') : '音频草稿仍然保留，可以再试一次。';
+    const failure = job.failure && typeof job.failure === 'object' ? job.failure : null;
+    const stoppedMessage = isError
+      ? (failure?.title || (generalMode ? '通用转谱没有完成' : '这次转谱没有完成'))
+      : '本次转谱已取消';
+    const stoppedDetail = isError ? (job.error || '未知错误，请查看最近转谱日志。') : '音频草稿仍然保留，可以再试一次。';
+    const stoppedHint = isError
+      ? (failure?.hint || (generalMode
+        ? '先核对转谱引擎页的通用模式是否就绪，再查看最近转谱日志；也可以换一段 15–60 秒、音量更清楚的片段。'
+        : '可以先查看最近转谱日志，或换一段更清晰的录音再试。'))
+      : '';
+    const tryPiano = isError && generalMode && failure?.suggestedMode === 'piano';
     const stopped = isStopped
-      ? `<div class="job-error" role="alert">${icon('info')}<div><strong>${stoppedMessage}</strong><p>${esc(stoppedDetail)}</p></div></div><div class="job-actions"><button class="btn primary" type="button" data-action="retry-transcribe">${icon('switch')}再试一次</button><button class="btn" type="button" data-action="dismiss-job">收起任务，保留草稿</button></div>`
+      ? `<div class="job-error" role="alert">${icon('info')}<div><strong>${esc(stoppedMessage)}</strong><p>${esc(stoppedDetail)}</p>${stoppedHint ? `<p class="job-error-hint"><b>下一步</b>${esc(stoppedHint)}</p>` : ''}</div></div><div class="job-actions"><button class="btn primary" type="button" data-action="retry-transcribe">${icon('switch')}再试一次</button>${tryPiano ? `<button class="btn" type="button" data-action="retry-with-piano">改用钢琴模式再试</button>` : ''}${isError ? `<button class="btn ghost" type="button" data-action="view-engine-log">${icon('fileText')}查看最近转谱日志</button>` : ''}<button class="btn" type="button" data-action="dismiss-job">收起任务，保留草稿</button></div>`
       : `<div class="job-note"><span>${icon('info')}</span><span>本地桥接一次只跑一个任务；CPU 模式可能要几分钟。去谱库等待也来得及。</span></div>${job.jobId ? `<div class="job-actions job-actions-live"><button class="btn ghost danger" type="button" data-action="cancel-job">取消转谱</button><span class="hint">排队或转谱中都可以取消；正在运行的模型会被中止。</span></div>` : ''}`;
     return `<div class="job-view ${isStopped ? 'is-error' : ''}" id="jobView" data-status="${esc(status)}" aria-busy="${isStopped ? 'false' : 'true'}">
       <div class="job-top"><span class="job-orb ${isStopped ? 'error' : 'pulse'}">${icon(isStopped ? 'info' : 'wave')}</span><div class="job-heading"><span class="eyebrow">TRANSCRIPTION JOB</span><h3>${isStopped ? (isCancelled ? '这次转谱已取消。' : '这次转谱没有完成。') : '正在把「' + esc(job.title || '你的音频') + '」变成谱面。'}</h3></div><span class="tag ${isStopped ? '' : 'good'}">${statusText}</span></div>
@@ -1513,6 +1612,9 @@
       createdAt: new Date().toISOString().slice(0, 10), sourceType: 'upload',
       ownerEmail: job.ownerEmail, link: res.playerUrl, midi: res.midiUrl, buildId: res.buildId,
       transcriptionMode: job.transcriptionMode || 'piano',
+      sourceJobId: job.jobId || null, rerunOf: job.rerunOf || null,
+      report: res.report && typeof res.report === 'object'
+        ? { ...res.report, sourceFilename: res.report.sourceFilename || job.filename || '' } : null,
     };
     state.projects = [project, ...state.projects.filter(p => p.id !== project.id)];
     if (job.draftId) {
@@ -1565,6 +1667,7 @@
         }
         if (data.status === 'error') {
           state.activeJob.status = 'error'; state.activeJob.error = data.error || '转谱服务报告失败。';
+          state.activeJob.failure = data.failure && typeof data.failure === 'object' ? data.failure : null;
           state.activeJob.stage = 'error'; state.activeJob.stageLabel = '转谱失败';
           saveState(); jobPollingId = null;
           if (routeParts().path === '/app' && state.activeJob.ownerEmail === currentAccount()?.email) renderRoute();
@@ -1580,6 +1683,9 @@
             state.activeJob.status = 'error'; state.activeJob.stage = 'error';
             state.activeJob.stageLabel = err.status === 401 ? '登录已过期' : '任务记录不存在';
             state.activeJob.error = err.status === 401 ? '登录会话已过期，请重新登录后再试。' : '服务重启或记录已被清除，找不到这次作业。草稿仍可再试一次。';
+            state.activeJob.failure = err.status === 401
+              ? { code: 'login_expired', title: '登录已过期', hint: '请重新登录后再从草稿继续；音频草稿仍然保留。', stage: 'status', suggestedMode: null }
+              : { code: 'job_not_found', title: '找不到这次任务记录', hint: '服务可能重启过。草稿仍然保留，可以点“再试一次”重新提交。', stage: 'status', suggestedMode: null };
             saveState();
             if (routeParts().path === '/app') renderRoute();
             toast(state.activeJob.error, 'error');
@@ -1592,6 +1698,8 @@
             state.activeJob.status = 'error'; state.activeJob.stage = 'error';
             state.activeJob.stageLabel = '无法取得任务状态';
             state.activeJob.error = '与转谱服务的连接中断：' + apiErrorMessage(err);
+            state.activeJob.failure = { code: 'poll_network', title: '与转谱服务的连接中断',
+              hint: '先确认本地服务仍在运行，再点“再试一次”或到转谱引擎页重新检测。音频草稿仍然保留。', stage: 'status', suggestedMode: null };
             saveState();
             if (routeParts().path === '/app') renderRoute();
           }
@@ -1670,6 +1778,10 @@
         state.activeJob.status = 'error'; state.activeJob.stage = 'error';
         state.activeJob.stageLabel = err.status === 401 ? '登录已过期' : '上传或提交失败';
         state.activeJob.error = err.status === 401 ? '登录会话已过期，请重新登录后再试。' : apiErrorMessage(err);
+        state.activeJob.failure = err.status === 401
+          ? { code: 'login_expired', title: '登录已过期', hint: '请重新登录后再提交；音频草稿仍然保留。', stage: 'upload', suggestedMode: null }
+          : { code: 'submit_failed', title: '音频没有成功交给转谱服务',
+              hint: '先到转谱引擎页重新检测服务，再保留草稿重试；如果仍失败，请查看最近转谱日志。', stage: 'upload', suggestedMode: null };
         saveState(); renderRoute();
       }
       toast('提交转谱失败：' + apiErrorMessage(err), 'error');
@@ -1684,6 +1796,73 @@
     else renderRoute();
     if (!draft) { toast('找不到这份草稿，请重新导入音频。', 'error'); return; }
     await startTranscription();
+  }
+  async function retryWithPiano() {
+    if (!state.activeJob || state.activeJob.status !== 'error') return;
+    state.transcriptionMode = 'piano';
+    saveState();
+    await retryTranscription();
+  }
+  async function rerunWithPiano(projectId) {
+    if (reportRerunBusy) return;
+    const project = visibleProjects(currentAccount()).find(p => p.id === projectId);
+    const account = currentAccount();
+    const conn = state.connection;
+    if (!project || !project.sourceJobId || project.report?.mode !== 'general') {
+      toast('这份报告没有可用的钢琴复跑记录。', 'error');
+      return;
+    }
+    if (!account) return;
+    if (!conn || conn.status !== 'connected') {
+      closeModal();
+      toast('还没有连接转谱引擎。先重新检测，音频仍保留在原谱记录里。', 'error');
+      go('/connect'); return;
+    }
+    if (conn.provider !== 'local-bridge') {
+      closeModal();
+      toast('自动复跑只支持 Sonora 本地转谱服务。请先切回本地服务并重新检测。', 'error');
+      go('/connect'); return;
+    }
+    if (state.activeJob && ['preparing', 'queued', 'processing'].includes(state.activeJob.status)) {
+      toast('已经有一个转谱任务正在进行，等它完成后再复跑。', 'error'); return;
+    }
+    const pianoProbe = storedEngineModes().find(m => m.id === 'piano');
+    if (pianoProbe && pianoProbe.ready === false) {
+      closeModal();
+      toast('钢琴独奏模式缺少组件：' + (pianoProbe.missing || []).join('、') + '。请到转谱引擎查看。', 'error');
+      go('/connect'); return;
+    }
+    reportRerunBusy = true;
+    const button = document.querySelector('[data-action="rerun-with-piano"]');
+    if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
+    try {
+      const res = await fetch(jobBaseUrl() + '/api/v1/jobs/' + encodeURIComponent(project.sourceJobId) + '/rerun', {
+        method: 'POST', headers: { ...jobRequestHeaders(), 'Content-Type': 'application/json' },
+        credentials: 'include', body: JSON.stringify({ transcriptionMode: 'piano' })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.ok) throw new Error(data?.error || `转谱服务返回 HTTP ${res.status}`);
+      const newJob = {
+        jobId: data.jobId, scoreId: data.scoreId, ownerEmail: account.email, draftId: null,
+        title: data.title || project.title, filename: data.sourceFilename || project.report?.sourceFilename || project.title,
+        model: data.model, baseUrl: conn.baseUrl, transcriptionMode: data.transcriptionMode || 'piano',
+        status: data.status || 'queued', progress: Number(data.progress) || 0,
+        stage: data.stage || 'queued', stageLabel: data.stageLabel || '已排队，等待转谱槽位',
+        startedAt: new Date().toISOString(), error: null, failure: null,
+        rerunOf: data.rerunOf || project.sourceJobId,
+      };
+      closeModal();
+      state.activeJob = newJob;
+      saveState();
+      go('/app');
+      startJobPolling(newJob.jobId);
+      toast('已用原音频开始钢琴模式复跑');
+    } catch (err) {
+      if (button) { button.disabled = false; button.removeAttribute('aria-busy'); }
+      toast('钢琴复跑没有开始：' + apiErrorMessage(err), 'error');
+    } finally {
+      reportRerunBusy = false;
+    }
   }
   function openCancelJobModal() {
     const job = state.activeJob;
@@ -1767,6 +1946,9 @@
       if (action === 'save-draft') { saveCurrentDraft(); return; }
       if (action === 'start-transcribe') { startTranscription(); return; }
       if (action === 'retry-transcribe') { retryTranscription(); return; }
+      if (action === 'retry-with-piano') { retryWithPiano(); return; }
+      if (action === 'rerun-with-piano') { rerunWithPiano(actionEl.dataset.id || ''); return; }
+      if (action === 'open-report') { openTranscriptionReport(actionEl.dataset.id || ''); return; }
       if (action === 'cancel-job') { openCancelJobModal(); return; }
       if (action === 'confirm-cancel-job') { cancelActiveJob(); return; }
       if (action === 'dismiss-job') { stopJobPolling(); state.activeJob = null; saveState(); renderRoute(); toast('已收起任务，草稿仍然保留'); return; }
@@ -1811,45 +1993,45 @@
       }
     }
   });
-  function scheduleHeroFlip(deck) {
-    if (heroHoverTimer) clearTimeout(heroHoverTimer);
-    heroHoverTimer = setTimeout(() => {
-      heroHoverTimer = null;
-      if (deck.isConnected && deck.matches(':hover')) deck.classList.add('is-flipped');
-    }, HERO_HOVER_INTENT_MS);
+  function resetHeroWheelAccum() {
+    heroWheelAccum = 0;
+    heroWheelDirection = 0;
+    if (heroWheelResetTimer) { clearTimeout(heroWheelResetTimer); heroWheelResetTimer = null; }
   }
-  document.addEventListener('pointerover', event => {
-    if (event.pointerType === 'touch') return;
+  // The hero card is now a wheel-driven flip.  Only a wheel whose direction
+  // points to the other face is consumed; once that face is showing, further
+  // wheel input in the same direction scrolls the page normally.
+  document.addEventListener('wheel', event => {
+    if (event.ctrlKey || event.metaKey) return;
     const deck = event.target.closest && event.target.closest('.hero-deck');
     if (!deck) return;
-    if (event.relatedTarget && deck.contains(event.relatedTarget)) return;
-    clearTimeout(heroLeaveTimer); heroLeaveTimer = null;
-    if (deck.classList.contains('is-flipped')) return;
-    heroHoverOrigin = { x: event.clientX, y: event.clientY };
-    scheduleHeroFlip(deck);
-  });
-  document.addEventListener('pointermove', event => {
-    if (event.pointerType === 'touch' || !heroHoverTimer || !heroHoverOrigin) return;
-    const deck = event.target.closest && event.target.closest('.hero-deck');
-    if (!deck || deck.classList.contains('is-flipped')) return;
-    const dx = event.clientX - heroHoverOrigin.x, dy = event.clientY - heroHoverOrigin.y;
-    if (dx * dx + dy * dy >= HERO_HOVER_DRIFT_PX * HERO_HOVER_DRIFT_PX) {
-      heroHoverOrigin = { x: event.clientX, y: event.clientY };
-      scheduleHeroFlip(deck);
-    }
-  });
+    let rawDelta = Number(event.deltaY) || 0;
+    if (!rawDelta) return;
+    if (event.deltaMode === 1) rawDelta *= 16;
+    const direction = rawDelta > 0 ? 1 : -1;
+    const targetFlipped = direction > 0;
+    const isFlipped = deck.classList.contains('is-flipped');
+    if (targetFlipped === isFlipped) { resetHeroWheelAccum(); return; }
+    if (heroWheelLocked) { event.preventDefault(); return; }
+    if (heroWheelDirection !== direction) heroWheelAccum = 0;
+    heroWheelDirection = direction;
+    heroWheelAccum += Math.abs(rawDelta);
+    if (heroWheelResetTimer) clearTimeout(heroWheelResetTimer);
+    heroWheelResetTimer = setTimeout(resetHeroWheelAccum, HERO_WHEEL_RESET_MS);
+    event.preventDefault();
+    if (heroWheelAccum < HERO_WHEEL_FLIP_THRESHOLD) return;
+    deck.classList.toggle('is-flipped', targetFlipped);
+    heroWheelAccum = 0;
+    heroWheelDirection = 0;
+    if (heroWheelResetTimer) { clearTimeout(heroWheelResetTimer); heroWheelResetTimer = null; }
+    heroWheelLocked = true;
+    setTimeout(() => { heroWheelLocked = false; }, HERO_WHEEL_LOCK_MS);
+  }, { passive: false });
   document.addEventListener('pointerout', event => {
-    if (event.pointerType === 'touch') return;
     const deck = event.target.closest && event.target.closest('.hero-deck');
     if (!deck) return;
     if (event.relatedTarget && deck.contains(event.relatedTarget)) return;
-    if (heroHoverTimer) { clearTimeout(heroHoverTimer); heroHoverTimer = null; }
-    heroHoverOrigin = null;
-    clearTimeout(heroLeaveTimer);
-    heroLeaveTimer = setTimeout(() => {
-      heroLeaveTimer = null;
-      if (deck.isConnected && !deck.matches(':hover')) deck.classList.remove('is-flipped');
-    }, 180);
+    resetHeroWheelAccum();
   });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') { if ($('#modalRoot').innerHTML) closeModal(); else closeAccountMenu(); return; }

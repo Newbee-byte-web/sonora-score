@@ -259,6 +259,31 @@ def main() -> int:
                   "general-mode result reports real notes and its mode")
             check("drumEnergyShare" in (result.get("general") or {}),
                   "result records HDEMUCS source-separation stats")
+            report = result.get("report") or {}
+            report_audio = report.get("inputAudio") or {}
+            check(report.get("schemaVersion") == 1 and report.get("mode") == "general" and
+                  report.get("experimental") is True,
+                  "general result includes a structured experimental report")
+            check(report.get("engine") == "HDEMUCS + Basic Pitch ONNX" and
+                  report.get("modeLabel") == "多乐器 / 混合音乐（实验）",
+                  "report names the actual general engine and mode label")
+            check(report.get("sourceFilename") == CLIP.name and report_audio.get("selected") in
+                  ("00_audio.wav", "30_general_mix.wav"),
+                  "report records source filename and which audio was selected")
+            check(report_audio.get("drumSeparationUsed") == (result.get("general") or {}).get("drumSeparationUsed") and
+                  report_audio.get("drumEnergyShare") == (result.get("general") or {}).get("drumEnergyShare"),
+                  "report carries real drum-separation decision and energy share")
+            check(isinstance(report.get("runtimeSeconds"), (int, float)) and report.get("runtimeSeconds", 0) > 0 and
+                  isinstance(report.get("stageSeconds"), dict) and report.get("stageSeconds"),
+                  "report carries runtime and per-stage timing")
+            check(report.get("noteCount") == result.get("noteCount") and report.get("measureCount") == result.get("measureCount"),
+                  "report note and measure counts match the completed score")
+            rhythm = report.get("rhythm") or {}
+            check(rhythm.get("status") in ("regular", "irregular_fallback_4_4", "approximate_meter") and
+                  isinstance(rhythm.get("warnings"), list) and isinstance(rhythm.get("timeSignatureSource"), str),
+                  "report classifies rhythm state and keeps its raw source explanation")
+            check(isinstance(report.get("limitations"), list) and len(report.get("limitations", [])) >= 2,
+                  "general report keeps fixed limitation reminders")
             score_id = result.get("scoreId", "")
             check(bool(score_id) and (ROOT / "dist" / "jobs" / f"{score_id}.html").is_file() and
                   (ROOT / "dist" / "jobs" / f"{score_id}.mid").is_file(),
@@ -273,6 +298,33 @@ def main() -> int:
                   "completed general-mode score appears in the library")
             check("通用转谱" in page.locator(".project-card").filter(has_text=job_title).locator(".project-cover-label").inner_text(),
                   "library card marks the score as 通用转谱")
+            report_button = page.locator(".project-card").filter(has_text=job_title).locator("[data-action='open-report']")
+            check(report_button.count() == 1, "completed general card exposes 查看转谱报告")
+            report_button.click()
+            page.wait_for_selector(".report-grid", timeout=5000)
+            page.wait_for_timeout(150)
+            check(page.locator(".modal").evaluate("e => e.scrollTop") == 0,
+                  "report modal opens scrolled to its heading and warning, not to the actions at the bottom")
+            check(page.locator(".report-head h2").inner_text() == "转谱报告" and
+                  "实验模式：输出的是钢琴缩谱初稿，不包含鼓谱。" in page.locator(".report-banner").inner_text(),
+                  "report modal shows the fixed general-mode and no-drum-score warning")
+            check("HDEMUCS + Basic Pitch ONNX" in page.locator(".report-grid").inner_text() and
+                  "总耗时" in page.locator(".report-grid").inner_text() and
+                  page.locator(".report-grid .report-fact").count() == 10,
+                  "report modal gathers mode, engine, audio, share, runtime and note facts")
+            expected_status = rhythm.get("status")
+            state_expected = "拍位规律" if expected_status == "regular" else (rhythm.get("warnings") or [{}])[0].get("title", "")
+            check(page.locator(".report-rhythm-state").inner_text() == state_expected and
+                  page.locator(".report-warning-detail").count() == len(rhythm.get("warnings") or []),
+                  "report rhythm section reflects regular vs approximate/fallback warnings")
+            check("去鼓阈值 0.5%" in page.locator(".report-grid").inner_text() and
+                  page.locator("[data-action='rerun-with-piano']").count() == 1,
+                  "report shows the de-drum threshold and a rerun-with-piano entry")
+            clear_toasts(page)
+            page.wait_for_timeout(80)
+            page.screenshot(path=str(OUT / "53-general-transcription-report.png"))
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(200)
             page.locator("a.nav-link[href='#/app']").click()
             page.wait_for_function("document.body.dataset.route === '/app'", timeout=5000)
             page.wait_for_timeout(500)
@@ -281,6 +333,41 @@ def main() -> int:
             check(page.locator(".recent-score-card .project-cover-label").inner_text() == "通用转谱",
                   "latest recent tile keeps the general-mode badge")
             page.screenshot(path=str(OUT / "39-workbench-general-complete.png"), full_page=True)
+            # The recent completed card also exposes the report; rerun with the stored audio.
+            check(page.locator(".recent-score-card [data-action='open-report']").count() == 1,
+                  "latest completed score card also exposes the report")
+            page.locator(".recent-score-card [data-action='open-report']").click()
+            page.wait_for_selector(".report-grid", timeout=5000)
+            rerun_button = page.locator("[data-action='rerun-with-piano']")
+            check(rerun_button.is_visible(), "report offers 用钢琴模式再转一次")
+            rerun_button.click()
+            page.wait_for_function(
+                "(old) => { const s=JSON.parse(localStorage.getItem('sonora.app.v1')); return s.activeJob && s.activeJob.jobId && s.activeJob.jobId !== old && s.activeJob.transcriptionMode === 'piano'; }",
+                arg=active["jobId"], timeout=12000,
+            )
+            new_job_id = page.evaluate("JSON.parse(localStorage.getItem('sonora.app.v1')).activeJob.jobId")
+            check(page.evaluate("document.body.dataset.route") == "/app",
+                  "piano rerun returns to the workbench with a new active job")
+            page.wait_for_selector("#jobView", timeout=5000)
+            check("Transkun 识别钢琴" in page.locator("#jobSteps").inner_text(),
+                  "rerun job shows the piano listening step")
+            status, new_job, _ = api.request("/api/v1/jobs/" + new_job_id)
+            check(status == 200 and new_job.get("transcriptionMode") == "piano" and
+                  new_job.get("rerunOf") == active["jobId"],
+                  "rerun API created a distinct piano job from the completed general job")
+            check(new_job.get("reusedAudio") == "00_audio.wav" and new_job.get("sourceFilename") == CLIP.name,
+                  "piano rerun reuses the server-side WAV and preserves the source filename")
+            page.screenshot(path=str(OUT / "54-piano-rerun-from-report.png"), full_page=True)
+            cancel_status, cancel_body, _ = api.request("/api/v1/jobs/" + new_job_id + "/cancel", {}, "POST")
+            check(cancel_status == 200 and (cancel_body or {}).get("ok") is True,
+                  "temporary piano rerun can be cancelled after verification")
+            for _ in range(40):
+                settled_status, settled_job, _ = api.request("/api/v1/jobs/" + new_job_id)
+                if settled_job and settled_job.get("status") in ("cancelled", "ready", "error"):
+                    break
+                time.sleep(0.25)
+            check(settled_status == 200 and (settled_job or {}).get("status") in ("cancelled", "ready", "error"),
+                  "temporary piano rerun has settled before the rest of the suite")
 
         check(not page_errors, f"no uncaught JavaScript errors during desktop workbench flow ({len(page_errors)})")
         ctx.close()
@@ -306,6 +393,22 @@ def main() -> int:
               "mobile top blocks share the same column width")
         check(mpage.locator(".recent-score-card h3").count() == 1, "mobile shows the latest generated score under the player")
         mpage.screenshot(path=str(OUT / "40-workbench-mobile.png"), full_page=True)
+        mpage.evaluate("location.hash = '#/library'")
+        mpage.wait_for_function("document.body.dataset.route === '/library'", timeout=6000)
+        mpage.wait_for_selector(f".project-card [data-action='open-report']", timeout=10000)
+        mpage.locator(".project-card").filter(has_text=job_title).locator("[data-action='open-report']").click()
+        mpage.wait_for_selector(".report-grid", timeout=5000)
+        fact_a = box(mpage, ".report-grid .report-fact:nth-child(1)")
+        fact_b = box(mpage, ".report-grid .report-fact:nth-child(2)")
+        check(fact_b["y"] > fact_a["y"] + fact_a["height"] - 2,
+              "mobile transcription report stacks its fact grid in one column")
+        check(mpage.evaluate("document.documentElement.scrollWidth <= window.innerWidth") and
+              mpage.locator(".modal").evaluate("e => e.scrollWidth <= e.clientWidth + 1"),
+              "mobile transcription report has no horizontal overflow")
+        check(mpage.locator("[data-action='rerun-with-piano']").is_visible(),
+              "mobile report keeps the piano rerun entry reachable")
+        mpage.screenshot(path=str(OUT / "55-general-transcription-report-mobile.png"))
+        mpage.keyboard.press("Escape")
         check(not merrors, f"no uncaught JavaScript errors on mobile ({len(merrors)})")
         mctx.close()
 

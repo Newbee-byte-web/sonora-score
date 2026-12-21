@@ -55,6 +55,117 @@ class JobCancelled(Exception):
     """The user requested cancellation; no score should be published."""
 
 
+def explain_job_failure(message: str, stage: str = "", mode: str = "piano") -> dict:
+    """Turn a pipeline error into a clear, task-specific explanation for the UI.
+
+    The raw error stays on the job as ``error``; this adds a stable code, a
+    user-facing title, one concrete next step, and (when appropriate) a
+    suggested fallback mode.  It intentionally does not invent a confidence
+    score or hide the original message.
+    """
+    text = str(message or "").strip()
+    low = text.lower()
+    general = mode == "general"
+
+    def result(code: str, title: str, hint: str, suggested_mode: str | None = None) -> dict:
+        return {"code": code, "title": title, "hint": hint,
+                "stage": stage or "unknown", "suggestedMode": suggested_mode}
+
+    if "没有识别到有音高的音符" in text or "没有识别到音符" in text:
+        hint = ("通用模式会忽略鼓声和噪声，只保留有音高的声部。换一段音量更大、旋律更清晰的 15–60 秒片段；"
+                "如果原文件其实以钢琴为主，请改用钢琴模式。") if general else (
+                "先换一段更清晰、音量更大的钢琴录音；如果原文件不是纯钢琴，请在工作台改用“多乐器 / 混合音乐”模式。")
+        return result("no_pitched_notes", "没有识别到有音高的声部", hint, "piano" if general else None)
+    if "hdemucs" in low:
+        return result(
+            "separation_failed", "去鼓分离没有完成",
+            "通用模式的第一步是 HDEMUCS。先到转谱引擎页确认“多乐器 / 混合音乐”已就绪，并查看最近转谱日志；"
+            "也可以改用钢琴模式重试。",
+            "piano" if general else None,
+        )
+    if "basic pitch" in low:
+        return result(
+            "general_pitch_failed", "Basic Pitch 没有完成音高识别",
+            "先查看最近转谱日志确认失败原因；可以换一段 15–60 秒的清晰片段，或改用钢琴模式重试。",
+            "piano" if general else None,
+        )
+    if "transkun" in low or "钢琴音符" in text:
+        return result(
+            "piano_pitch_failed", "Transkun 没有完成钢琴识别",
+            "先查看最近转谱日志；换一段更清晰的钢琴录音再试。如果音频不是钢琴独奏，请改用“多乐器 / 混合音乐”模式。",
+            "general" if not general else None,
+        )
+    if "beat this" in low or "节拍" in text:
+        return result(
+            "beat_failed", "节拍估计没有完成",
+            "先保留草稿再试一次，并查看最近转谱日志。如果连续失败，换一段鼓点或拍点更清楚的片段。",
+        )
+    if "音频短于 1 秒" in text:
+        return result("audio_too_short", "音频太短", "请换一段至少 1 秒的录音；15–60 秒通常最容易判断转谱效果。")
+    if "超过" in text and ("15 分钟" in text or "上限" in text):
+        return result("audio_too_long", "音频超过本机 15 分钟上限",
+                      "先用其他软件截取 15–60 秒的片段，再上传试听。")
+    if "无法读取这段音频" in text:
+        return result("unreadable_audio", "无法读取这段音频",
+                      "请转成 WAV、MP3 或 FLAC 后重试；尽量使用常见编码与正常音量，不要上传空文件。")
+    if "量化后没有音符" in text:
+        return result("quantize_empty", "量化后没有可用的谱面音符",
+                      "换一段节奏更清楚、演奏更完整的片段；通用模式还可以试着改用钢琴模式。",
+                      "piano" if general else None)
+    if "midi 导出" in low or "unicodeencodeerror" in low:
+        return result("midi_export_failed", "谱面 MIDI 导出失败",
+                      "请保留草稿并查看最近转谱日志；这是导出阶段，不是识别阶段失败。可以再试一次。")
+    if any(name in text for name in ("结构构建", "谱面量化", "五线谱构建", "跟弹页构建")):
+        return result("score_build_failed", "谱面整理阶段没有完成",
+                      "识别已经走到成谱阶段。请查看最近转谱日志；可以换一段更短、节拍更稳定的片段再试。")
+    if "内部错误" in text:
+        return result("internal_error", "转谱遇到了内部错误",
+                      "请查看最近转谱日志并再试一次；如果问题重复出现，把这回的日志或任务 ID 提供给开发者。")
+    return result("transcription_failed", "转谱没有完成",
+                  "请查看最近转谱日志，保留草稿后再试一次；也可以先用 15–60 秒的清晰片段验证。",
+                  "piano" if general else None)
+
+
+def build_rhythm_report(structure: dict) -> dict:
+    """Summarise what Beat This! was able to infer without overstating certainty."""
+    source = str(structure.get("timeSignatureSource") or "")
+    low = source.lower()
+    warnings = []
+    if "irregular" in low:
+        status = "irregular_fallback_4_4"
+        warnings.append({
+            "code": "irregular_meter_fallback",
+            "title": "拍位不规则，已回退到近似 4/4",
+            "detail": "Beat This! 给出的拍位标签不连续。系统保留了谱面，但小节线、节奏和 BPM 可能错位，请重点对照原音频。",
+        })
+        used_fallback = True
+    elif "not consistently repeating" in low or "4/4 grid from its max position" in low:
+        status = "approximate_meter"
+        warnings.append({
+            "code": "approximate_meter",
+            "title": "整曲拍位并非始终规律，拍号是近似结果",
+            "detail": "Beat This! 的拍位标签没有整曲重复；系统按已观察到的拍位生成 4/4 网格，小节线可能偏移。",
+        })
+        used_fallback = True
+    else:
+        status = "regular"
+        used_fallback = False
+    inferred = structure.get("inferredBeats")
+    return {
+        "status": status,
+        "isRegular": status == "regular",
+        "usedFallback4": used_fallback,
+        "timeSignature": structure.get("timeSignature") or "",
+        "timeSignatureSource": source,
+        "sourceModel": structure.get("sourceBeatModel") or "Beat This!",
+        "observedBeatCount": int(structure.get("observedBeatCount") or 0),
+        "inferredBeatCount": len(inferred) if isinstance(inferred, list) else 0,
+        "pickupBeats": int(structure.get("pickupBeats") or 0),
+        "extendedBeyondAudio": structure.get("extendedBeyondAudio"),
+        "warnings": warnings,
+    }
+
+
 def _exe(name: str) -> Path:
     folder = Path(sys.executable).resolve().parent
     candidates = [folder / (name + ".exe"), folder / name]
@@ -361,6 +472,44 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
         if general_stage is not None:
             result["general"] = general_stage
             result["durationMode"] = "general-raw"
+        if general_stage is not None:
+            selected_audio_label = ("去鼓和声混音（30_general_mix.wav）" if general_stage["drumSeparationUsed"]
+                                    else "原始预处理音频（00_audio.wav；鼓能量低于阈值，未使用去鼓混音）")
+            report_engine = "HDEMUCS + Basic Pitch ONNX"
+            report_limitations = [
+                "复杂编曲的节奏、和声和声部可能失真，请对照原音频核对后再用于练习。",
+                "拍号、小节线与调性来自模型估计，不是人工定谱。",
+            ]
+        else:
+            selected_audio_label = "原始预处理音频（00_audio.wav）"
+            report_engine = "Transkun 2 + Beat This!"
+            report_limitations = [
+                "钢琴独奏模式保留原始音符时长与 CC64 踏板延音；拍号与调性仍是模型估计。",
+            ]
+        result["report"] = {
+            "schemaVersion": 1,
+            "mode": mode,
+            "modeLabel": "多乐器 / 混合音乐（实验）" if mode == "general" else "钢琴独奏",
+            "engine": report_engine,
+            "engineDetail": engine_label,
+            "experimental": mode == "general",
+            "inputAudio": {
+                "selected": general_stage["selectedAudio"] if general_stage is not None else "00_audio.wav",
+                "label": selected_audio_label,
+                "drumSeparationUsed": general_stage["drumSeparationUsed"] if general_stage is not None else None,
+                "drumEnergyShare": general_stage["drumEnergyShare"] if general_stage is not None else None,
+                "drumSeparationThreshold": DRUM_SEPARATION_THRESHOLD if general_stage is not None else None,
+                "sourceEnergyShare": general_stage.get("sourceEnergyShare") if general_stage is not None else None,
+            },
+            "audioDurationSec": round(duration, 3),
+            "runtimeSeconds": result["runtimeSeconds"],
+            "stageSeconds": dict(stage_times),
+            "noteCount": int(score["noteCount"]),
+            "measureCount": int(score["measureCount"]),
+            "bpm": score["bpm"], "key": score["key"], "keySig": score.get("keySig", ""),
+            "rhythm": build_rhythm_report(structure),
+            "limitations": report_limitations,
+        }
         (folder / "job_result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         return result
     except JobCancelled as exc:

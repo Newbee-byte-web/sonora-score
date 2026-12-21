@@ -47,7 +47,7 @@ JOBS_DIR = ROOT / "logs" / "web" / "jobs"
 UPLOAD_DIR = ROOT / "logs" / "web" / "uploads"
 DB_PATH = ROOT / "logs" / "web" / "sonora.sqlite3"
 SERVICE_NAME = "sonora-local-bridge"
-SERVICE_VERSION = "0.4.0"
+SERVICE_VERSION = "0.5.0"
 MODEL_ID = "transkun-2+beat-this"
 MAX_UPLOAD_BYTES = 320 * 1024 * 1024
 MAX_AUDIO_SECONDS = transcribe_job.MAX_DURATION_SECONDS
@@ -264,6 +264,8 @@ class JobManager:
                 break
             job_id, upload_path = item
             cleanup_upload = True
+            job_mode = "piano"
+            last_stage = {"code": "queued"}
             try:
                 with self.lock:
                     job = self.jobs.get(job_id)
@@ -281,29 +283,37 @@ class JobManager:
                              stageLabel="正在启动转谱任务", startedAt=now_iso())
                 title = job.get("title") or "Untitled"
                 score_id = job["scoreId"]
+                job_mode = job.get("transcriptionMode") or "piano"
                 log_path = ROOT / "logs" / "web" / "jobs" / f"{score_id}.log"
 
                 def progress(stage: str, percent: int, label: str):
+                    last_stage["code"] = stage
                     self._update(job_id, status="processing", stage=stage,
                                  progress=int(percent), stageLabel=label)
 
                 result = transcribe_job.transcribe_new_audio(
                     upload_path, title=title, score_id=score_id,
                     log_path=log_path, progress=progress, cancel_event=event,
-                    mode=job.get("transcriptionMode") or "piano",
+                    mode=job_mode,
                 )
+                if isinstance(result.get("report"), dict):
+                    result["report"]["sourceFilename"] = job.get("sourceFilename") or ""
+                    result["report"]["sourceFormat"] = job.get("sourceFormat") or ""
                 self._update(job_id, status="ready", stage="done", progress=100,
-                             stageLabel="转谱完成", result=result, finishedAt=now_iso(), error=None)
+                             stageLabel="转谱完成", result=result, finishedAt=now_iso(),
+                             error=None, failure=None)
             except transcribe_job.JobCancelled:
                 self._update(job_id, status="cancelled", stage="cancelled",
-                             stageLabel="已取消", finishedAt=now_iso(), error=None)
+                             stageLabel="已取消", finishedAt=now_iso(), error=None, failure=None)
             except transcribe_job.JobError as exc:
-                self._update(job_id, status="error", stage="error", error=str(exc),
+                failure = transcribe_job.explain_job_failure(str(exc), last_stage.get("code", "unknown"), job_mode)
+                self._update(job_id, status="error", stage="error", error=str(exc), failure=failure,
                              stageLabel="转谱失败", finishedAt=now_iso())
             except Exception as exc:  # defensive: worker must survive one failed job
                 traceback.print_exc()
+                failure = transcribe_job.explain_job_failure(f"内部错误：{exc}", last_stage.get("code", "unknown"), job_mode)
                 self._update(job_id, status="error", stage="error", error=f"内部错误：{exc}",
-                             stageLabel="转谱失败", finishedAt=now_iso())
+                             failure=failure, stageLabel="转谱失败", finishedAt=now_iso())
             finally:
                 with self.lock:
                     self.cancel_events.pop(job_id, None)
@@ -332,7 +342,7 @@ def _configured_extra_origins() -> set[str]:
 def make_handler(manager: JobManager, token: str, auth: AuthService, static_root: Path = ROOT,
                  static_enabled: bool = True):
     class Handler(BaseHTTPRequestHandler):
-        server_version = "SonoraApp/0.4"
+        server_version = "SonoraApp/0.5"
         protocol_version = "HTTP/1.1"
 
         def log_message(self, fmt, *args):
@@ -729,6 +739,62 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
                                 "model": job["model"],
                                 "transcriptionMode": job.get("transcriptionMode", "piano"),
                                 "createdAt": job["createdAt"]}
+                    self._json(202, response)
+                except ValueError as exc:
+                    self._error(400, str(exc))
+                except Exception as exc:
+                    traceback.print_exc()
+                    self._error(500, f"服务内部错误：{exc}")
+                return
+
+            match = re.fullmatch(r"/api/v1/jobs/([A-Za-z0-9_]+)/rerun", path)
+            if match:
+                user = self._require_user()
+                if not user:
+                    return
+                try:
+                    data = self._read_json_body(64 * 1024)
+                    new_mode = str(data.get("transcriptionMode") or "piano").strip().lower()
+                    if new_mode not in transcribe_job.TRANSCRIPTION_MODES:
+                        raise ValueError("不支持的转谱模式：" + new_mode)
+                    old = manager.snapshot(match.group(1))
+                    owns = old and (old.get("ownerId") == user.get("id") or
+                                    (not old.get("ownerId") and old.get("ownerEmail") == user.get("email")))
+                    if not old or not owns:
+                        self._error(404, "找不到这个转谱任务。")
+                        return
+                    if old.get("status") != "ready" or not old.get("result"):
+                        self._error(409, "只有已完成的转谱才能用原音频重跑。")
+                        return
+                    score_id = str(old.get("scoreId") or "")
+                    score_folder = (ROOT / "曲目" / score_id).resolve()
+                    if (not re.fullmatch(r"web_[0-9]{8}_[0-9]{6}_[0-9a-f]{4}", score_id)
+                            or not score_folder.is_relative_to((ROOT / "曲目").resolve())
+                            or not score_folder.is_dir()):
+                        self._error(409, "原音频文件已不在，无法自动重跑。请重新上传音频。")
+                        return
+                    candidates = [score_folder / "00_audio.wav", *sorted(score_folder.glob("00_source.*"))]
+                    source = next((path for path in candidates if path.is_file()), None)
+                    if source is None:
+                        self._error(409, "原音频文件已不在，无法自动重跑。请重新上传音频。")
+                        return
+                    audio_bytes = source.read_bytes()
+                    if len(audio_bytes) < 100:
+                        self._error(409, "原音频文件为空，请重新上传音频。")
+                        return
+                    new_job = manager.create(audio_bytes, "sonora-rerun.wav", old.get("title") or "重新转谱",
+                                             MODEL_ID, user, transcription_mode=new_mode)
+                    manager._update(new_job["jobId"],
+                                    sourceFilename=old.get("sourceFilename") or source.name,
+                                    sourceFormat="WAV",
+                                    rerunOf=old.get("jobId"),
+                                    reusedAudio=source.name)
+                    response = {"ok": True, "jobId": new_job["jobId"], "scoreId": new_job["scoreId"],
+                                "status": new_job["status"], "progress": new_job["progress"],
+                                "stage": new_job["stage"], "stageLabel": new_job["stageLabel"],
+                                "model": new_job["model"], "transcriptionMode": new_job["transcriptionMode"],
+                                "title": new_job["title"], "sourceFilename": new_job["sourceFilename"],
+                                "reusedAudio": source.name, "rerunOf": old.get("jobId")}
                     self._json(202, response)
                 except ValueError as exc:
                     self._error(400, str(exc))

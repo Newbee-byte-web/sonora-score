@@ -198,7 +198,13 @@ node --check web\app.js
   `/api/v1/health` 的真实就绪探测（包 + 4 类权重、7/11 个检查项、缺失清单）、`engineCache` 占用、重新检测、
   未登录可拦截的 `/api/v1/engine/log` 最近日志弹窗；`startTranscription` 在模式 `ready:false` 时前置拦截。
   `web/engine_section_test.py` **49/49**，回归 smoke **83/83**、home **40/40**、workbench **57/57**、job_manager **12/12**。
-  报告待写 `logs/web/ITERATION1_ENGINE_ROOM_VALIDATION.md`。下一块可选建议：通用模式转谱报告/边界提示。
+  报告 `logs/web/ITERATION1_ENGINE_ROOM_VALIDATION.md`。下一块可选建议：通用模式转谱报告/边界提示。
+- **2026-12-21 晚迭代 2（已完成）：首页滚轮翻卡 + 通用转谱报告 / 更明确失败指引**。Hero 改成悬停不翻、鼠标在卡片上滚轮才翻（向下→结果面、向上→正面；阈值+锁定；同向继续滚页面）；general 成功写
+  `result.report`（引擎/音频选择/去鼓与鼓能量/总耗时与分阶段/音符/节拍回退 warnings/限制），谱库与最近完成卡有“转谱报告”弹窗；
+  `failure{code,title,hint,stage,suggestedMode}` + 具体失败卡 + 改用钢琴模式重试草稿；新 `POST /api/v1/jobs/{jobId}/rerun`
+  用服务器上 `00_audio.wav` 开新钢琴任务（不修改原谱）。服务版本 **0.5.0**。验收 workbench **82/82**、home **50/50**、
+  transcription_report **26/26**、engine **49/49**、smoke **83/83**、job_manager **12/12**、transcription_general **6/6**；
+  报告 `logs/web/ITERATION2_REPORT_AND_WHEEL_VALIDATION.md`，截图 53–57。
 
 ## 下一步（可选，不属于本轮）
 

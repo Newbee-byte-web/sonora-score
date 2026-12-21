@@ -87,8 +87,9 @@ def main() -> int:
           return {animationName: cs.animationName, transitionDuration: cs.transitionDuration,
                   resting: cs.transform};
         }""")
-        check(flip["animationName"] == "none", "hero flip is hover-triggered, not an automatic animation")
-        check("0.95s" in flip["transitionDuration"], "hero flip uses a 0.95s hover transition")
+        check(flip["animationName"] == "none", "hero flip is wheel-triggered, not an automatic animation")
+        check("0.95s" in flip["transitionDuration"], "hero flip uses a 0.95s wheel transition")
+        page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
         page.mouse.move(30, 800)
         page.wait_for_timeout(1100)
         idle_again = page.locator(".hero-flipper").evaluate("e => getComputedStyle(e).transform")
@@ -98,38 +99,76 @@ def main() -> int:
 
         deck = page.locator(".hero-deck").bounding_box()
         cx, cy = deck["x"] + deck["width"] * 0.52, deck["y"] + deck["height"] * 0.5
-        # A quick pass across the card must not flip it (hover-intent, not raw :hover).
-        page.mouse.move(deck["x"] - 30, cy)
-        page.mouse.move(deck["x"] + deck["width"] + 30, cy, steps=2)
-        page.wait_for_timeout(700)
-        swept_flip = page.locator(".hero-deck").evaluate("e => e.classList.contains('is-flipped')")
-        check(swept_flip is False, "a quick sweep across the card does not trigger a flip")
-        page.mouse.move(30, 800)
-        page.wait_for_timeout(250)
-
-        # Rest on the card: it should wait for the dwell threshold, not flip on first contact.
+        # Resting on the card no longer flips it: only wheel input does.
         page.mouse.move(cx, cy)
-        page.wait_for_timeout(220)
-        early = page.locator(".hero-flipper").evaluate("e => getComputedStyle(e).transform")
-        check(early == flip["resting"], "brief contact does not flip immediately")
-        page.mouse.move(cx + 40, cy, steps=2)
-        page.wait_for_timeout(220)
-        still_waiting = page.locator(".hero-deck").evaluate("e => e.classList.contains('is-flipped')")
-        check(still_waiting is False, "moving the pointer inside the card resets the dwell timer")
-        page.wait_for_function("document.querySelector('.hero-deck').classList.contains('is-flipped')", timeout=2500)
         page.wait_for_timeout(1100)
-        hovered = page.locator(".hero-flipper").evaluate("e => getComputedStyle(e).transform")
-        check(hovered != flip["resting"], "resting on the hero card triggers the flip after hover intent")
+        check(not page.locator(".hero-deck").evaluate("e => e.classList.contains('is-flipped')"),
+              "resting the pointer on the hero card no longer triggers a flip")
+        check(page.locator(".hero-flipper").evaluate("e => getComputedStyle(e).transform") == flip["resting"],
+              "hover alone leaves the wheel card on its front face")
+
+        # Wheel outside the card scrolls the page and does not flip the card.
+        page.mouse.move(30, 800)
+        page.mouse.wheel(0, 180)
+        page.wait_for_timeout(400)
+        check(not page.locator(".hero-deck").evaluate("e => e.classList.contains('is-flipped')"),
+              "wheel input outside the card does not flip it")
+        check(page.evaluate("window.scrollY") > 0, "wheel outside the card still scrolls the page normally")
+        page.evaluate("window.scrollTo(0, 0)")
+        page.wait_for_timeout(200)
+
+        deck = page.locator(".hero-deck").bounding_box()
+        cx, cy = deck["x"] + deck["width"] * 0.52, deck["y"] + deck["height"] * 0.5
+        page.mouse.move(cx, cy)
+        page.wait_for_timeout(300)
+        before_scroll = page.evaluate("window.scrollY")
+        # A sub-threshold wheel nudge is accumulated, not treated as a flip.
+        page.mouse.wheel(0, 20)
+        page.wait_for_timeout(420)
+        check(not page.locator(".hero-deck").evaluate("e => e.classList.contains('is-flipped')"),
+              "a small wheel nudge below the flip threshold does not flip the card")
+        check(page.evaluate("window.scrollY") == before_scroll,
+              "the sub-threshold wheel gesture is consumed instead of scrolling the page")
+
+        # One wheel gesture while hovering the card flips it to the result face.
+        page.mouse.wheel(0, 60)
+        page.wait_for_timeout(1100)
+        check(page.locator(".hero-deck").evaluate("e => e.classList.contains('is-flipped')"),
+              "scrolling the wheel with the pointer on the card flips to the result face")
+        check(page.evaluate("window.scrollY") == before_scroll,
+              "the wheel gesture that flips the card does not scroll the page")
+        page.wait_for_timeout(1100)
+        flipped = page.locator(".hero-flipper").evaluate("e => getComputedStyle(e).transform")
+        check(flipped != flip["resting"], "wheel flip still uses the 3D rotation to the result face")
         check(page.locator(".console-front").count() == 1 and page.locator(".console-back").count() == 1,
               "hero flip card has front and result faces still")
         check("一束声音" in page.locator(".console-back").inner_text(), "hero back face contains the result message")
         page.screenshot(path=str(OUT / "23-home-hero-back.png"))
 
+        # After the flip, further wheel input in the same direction returns to normal page scrolling.
+        before_scroll = page.evaluate("window.scrollY")
+        page.mouse.wheel(0, 200)
+        page.wait_for_timeout(350)
+        check(page.evaluate("window.scrollY") > before_scroll,
+              "once the back face is showing, the same wheel direction scrolls the page normally")
+        check(page.locator(".hero-deck").evaluate("e => e.classList.contains('is-flipped')"),
+              "normal page scrolling after the flip keeps the back face stable")
+        page.evaluate("window.scrollTo(0, 0)")
+        page.wait_for_timeout(200)
+
+        # Leaving the card keeps the chosen face; wheel up flips it back while hovering.
         page.mouse.move(30, 800)
-        page.wait_for_function("!document.querySelector('.hero-deck').classList.contains('is-flipped')", timeout=2000)
+        page.wait_for_timeout(700)
+        check(page.locator(".hero-deck").evaluate("e => e.classList.contains('is-flipped')"),
+              "moving the pointer off the card does not undo the wheel-selected face")
+        deck = page.locator(".hero-deck").bounding_box()
+        page.mouse.move(deck["x"] + deck["width"] * 0.52, deck["y"] + deck["height"] * 0.5)
+        page.wait_for_timeout(250)
+        page.mouse.wheel(0, -60)
         page.wait_for_timeout(1100)
         returned = page.locator(".hero-flipper").evaluate("e => getComputedStyle(e).transform")
-        check(returned == flip["resting"], "moving the pointer off the card flips back to the front")
+        check(not page.locator(".hero-deck").evaluate("e => e.classList.contains('is-flipped')") and returned == flip["resting"],
+              "scrolling the wheel up over a flipped card returns it to the front face")
 
         # Guest avatar menu exposes My Scores; the protected route sends to login and returns there.
         page.locator(".avatar-btn").first.click()
@@ -230,7 +269,7 @@ def main() -> int:
         mobile.screenshot(path=str(OUT / "29-home-mobile-my-scores.png"), full_page=True)
         mobile_ctx.close()
 
-        # prefers-reduced-motion: hover must not spin/flip the decorative card.
+        # prefers-reduced-motion: wheel still changes the face, but without rotation.
         reduced_ctx = browser.new_context(viewport={"width": 1440, "height": 1000},
                                            bypass_csp=True, reduced_motion="reduce")
         reduced = reduced_ctx.new_page()
@@ -238,11 +277,20 @@ def main() -> int:
         reduced.wait_for_selector(".hero-flipper")
         reduced.wait_for_timeout(200)
         reduced_rest = reduced.locator(".hero-flipper").evaluate("e => getComputedStyle(e).transform")
-        reduced.locator(".hero-deck").hover()
+        reduced_deck = reduced.locator(".hero-deck").bounding_box()
+        reduced.mouse.move(reduced_deck["x"] + reduced_deck["width"] * 0.5,
+                           reduced_deck["y"] + reduced_deck["height"] * 0.5)
+        reduced.wait_for_timeout(800)
+        check(not reduced.locator(".hero-deck").evaluate("e => e.classList.contains('is-flipped')"),
+              "prefers-reduced-motion: hover alone does not flip the wheel card")
+        reduced.mouse.wheel(0, 60)
         reduced.wait_for_function("document.querySelector('.hero-deck').classList.contains('is-flipped')", timeout=2500)
         reduced.wait_for_timeout(250)
-        reduced_hover = reduced.locator(".hero-flipper").evaluate("e => getComputedStyle(e).transform")
-        check(reduced_hover == reduced_rest, "prefers-reduced-motion suppresses the hover flip")
+        reduced_flipped = reduced.locator(".hero-flipper").evaluate("e => getComputedStyle(e).transform")
+        check(reduced_flipped == reduced_rest, "prefers-reduced-motion suppresses the rotation while wheel still flips")
+        check(reduced.locator(".console-front").evaluate("e => getComputedStyle(e).visibility") == "hidden" and
+              reduced.locator(".console-back").evaluate("e => getComputedStyle(e).transform") != reduced_rest,
+              "prefers-reduced-motion swaps instantly to the result face")
         reduced_ctx.close()
 
         ctx.close()
