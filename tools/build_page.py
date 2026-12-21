@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Inject roll + quantized score + staff SVG into the P3 template.
+
+Usage:
+    .venv\\Scripts\\python.exe tools\\build_page.py --id clean01
+
+Output is deterministic for a given template + payload.  No timestamps or
+random values are written into the HTML.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+TEMPLATE = ROOT / "60_page" / "跟弹学习页_v2.html"
+OUT = ROOT / "dist" / "跟弹学习页_v2.html"
+MIDI_DOWNLOAD_FILENAME = "One-night_clean01_score.mid"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Build the P3 single-file HTML.")
+    parser.add_argument("--id", default="clean01")
+    parser.add_argument("--template", type=Path, default=TEMPLATE)
+    parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument("--midi-filename", default=MIDI_DOWNLOAD_FILENAME,
+                        help="suggested filename for the in-page MIDI download")
+    args = parser.parse_args()
+    midi_download_filename = args.midi_filename or MIDI_DOWNLOAD_FILENAME
+
+    roll_path = ROOT / "曲目" / args.id / "60_roll.json"
+    score_path = ROOT / "曲目" / args.id / "60_score_code.json"
+    staff_path = ROOT / "曲目" / args.id / "60_staff_pages.json"
+    midi_path = ROOT / "曲目" / args.id / "44_score_export.mid"
+    piano_dir = ROOT / "assets" / "piano" / "salamander"
+    piano_manifest_path = piano_dir / "manifest.json"
+    for p in (roll_path, score_path, staff_path, midi_path):
+       if not p.exists():
+            raise SystemExit(f"P3 payload not found: {p}")
+    template = args.template.read_text(encoding="utf-8")
+    roll = json.loads(roll_path.read_text(encoding="utf-8"))
+    score = json.loads(score_path.read_text(encoding="utf-8"))
+    staff = json.loads(staff_path.read_text(encoding="utf-8"))
+    midi_bytes = midi_path.read_bytes()
+    if not midi_bytes.startswith(b"MThd"):
+        raise SystemExit("44_score_export.mid is not a MIDI file")
+    piano_manifest = json.loads(piano_manifest_path.read_text(encoding="utf-8"))
+
+    if roll.get("noteCount") != len(roll.get("notes", [])):
+        raise SystemExit("60_roll.json noteCount does not match notes length")
+    if score.get("noteCount") != len(score.get("code", [])) or score.get("noteCount") != roll.get("noteCount"):
+        raise SystemExit("60_score_code.json noteCount mismatch")
+    if staff.get("pageCount") != len(staff.get("pages", [])):
+        raise SystemExit("60_staff_pages.json pageCount mismatch")
+    placeholders = ("__SONG_JSON__", "__SCORE_JSON__", "__STAFF_PAGES_JSON__",
+                    "__SCORE_SHA256__", "__BUILD_ID__", "__PIANO_SAMPLES_JSON__",
+                    "__MIDI_BASE64__", "__MIDI_FILENAME__")
+    if any(p not in template for p in placeholders):
+        raise SystemExit("template placeholders missing")
+
+    def encode_json(obj) -> str:
+        raw = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+        # Make JSON safe inside an HTML script element (the SVG strings include '<').
+        return raw.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+
+    payload = encode_json(roll)
+    score_payload = encode_json(score)
+    staff_payload = encode_json(staff)
+    midi_payload = base64.b64encode(midi_bytes).decode("ascii")
+    piano_samples = {}
+    for sample in piano_manifest["samples"]:
+        sample_path = piano_dir / sample["name"]
+        raw = sample_path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != sample["sha256"]:
+            raise SystemExit(f"piano sample checksum mismatch: {sample['name']}")
+        piano_samples[str(sample["midi"])] = (
+            "data:audio/mpeg;base64," + base64.b64encode(raw).decode("ascii"))
+    piano_payload = encode_json(piano_samples)
+    score_sha256 = hashlib.sha256(score_path.read_bytes()).hexdigest()
+    build_id = hashlib.sha256("\n".join([template, payload, score_payload, staff_payload,
+                                         piano_payload, midi_payload]).encode("utf-8")).hexdigest()[:12]
+    html = (template.replace("__SONG_JSON__", payload)
+            .replace("__SCORE_JSON__", score_payload)
+            .replace("__STAFF_PAGES_JSON__", staff_payload)
+            .replace("__SCORE_SHA256__", score_sha256)
+            .replace("__PIANO_SAMPLES_JSON__", piano_payload)
+            .replace("__MIDI_BASE64__", midi_payload)
+            .replace("__MIDI_FILENAME__", midi_download_filename)
+            .replace("__BUILD_ID__", build_id))
+
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(html, encoding="utf-8", newline="\n")
+    midi_out = args.out.with_suffix(".mid")
+    midi_out.write_bytes(midi_bytes)
+    pages_copy = None
+    pages_midi = None
+    if args.out.resolve() == OUT.resolve():
+        pages_copy = ROOT / "docs" / "index.html"
+        pages_copy.parent.mkdir(parents=True, exist_ok=True)
+        pages_copy.write_bytes(args.out.read_bytes())
+        pages_midi = ROOT / "docs" / args.out.with_suffix(".mid").name
+        pages_midi.write_bytes(midi_bytes)
+
+    html_hash = hashlib.sha256(args.out.read_bytes()).hexdigest()
+    export_log = {
+        "schemaVersion": "2.1",
+        "id": args.id,
+        "stage": "v2 三视图 · 下落卷帘",
+        "template": str(args.template.relative_to(ROOT)) if args.template.is_relative_to(ROOT) else str(args.template),
+        "payload": f"曲目/{args.id}/60_roll.json",
+        "scorePayload": f"曲目/{args.id}/60_score_code.json",
+        "staffPayload": f"曲目/{args.id}/60_staff_pages.json",
+        "midiPayload": f"曲目/{args.id}/44_score_export.mid",
+        "midiSha256": hashlib.sha256(midi_bytes).hexdigest(),
+        "midiBytes": len(midi_bytes),
+        "midiNoteCount": score["noteCount"],
+        "midiPPQ": score["div"],
+        "midiDownloadFilename": midi_download_filename,
+        "midiFile": str(midi_out.relative_to(ROOT)) if midi_out.is_relative_to(ROOT) else str(midi_out),
+        "pianoSampleLibrary": piano_manifest.get("library"),
+        "pianoSampleCount": len(piano_samples),
+        "pianoSampleManifestSha256": hashlib.sha256(piano_manifest_path.read_bytes()).hexdigest(),
+        "output": str(args.out.relative_to(ROOT)) if args.out.is_relative_to(ROOT) else str(args.out),
+        "noteCount": len(roll["notes"]),
+        "scoreNoteCount": score["noteCount"],
+        "scoreDiv": score["div"],
+        "scoreDurationMs": score["durationMs"],
+        "scoreSha256": score_sha256,
+        "editRevision": int(score.get("editRevision", 0)),
+        "bpm": score["bpm"],
+        "timeSig": score["timeSig"],
+        "key": score["key"],
+        "staffPageCount": staff["pageCount"],
+        "durationMs": roll["durationMs"],
+        "htmlBytes": args.out.stat().st_size,
+        "htmlSha256": html_hash,
+        "pagesCopy": "docs/index.html" if pages_copy else None,
+        "pagesMidiCopy": str(pages_midi.relative_to(ROOT)) if pages_midi else None,
+        "buildId": build_id,
+        "templateSha256": hashlib.sha256(template.encode("utf-8")).hexdigest(),
+        "payloadSha256": hashlib.sha256(roll_path.read_bytes()).hexdigest(),
+        "scorePayloadSha256": hashlib.sha256(score_path.read_bytes()).hexdigest(),
+        "staffPayloadSha256": hashlib.sha256(staff_path.read_bytes()).hexdigest(),
+    }
+    log_path = ROOT / "曲目" / args.id / "60_export_log.json"
+    log_path.write_text(json.dumps(export_log, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    print(f"built {args.out}")
+    print(f"  id={args.id} notes={len(roll['notes'])} scoreNotes={score['noteCount']} "
+          f"staffPages={staff['pageCount']} div={score['div']} bytes={args.out.stat().st_size} buildId={build_id}")
+    print(f"  wrote {log_path}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

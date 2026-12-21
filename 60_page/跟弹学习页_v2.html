@@ -1,0 +1,1011 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="build-id" content="__BUILD_ID__">
+<meta name="score-sha256" content="__SCORE_SHA256__">
+<title>跟弹学习页</title>
+<style>
+:root {
+  --bg: #0c111b;
+  --panel: #141b2a;
+  --panel-2: #192235;
+  --line: #293650;
+  --text: #e8edf8;
+  --muted: #8e9fbe;
+  --accent: #5be2c6;
+  --hot: #ffe066;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: radial-gradient(1100px 600px at 15% -10%, #18233a 0%, var(--bg) 55%);
+  color: var(--text);
+  font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  line-height: 1.5;
+  min-height: 100vh;
+}
+.wrap { max-width: 1260px; margin: 0 auto; padding: 28px 22px 36px; }
+header.top { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; margin-bottom: 18px; }
+.brand { color: var(--accent); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+.brand strong { color: var(--text); font-size: 16px; letter-spacing: 0; }
+.songbox { flex: 1 1 360px; }
+h1 { margin: 2px 0 2px; font-size: clamp(24px, 3.4vw, 38px); line-height: 1.2; }
+#songMeta { color: var(--muted); font-size: 14px; }
+.panel {
+  background: linear-gradient(180deg, rgba(255,255,255,.025), rgba(255,255,255,0));
+  background-color: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin: 14px 0;
+}
+.controls { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; }
+button {
+  font: inherit;
+  color: var(--text);
+  background: #22304a;
+  border: 1px solid #3b4e70;
+  border-radius: 10px;
+  padding: 9px 14px;
+  cursor: pointer;
+}
+button:hover { background: #2c3e5d; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: #1d645d; border-color: #3c9e91; font-weight: 700; min-width: 136px; }
+button.primary:hover { background: #237a71; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+#time { font-variant-numeric: tabular-nums; font-size: 17px; color: #f3f6ff; margin-left: 4px; }
+.spacer { flex: 1 1 40px; }
+.hands { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
+.hands[hidden] { display: none !important; }
+.hands button { padding: 6px 10px; font-size: 13px; }
+.hands button[aria-pressed="true"] { background: #1d645d; border-color: #3c9e91; color: #fff; font-weight: 700; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 16px 0 8px; height: 24px; }
+.canvas-title { display: flex; justify-content: space-between; gap: 10px; align-items: center; color: var(--muted); font-size: 13px; margin: 2px 0 8px; }
+.canvas-title b { color: var(--text); font-weight: 600; }
+#roll { display: block; width: 100%; height: 560px; border-radius: 10px 10px 0 0; background: #0c1220; }
+#keysWrap { overflow: hidden; line-height: 0; }
+#keys { display: block; width: 100%; height: 128px; border-radius: 0 0 10px 10px; }
+.now-wrap { display: flex; align-items: center; gap: 8px; }
+.now-chip { color: #ffe066; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.subnote { border-left: 3px solid #46618a; padding: 2px 0 2px 12px; color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+.piano-credit { color: #7183a2; font-size: 11px; margin-top: 6px; }
+code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+pre#diag { display: none; overflow: auto; background: #080d17; border: 1px solid #31435f; border-radius: 10px; padding: 14px; color: #c9f7e7; font-size: 13px; line-height: 1.6; white-space: pre-wrap; }
+pre#diag.show { display: block; }
+footer { color: #7183a2; font-size: 12px; padding: 8px 2px 0; }
+.err { color: #ffb3b3; background: #341a22; border: 1px solid #8d3d4d; padding: 12px; border-radius: 10px; white-space: pre-wrap; }
+.viewtabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 12px; }
+.viewtab { padding: 6px 15px; border-radius: 999px; background: #1a263c; border-color: #354560; font-size: 14px; }
+.viewtab[aria-selected="true"] { background: #1d645d; border-color: #3c9e91; color: #fff; font-weight: 700; }
+.viewpane[hidden] { display: none !important; }
+.staff-host { position: relative; background: #e9e4d9; color: #1a1a1a; border-radius: 10px; padding: 10px; overflow: auto; max-height: 72vh; }
+.staff-host .staff-page { background: #fffdf7; border-radius: 7px; margin: 0 0 12px; overflow: hidden; }
+.staff-host .staff-page:last-child { margin-bottom: 0; }
+.staff-host svg { display: block; width: 100%; height: auto; }
+.staff-cursor { position: absolute; box-sizing: border-box; border: 2px solid #e6ad13; border-radius: 8px; background: rgba(255,224,102,.10); pointer-events: none; z-index: 3; }
+.staff-cursor::before { content: '▶'; position: absolute; left: 4px; top: 1px; color: #9b5d00; font-size: 12px; line-height: 1; }
+.staff-cursor-line { position: absolute; top: -2px; bottom: -2px; width: 2px; background: rgba(176,100,0,.75); pointer-events: none; }
+.jp-head { color: #b9c7df; font-size: 13px; margin: 2px 0 10px; }
+.jianpu-host { max-height: 72vh; overflow: auto; padding-right: 4px; }
+.jp-measure { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0 9px; border-top: 1px solid rgba(133,166,217,.16); }
+.jp-measure.current { background: rgba(255,224,102,.08); box-shadow: inset 3px 0 0 #ffd166; }
+.jp-measure.current .jp-mnum { color: #ffe066; }
+.jp-group.current { background: rgba(255,224,102,.18); outline: 1.5px solid rgba(255,224,102,.85); outline-offset: 1px; }
+.jp-mnum { flex: 0 0 26px; color: #7f93b4; font-size: 12px; padding-top: 3px; font-variant-numeric: tabular-nums; }
+.jp-groups { display: flex; flex-wrap: wrap; gap: 9px 13px; align-items: flex-start; min-width: 0; }
+.jp-group { padding: 1px 4px 2px; border-radius: 6px; }
+.jp-stack { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.05; vertical-align: middle; }
+.jp-note { display: inline-block; color: #e9f3ff; font-size: 19px; font-weight: 650; white-space: nowrap; }
+.jp-acc { font-size: 13px; font-weight: 400; color: #a9c4e8; vertical-align: 2px; }
+.jp-oct { font-size: 10px; color: #75cfbe; }
+.jp-oct.up { vertical-align: super; }
+.jp-oct.down { vertical-align: sub; }
+.jp-beats { display: block; font-size: 9px; line-height: 1.15; color: #7186a8; font-weight: 400; text-align: center; font-variant-numeric: tabular-nums; }
+.jp-empty { color: #6f819d; font-size: 12px; padding: 10px 0; }
+@media (max-width: 700px) {
+  .wrap { padding: 18px 12px 28px; }
+  .panel { padding: 12px 12px; border-radius: 11px; }
+  #roll { height: 430px; }
+  #keys { height: 104px; }
+  .spacer { flex-basis: 100%; height: 0; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><strong>跟弹学习页</strong></div>
+    <div class="songbox">
+      <h1 id="songTitle">载入曲目…</h1>
+      <div id="songMeta"></div>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel" aria-label="播放控制">
+      <div class="controls">
+        <button id="playBtn" class="primary" type="button" aria-pressed="false" disabled>载入大钢琴…</button>
+        <button id="restartBtn" type="button">⏮ 从头开始</button>
+        <div id="time" aria-live="off">00:00.0 / 00:00.0</div>
+        <button id="midiBtn" type="button" title="下载当前谱面的标准 MIDI 文件（PPQ 480）">下载 MIDI</button>
+        <div class="spacer"></div>
+        <div class="hands" id="handsGroup" role="group" aria-label="左右手筛选" hidden>
+          <span>左右手</span>
+          <button type="button" data-hand="all">全部</button>
+          <button type="button" data-hand="L" disabled>左手</button>
+          <button type="button" data-hand="R" disabled>右手</button>
+        </div>
+      </div>
+      <input id="seek" type="range" min="0" max="59300" step="10" value="0" aria-label="播放进度">
+      <div class="piano-credit">大钢琴音色：Salamander Grand Piano · Alexander Holm · CC BY 3.0</div>
+      <div class="viewtabs" role="tablist" aria-label="乐谱视图">
+        <button type="button" class="viewtab" data-view="roll" role="tab" aria-selected="true" aria-controls="rollView">卷帘</button>
+        <button type="button" class="viewtab" data-view="staff" role="tab" aria-selected="false" aria-controls="staffView">五线谱</button>
+        <button type="button" class="viewtab" data-view="jianpu" role="tab" aria-selected="false" aria-controls="jianpuView">简谱</button>
+      </div>
+
+      <div id="rollView" class="viewpane" role="tabpanel" aria-label="卷帘视图">
+        <div class="canvas-title"><span><b>卷帘</b> · 12 秒窗口 · 方块向下落向琴键</span><span id="windowInfo"></span></div>
+        <canvas id="roll" aria-label="钢琴卷帘：方块从上向下落向琴键，横向为音高"></canvas>
+        <div id="keysWrap" class="keys-wrap" role="group" aria-label="88 键钢琴键盘">
+          <canvas id="keys" aria-label="88 键钢琴键盘，正在响的键会高亮"></canvas>
+        </div>
+      </div>
+
+      <div id="staffView" class="viewpane" role="tabpanel" aria-label="五线谱视图" hidden>
+        <div class="canvas-title"><span><b>五线谱</b></span><span class="now-wrap"><span id="staffNow" class="now-chip" hidden></span><span id="staffInfo">载入中…</span></span></div>
+        <div id="staffHost" class="staff-host"></div>
+        <p class="subnote">上下两条谱表只是按 MIDI≥60 分的显示栏，不代表左右手。</p>
+      </div>
+
+      <div id="jianpuView" class="viewpane" role="tabpanel" aria-label="简谱视图" hidden>
+        <div class="canvas-title"><span><b>简谱</b></span><span class="now-wrap"><span id="jianpuNow" class="now-chip" hidden></span><span id="jianpuInfo"></span></span></div>
+        <div id="jianpuHead" class="jp-head"></div>
+        <div id="jianpuHost" class="jianpu-host"></div>
+      </div>
+
+    </section>
+
+    <section class="panel" id="diagPanel" aria-label="诊断" hidden>
+      <pre id="diag"></pre>
+    </section>
+  </main>
+</div>
+
+<script id="song-data" type="application/json">__SONG_JSON__</script>
+<script id="score-data" type="application/json">__SCORE_JSON__</script>
+<script id="staff-pages" type="application/json">__STAFF_PAGES_JSON__</script>
+<script id="piano-samples" type="application/json">__PIANO_SAMPLES_JSON__</script>
+<script id="midi-data" type="application/octet-stream" data-filename="__MIDI_FILENAME__">__MIDI_BASE64__</script>
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var t0 = performance.now();
+  var data, score, staffDoc;
+  try {
+    data = JSON.parse($('song-data').textContent);
+    score = JSON.parse($('score-data').textContent);
+    staffDoc = JSON.parse($('staff-pages').textContent);
+  } catch (err) {
+    var msg = document.createElement('pre');
+    msg.className = 'err';
+    msg.textContent = '曲目数据解析失败：' + String(err);
+    document.body.insertBefore(msg, document.body.firstChild);
+    return;
+  }
+  var decodeMs = performance.now() - t0;
+
+  var notes = data.notes.map(function (n) {
+    return { on: n.onMs / 1000, off: n.offMs / 1000, pitch: n.pitch, vel: n.vel, hand: n.hand || '' };
+  });
+  notes.sort(function (a, b) { return (a.on - b.on) || (a.pitch - b.pitch) || (a.off - b.off); });
+  var DURATION = Math.max(0.1, data.durationMs / 1000);
+  var WINDOW = 12;
+  var PITCH_MIN = 21, PITCH_MAX = 108;
+  if (notes.length) {
+    PITCH_MIN = Math.max(21, Math.min.apply(null, notes.map(function (n) { return n.pitch; })) - 2);
+    PITCH_MAX = Math.min(108, Math.max.apply(null, notes.map(function (n) { return n.pitch; })) + 2);
+  }
+
+  $('songTitle').textContent = data.title || data.id || '未命名曲目';
+  $('songMeta').textContent = (data.artist ? data.artist + ' · ' : '') + '自动转谱初稿 · ' +
+    notes.length + ' 个音 · ' + DURATION.toFixed(1) + ' 秒';
+  document.title = $('songTitle').textContent + ' · 跟弹学习页';
+  $('windowInfo').textContent = '音域 ' + PITCH_MIN + '–' + PITCH_MAX;
+  $('seek').max = String(data.durationMs);
+
+  var hasHands = notes.some(function (n) { return n.hand === 'L' || n.hand === 'R'; });
+  var handFilter = 'all';
+  function applyHandFilter() {
+    var btns = document.querySelectorAll('[data-hand]');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].setAttribute('aria-pressed', btns[i].dataset.hand === handFilter ? 'true' : 'false');
+    }
+    document.body.dataset.handFilter = handFilter;
+  }
+  if (hasHands) {
+    $('handsGroup').hidden = false;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-hand]'), function (btn) {
+      if (btn.dataset.hand !== 'all') btn.disabled = false;
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-hand]'), function (btn) {
+    btn.addEventListener('click', function () {
+      if (btn.disabled) return;
+      handFilter = btn.dataset.hand;
+      applyHandFilter();
+    });
+  });
+  applyHandFilter();
+
+  // ---- P3: quantized score, staff SVG and numbered notation ----
+  var currentView = 'roll';
+  var scoreNotes = [];
+  (function () {
+    var tick = 0;
+    for (var i = 0; i < score.code.length; i++) {
+      var r = score.code[i];
+      tick += r[0];
+      scoreNotes.push({ on: tick, off: tick + r[2], pitch: r[1], vel: r[3], hand: r[4],
+        index: i, eventId: score.eventIds[i] || ('e' + i) });
+    }
+  })();
+  scoreNotes.sort(function (a, b) { return (a.on - b.on) || (a.pitch - b.pitch) || (a.off - b.off); });
+  var SCORE_MEASURE_TICKS = score.timeSigNum[0] * score.div;
+  var SCORE_PICKUP_TICKS = Math.max(0, Number(score.pickupTicks) || 0);
+  var staffMeasureEls = [], staffCursor = null, staffCursorLine = null;
+
+  function renderStaffView() {
+    var host = $('staffHost');
+    var pages = staffDoc.pages || [];
+    var html = '';
+    for (var i = 0; i < pages.length; i++) {
+      html += '<div class="staff-page" data-page="' + (i + 1) + '" role="img" aria-label="五线谱第 ' +
+        (i + 1) + ' 页，共 ' + pages.length + ' 页">' + pages[i] + '</div>';
+    }
+    host.innerHTML = html;
+    $('staffInfo').textContent = pages.length + ' 页';
+    host.dataset.pageCount = String(pages.length);
+    staffMeasureEls = Array.prototype.slice.call(host.querySelectorAll('g.measure'));
+    for (var mi = 0; mi < staffMeasureEls.length; mi++) {
+      staffMeasureEls[mi].setAttribute('data-measure', String(mi + 1));
+    }
+    staffCursor = document.createElement('div');
+    staffCursor.id = 'staffCursor';
+    staffCursor.className = 'staff-cursor';
+    staffCursor.hidden = true;
+    staffCursor.setAttribute('aria-hidden', 'true');
+    staffCursor.innerHTML = '<div class="staff-cursor-line"></div>';
+    host.appendChild(staffCursor);
+    staffCursorLine = staffCursor.firstChild;
+  }
+
+  function renderJianpuView() {
+    var host = $('jianpuHost');
+    $('jianpuHead').textContent = '数字＝音级，点为八度，下方小字＝时值（拍）；同一列同时发声。';
+    $('jianpuInfo').textContent = score.keySig + ' · ' + score.timeSig + ' · ♩=' + score.bpm +
+      ' · ' + score.measureCount + ' 小节' + (SCORE_PICKUP_TICKS ? '（含弱起）' : '');
+    var byMeasure = [];
+    var measureStarts = [];
+    if (SCORE_PICKUP_TICKS > 0) measureStarts.push(0);
+    for (var mt = (SCORE_PICKUP_TICKS > 0 ? SCORE_PICKUP_TICKS : 0);
+         mt < SCORE_TOTAL_TICKS; mt += SCORE_MEASURE_TICKS) measureStarts.push(mt);
+    for (var m = 0; m < measureStarts.length; m++) byMeasure.push([]);
+    for (var i = 0; i < scoreNotes.length; i++) {
+      var n = scoreNotes[i];
+      var mi = 0;
+      while (mi + 1 < measureStarts.length && n.on >= measureStarts[mi + 1]) mi++;
+      if (mi >= 0 && mi < byMeasure.length) byMeasure[mi].push(n);
+    }
+    var isMinor = /minor/i.test(score.key || '');
+    var DEG_MAJOR = ['1', '♯1', '2', '♯2', '3', '4', '♯4', '5', '♯5', '6', '♯6', '7'];
+    var DEG_MINOR = ['1', '♯1', '2', '♭3', '3', '4', '♯4', '5', '♭6', '6', '♭7', '7'];
+    var degree = isMinor ? DEG_MINOR : DEG_MAJOR;
+    var baseOct = Math.floor(score.base / 12);
+    function beatsLabel(ticks) {
+      return String(Math.round((ticks / score.div) * 1000) / 1000);
+    }
+    var html = '', total = 0, groupCount = 0;
+    for (m = 0; m < byMeasure.length; m++) {
+      var list = byMeasure[m].slice().sort(function (a, b) {
+        return (a.on - b.on) || (b.pitch - a.pitch) || (a.off - b.off);
+      });
+      html += '<div class="jp-measure" data-measure="' + (m + 1) +
+        '"><span class="jp-mnum">' + (m + 1) + '</span><div class="jp-groups">';
+      if (!list.length) html += '<span class="jp-empty">（空）</span>';
+      var gi = 0;
+      while (gi < list.length) {
+        var on = list[gi].on;
+        var group = [];
+        while (gi < list.length && list[gi].on === on) { group.push(list[gi]); gi++; }
+        group.sort(function (a, b) { return (b.pitch - a.pitch) || (b.off - a.off); });
+        html += '<span class="jp-group" data-onset="' + on + '" title="onset tick ' + on +
+          ' · 第 ' + (m + 1) + ' 小节">';
+        html += '<span class="jp-stack">';
+        for (var k = 0; k < group.length; k++) {
+          var nn = group[k];
+          var pc = ((nn.pitch - score.base) % 12 + 12) % 12;
+          var raw = degree[pc];
+          var acc = '';
+          if (raw.charAt(0) === '♯') { acc = '♯'; raw = raw.slice(1); }
+          else if (raw.charAt(0) === '♭') { acc = '♭'; raw = raw.slice(1); }
+          var oct = Math.floor(nn.pitch / 12) - baseOct;
+          html += '<span class="jp-note" data-event-id="' + nn.eventId + '" data-pitch="' + nn.pitch + '">';
+          if (acc) html += '<span class="jp-acc">' + acc + '</span>';
+          html += '<span class="jp-digit">' + raw + '</span>';
+          if (oct > 0) {
+            html += '<span class="jp-oct up">' + new Array(oct + 1).join('·') + '</span>';
+          } else if (oct < 0) {
+            html += '<span class="jp-oct down">' + new Array(-oct + 1).join('·') + '</span>';
+          }
+          html += '<span class="jp-beats">' + beatsLabel(nn.off - nn.on) + '</span></span>';
+        }
+        html += '</span></span>';
+        total += group.length;
+        groupCount++;
+      }
+      html += '</div></div>';
+    }
+    host.innerHTML = html;
+    host.dataset.noteCount = String(total);
+    host.dataset.groupCount = String(groupCount);
+    host.dataset.measureCount = String(byMeasure.length);
+  }
+
+  var SCORE_TOTAL_TICKS = Number(score.totalTicks) ||
+    (SCORE_PICKUP_TICKS + (score.measureCount - (SCORE_PICKUP_TICKS ? 1 : 0)) * SCORE_MEASURE_TICKS);
+  var scoreCursorView = '', scoreCursorMeasure = -1;
+
+  function scoreTickAtTime(t) {
+    var b = score.beatTimes || [];
+    if (b.length < 2) return 0;
+    var end = score.durationMs / 1000;
+    if (t <= b[0]) return 0;
+    if (t >= end) return SCORE_TOTAL_TICKS;
+    if (t >= b[b.length - 1]) {
+      var tail = end - b[b.length - 1];
+      var f = tail > 0 ? (t - b[b.length - 1]) / tail : 1;
+      return Math.min(SCORE_TOTAL_TICKS, (b.length - 1 + f) * score.div);
+    }
+    var lo = 0, hi = b.length - 1;
+    while (lo + 1 < hi) {
+      var mid = (lo + hi) >> 1;
+      if (b[mid] <= t) lo = mid; else hi = mid;
+    }
+    return (lo + (t - b[lo]) / (b[lo + 1] - b[lo])) * score.div;
+  }
+
+  function scoreMeasureIndex(tick) {
+    if (SCORE_PICKUP_TICKS && tick < SCORE_PICKUP_TICKS) return 0;
+    var fullIdx = Math.floor((tick - SCORE_PICKUP_TICKS) / SCORE_MEASURE_TICKS);
+    var idx = fullIdx + (SCORE_PICKUP_TICKS ? 1 : 0);
+    return Math.max(0, Math.min(score.measureCount - 1, idx));
+  }
+
+  function scoreMeasureStart(mi) {
+    if (SCORE_PICKUP_TICKS && mi === 0) return 0;
+    return SCORE_PICKUP_TICKS + (mi - (SCORE_PICKUP_TICKS ? 1 : 0)) * SCORE_MEASURE_TICKS;
+  }
+
+  function scoreMeasureLength(mi) {
+    return (SCORE_PICKUP_TICKS && mi === 0) ? SCORE_PICKUP_TICKS : SCORE_MEASURE_TICKS;
+  }
+
+  function clearClassOn(selector, cls) {
+    var els = document.querySelectorAll(selector);
+    for (var i = 0; i < els.length; i++) els[i].classList.remove(cls);
+  }
+
+  function scrollMeasureIntoHost(host, el) {
+    if (!host || !el) return;
+    var hr = host.getBoundingClientRect();
+    var er = el.getBoundingClientRect();
+    var top = er.top - hr.top + host.scrollTop;
+    host.scrollTop = Math.max(0, top - Math.max(0, (host.clientHeight - er.height) / 2));
+  }
+
+  function updateScoreCursor(t) {
+    var view = currentView;
+    if (view !== 'staff' && view !== 'jianpu') {
+      if (scoreCursorView !== view) {
+        scoreCursorView = view;
+        scoreCursorMeasure = -1;
+        if (staffCursor) staffCursor.hidden = true;
+        $('staffNow').hidden = true;
+        $('jianpuNow').hidden = true;
+        clearClassOn('#staffHost g.measure.current-measure', 'current-measure');
+        clearClassOn('#jianpuHost .jp-measure.current', 'current');
+        clearClassOn('#jianpuHost .jp-group.current', 'current');
+      }
+      return;
+    }
+
+    var tick = scoreTickAtTime(t);
+    var mi = scoreMeasureIndex(tick);
+    var changed = scoreCursorView !== view || scoreCursorMeasure !== mi;
+    if (changed) {
+      scoreCursorView = view;
+      scoreCursorMeasure = mi;
+      var label = (SCORE_PICKUP_TICKS && mi === 0) ? '弱起小节' : ('第 ' + (mi + 1) + ' 小节');
+      if (view === 'staff') {
+        $('jianpuNow').hidden = true;
+        clearClassOn('#jianpuHost .jp-measure.current', 'current');
+        clearClassOn('#jianpuHost .jp-group.current', 'current');
+        $('staffNow').hidden = false;
+        $('staffNow').textContent = '▶ ' + label;
+        clearClassOn('#staffHost g.measure.current-measure', 'current-measure');
+        var el = staffMeasureEls[mi];
+        if (el) el.classList.add('current-measure');
+        if (el && staffCursor) {
+          var host = $('staffHost');
+          var hb = host.getBoundingClientRect();
+          var eb = el.getBoundingClientRect();
+          staffCursor.hidden = false;
+          staffCursor.style.left = (eb.left - hb.left + host.scrollLeft) + 'px';
+          staffCursor.style.top = (eb.top - hb.top + host.scrollTop) + 'px';
+          staffCursor.style.width = eb.width + 'px';
+          staffCursor.style.height = eb.height + 'px';
+          scrollMeasureIntoHost(host, el);
+        } else if (staffCursor) {
+          staffCursor.hidden = true;
+        }
+      } else {
+        $('staffNow').hidden = true;
+        if (staffCursor) staffCursor.hidden = true;
+        clearClassOn('#staffHost g.measure.current-measure', 'current-measure');
+        $('jianpuNow').hidden = false;
+        $('jianpuNow').textContent = '▶ ' + label;
+        clearClassOn('#jianpuHost .jp-measure.current', 'current');
+        var jm = document.querySelector('#jianpuHost .jp-measure[data-measure="' + (mi + 1) + '"]');
+        if (jm) {
+          jm.classList.add('current');
+          scrollMeasureIntoHost($('jianpuHost'), jm);
+        }
+      }
+    }
+
+    if (view === 'staff' && staffCursor && staffCursorLine && !staffCursor.hidden) {
+      var frac = clamp((tick - scoreMeasureStart(mi)) / scoreMeasureLength(mi), 0, 1);
+      staffCursorLine.style.left = (frac * 100).toFixed(2) + '%';
+    } else if (view === 'jianpu') {
+      var groups = document.querySelectorAll(
+        '#jianpuHost .jp-measure[data-measure="' + (mi + 1) + '"] .jp-group');
+      var chosen = null;
+      for (var g = 0; g < groups.length; g++) {
+        if (Number(groups[g].dataset.onset) <= tick) chosen = groups[g]; else break;
+      }
+      var oldGroups = document.querySelectorAll('#jianpuHost .jp-group.current');
+      for (var oi = 0; oi < oldGroups.length; oi++) {
+        if (oldGroups[oi] !== chosen) oldGroups[oi].classList.remove('current');
+      }
+      if (chosen) chosen.classList.add('current');
+    }
+  }
+
+  function setView(name) {
+    if (['roll', 'staff', 'jianpu'].indexOf(name) < 0) name = 'roll';
+    currentView = name;
+    var btns = document.querySelectorAll('.viewtab');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].setAttribute('aria-selected', btns[i].dataset.view === name ? 'true' : 'false');
+    }
+    $('rollView').hidden = name !== 'roll';
+    $('staffView').hidden = name !== 'staff';
+    $('jianpuView').hidden = name !== 'jianpu';
+    document.body.dataset.view = name;
+    if (name === 'roll') {
+      drawRoll(nowTime());
+      drawKeys(nowTime());
+    }
+    updateScoreCursor(nowTime());
+  }
+
+  var BLACK = { 1: true, 3: true, 6: true, 8: true, 10: true };
+  function isBlack(p) { return !!BLACK[p % 12]; }
+  function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
+  var WHITE_KEYS = [], WHITE_KEY_INDEX = {};
+  for (var wk = 21; wk <= 108; wk++) if (!isBlack(wk)) { WHITE_KEY_INDEX[wk] = WHITE_KEYS.length; WHITE_KEYS.push(wk); }
+
+  function keyGeometry(W) {
+    var gutter = W < 620 ? 30 : 46;
+    var x0 = gutter, x1 = W - 10;
+    var ww = (x1 - x0) / WHITE_KEYS.length;
+    return { x0: x0, x1: x1, ww: ww, bw: Math.max(3, ww * 0.62) };
+  }
+  function keyCenter(pitch, geom) {
+    if (!isBlack(pitch)) return geom.x0 + (WHITE_KEY_INDEX[pitch] + 0.5) * geom.ww;
+    return geom.x0 + (WHITE_KEY_INDEX[pitch - 1] + 1) * geom.ww;
+  }
+  function keyWidth(pitch, geom) {
+    return isBlack(pitch) ? Math.max(4, geom.bw - 1) : Math.max(4, geom.ww - 2);
+  }
+
+  var rollCanvas = $('roll'), keysCanvas = $('keys');
+  var rollCtx = rollCanvas.getContext('2d');
+  var keysCtx = keysCanvas.getContext('2d');
+
+  function fitCanvas(c, ctx) {
+    var dpr = window.devicePixelRatio || 1;
+    var w = Math.max(280, c.clientWidth);
+    var h = Math.max(100, c.clientHeight);
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+      c.width = Math.round(w * dpr);
+      c.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { w: w, h: h };
+  }
+
+  function drawRoll(t) {
+    var g = fitCanvas(rollCanvas, rollCtx);
+    var W = g.w, H = g.h;
+    var ctx = rollCtx;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#0c1220';
+    ctx.fillRect(0, 0, W, H);
+
+    var geom = keyGeometry(W);
+    var padTop = 10, padBottom = 6;
+    var playH = H - padTop - padBottom;
+    var hitY = padTop + playH;
+    function yAt(sec) { return hitY - ((sec - t) / WINDOW) * playH; }
+
+    for (var p = 21; p <= 108; p++) {
+      var laneW = isBlack(p) ? keyWidth(p, geom) : geom.ww;
+      var laneX = keyCenter(p, geom) - laneW / 2;
+      ctx.fillStyle = isBlack(p) ? 'rgba(255,255,255,.018)' : 'rgba(255,255,255,.035)';
+      ctx.fillRect(laneX, padTop, laneW, playH);
+    }
+
+    ctx.lineWidth = 1;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.font = '11px "Segoe UI", "Microsoft YaHei", system-ui, sans-serif';
+    var lastSec = Math.floor(Math.min(DURATION, t + WINDOW));
+    for (var s = Math.ceil(t); s <= lastSec; s++) {
+      var yy = yAt(s);
+      ctx.strokeStyle = (s % 5 === 0) ? 'rgba(133,166,217,.25)' : 'rgba(133,166,217,.08)';
+      ctx.beginPath();
+      ctx.moveTo(geom.x0, yy);
+      ctx.lineTo(geom.x1, yy);
+      ctx.stroke();
+      if (s % 5 === 0) {
+        ctx.fillStyle = '#7c8aa5';
+        ctx.fillText(s + 's', geom.x0 - 6, yy);
+      }
+    }
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(geom.x0, padTop, geom.x1 - geom.x0, playH);
+    ctx.clip();
+    for (var i = 0; i < notes.length; i++) {
+      var n = notes[i];
+      if (handFilter !== 'all' && n.hand !== handFilter) continue;
+      if (n.off <= t || n.on >= t + WINDOW) continue;
+      var top = Math.max(padTop, yAt(n.off));
+      var bottom = Math.min(hitY, yAt(n.on));
+      if (bottom - top <= 1.2) continue;
+      var hBlock = Math.max(3, bottom - top - 1);
+      var wBlock = keyWidth(n.pitch, geom);
+      var xBlock = keyCenter(n.pitch, geom) - wBlock / 2;
+      var active = n.on <= t && t < n.off;
+      var color;
+      if (active) color = '#ffe066';
+      else if (isBlack(n.pitch)) color = 'rgba(24,120,115,.95)';
+      else color = 'rgba(90,222,198,' + (0.55 + 0.40 * (n.vel / 127)).toFixed(2) + ')';
+      ctx.fillStyle = color;
+      if (ctx.roundRect) {
+        ctx.beginPath();
+        ctx.roundRect(xBlock, top, wBlock, hBlock, Math.min(3, wBlock / 2));
+        ctx.fill();
+      } else {
+        ctx.fillRect(xBlock, top, wBlock, hBlock);
+      }
+      if (active) {
+        ctx.strokeStyle = 'rgba(255,255,255,.55)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(xBlock + .5, top + .5, Math.max(0, wBlock - 1), Math.max(0, hBlock - 1));
+      }
+    }
+    ctx.restore();
+
+    ctx.strokeStyle = '#ffdd70';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(geom.x0, hitY);
+    ctx.lineTo(geom.x1, hitY);
+    ctx.stroke();
+    ctx.fillStyle = '#ffdd70';
+    ctx.textAlign = 'right';
+    ctx.font = '11px "Segoe UI", "Microsoft YaHei", system-ui, sans-serif';
+    ctx.fillText('现在', geom.x0 - 6, hitY - 4);
+    ctx.textBaseline = 'alphabetic';
+    document.body.dataset.rollDirection = 'falling';
+  }
+
+  function drawKeys(t) {
+    var g = fitCanvas(keysCanvas, keysCtx);
+    var W = g.w, H = g.h;
+    var ctx = keysCtx;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#0c1220';
+    ctx.fillRect(0, 0, W, H);
+    var geom = keyGeometry(W);
+
+    var active = {};
+    for (var i = 0; i < notes.length; i++) {
+      var n = notes[i];
+      if ((handFilter === 'all' || n.hand === handFilter) && n.on <= t && t < n.off) active[n.pitch] = true;
+    }
+
+    for (var j = 0; j < WHITE_KEYS.length; j++) {
+      var p = WHITE_KEYS[j], x = geom.x0 + j * geom.ww;
+      ctx.fillStyle = active[p] ? '#ffd166' : '#e7ecf4';
+      ctx.fillRect(x, 0, geom.ww - 1, H);
+      if (geom.ww >= 18 && p % 12 === 0) {
+        ctx.fillStyle = '#5b6a82';
+        ctx.font = '10px "Segoe UI", "Microsoft YaHei", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('C' + (p / 12 - 1), x + geom.ww / 2, H - 5);
+      }
+    }
+
+    var bh = H * 0.62;
+    for (p = 21; p <= 108; p++) {
+      if (!isBlack(p)) continue;
+      var idx = WHITE_KEY_INDEX[p - 1];
+      if (idx < 0) continue;
+      var bx = geom.x0 + (idx + 1) * geom.ww - geom.bw / 2;
+      ctx.fillStyle = active[p] ? '#ffb84d' : '#121826';
+      ctx.fillRect(bx, 0, geom.bw, bh);
+    }
+
+    ctx.strokeStyle = 'rgba(255,221,112,.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(geom.x0, 0.5);
+    ctx.lineTo(geom.x1, 0.5);
+    ctx.stroke();
+  }
+
+  var fmt = function (sec) {
+    sec = Math.max(0, sec);
+    var m = Math.floor(sec / 60);
+    var s = sec - m * 60;
+    var ss = s.toFixed(1);
+    if (s < 10) ss = '0' + ss;
+    return (m < 10 ? '0' : '') + m + ':' + ss;
+  };
+
+  var audioCtx = null, master = null, nodes = [];
+  var state = { playing: false, songTime: 0, ctxT0: 0, fromTime: 0 };
+  var resumeAfterSeek = false;
+  var playBtn = $('playBtn'), seek = $('seek'), timeEl = $('time');
+  var pianoSampleData = null;
+  try { pianoSampleData = JSON.parse($('piano-samples').textContent); } catch (e) {}
+  var pianoBuffers = {}, pianoRoots = [], pianoState = 'loading';
+
+  function setPlayLabel() {
+    if (state.playing) playBtn.textContent = '⏸ 暂停';
+    else if (pianoState === 'loading') playBtn.textContent = '载入大钢琴…';
+    else if (pianoState === 'ready') playBtn.textContent = '▶ 播放（大钢琴）';
+    else playBtn.textContent = '▶ 播放（合成）';
+    playBtn.disabled = pianoState === 'loading' && !state.playing;
+    playBtn.setAttribute('aria-pressed', state.playing ? 'true' : 'false');
+  }
+
+  function setPianoState(s) {
+    pianoState = s;
+    document.body.dataset.pianoState = s;
+    document.body.dataset.audioSource = s === 'ready' ? 'grand-piano' : 'synth';
+    setPlayLabel();
+  }
+
+  function b64ToArrayBuffer(dataUri) {
+    var bin = atob(dataUri.slice(dataUri.indexOf(',') + 1));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
+  }
+
+  function loadPianoSamples() {
+    var keys = pianoSampleData ? Object.keys(pianoSampleData) : [];
+    if (!keys.length) { setPianoState('synth'); return; }
+    var a = ensureAudio();
+    if (!a) { setPianoState('synth'); return; }
+    Promise.all(keys.map(function (key) {
+      return a.decodeAudioData(b64ToArrayBuffer(pianoSampleData[key])).then(function (buf) {
+        pianoBuffers[key] = buf;
+      });
+    })).then(function () {
+      pianoRoots = keys.map(Number).sort(function (x, y) { return x - y; });
+      document.body.dataset.pianoSampleCount = String(pianoRoots.length);
+      setPianoState('ready');
+    }).catch(function () {
+      setPianoState('synth');
+    });
+  }
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      var Ctor = window.AudioContext || window.webkitAudioContext;
+      if (!Ctor) {
+        $('songMeta').textContent += ' · 当前浏览器不支持 WebAudio，只能看卷帘';
+        return null;
+      }
+      audioCtx = new Ctor();
+      master = audioCtx.createGain();
+      master.gain.value = 0.8;
+      var limiter = audioCtx.createDynamicsCompressor();
+      limiter.threshold.value = -16;
+      limiter.knee.value = 20;
+      limiter.ratio.value = 4;
+      limiter.attack.value = 0.004;
+      limiter.release.value = 0.25;
+      master.connect(limiter);
+      limiter.connect(audioCtx.destination);
+    }
+    return audioCtx;
+  }
+
+  function nowTime() {
+    if (!state.playing) return state.songTime;
+    if (!audioCtx) return state.songTime;
+    var t = state.fromTime + (audioCtx.currentTime - state.ctxT0);
+    return clamp(t, 0, DURATION);
+  }
+
+  function stopSources() {
+    for (var i = 0; i < nodes.length; i++) {
+      try { nodes[i].stop(0); } catch (e) {}
+    }
+    nodes = [];
+  }
+
+  function scheduleFrom(songTime) {
+    var a = audioCtx;
+    var base = a.currentTime + 0.08;
+    state.ctxT0 = base;
+    state.fromTime = songTime;
+    var pianoScheduled = 0, synthScheduled = 0;
+    for (var i = 0; i < notes.length; i++) {
+      var n = notes[i];
+      var end = n.off - songTime;
+      if (end <= 0.02) continue;
+      var relStart = Math.max(0, n.on - songTime);
+      if (relStart >= end) continue;
+      var dur = Math.max(0.05, end - relStart);
+      var gain = a.createGain();
+      var t0 = base + relStart;
+      var sampleBuf = null, root = 0;
+      if (pianoState === 'ready' && pianoRoots.length) {
+        root = pianoRoots[0];
+        var best = Math.abs(root - n.pitch);
+        for (var ri = 1; ri < pianoRoots.length; ri++) {
+          var diff = Math.abs(pianoRoots[ri] - n.pitch);
+          if (diff < best) { best = diff; root = pianoRoots[ri]; }
+        }
+        sampleBuf = pianoBuffers[root];
+      }
+      if (sampleBuf) {
+        var src = a.createBufferSource();
+        src.buffer = sampleBuf;
+        src.playbackRate.value = Math.pow(2, (n.pitch - root) / 12);
+        var peak = 0.75 * (0.35 + 0.65 * (n.vel / 127));
+        var tAttack = t0 + Math.min(0.012, dur * 0.4);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(Math.max(peak, 0.001), tAttack);
+        gain.gain.setValueAtTime(Math.max(peak, 0.001), Math.max(tAttack, t0 + dur - 0.06));
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        src.connect(gain);
+        gain.connect(master);
+        src.start(t0);
+        src.stop(t0 + dur + 0.03);
+        nodes.push(src);
+        pianoScheduled++;
+      } else {
+        var osc = a.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.value = 440 * Math.pow(2, (n.pitch - 69) / 12);
+        var sPeak = 0.055 * (0.45 + 0.55 * (n.vel / 127));
+        var t1 = t0 + Math.min(dur, 0.02);
+        var t2 = t0 + dur;
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(Math.max(sPeak, 0.001), t1);
+        gain.gain.exponentialRampToValueAtTime(0.0001, Math.max(t1 + 0.02, t2));
+        osc.connect(gain);
+        gain.connect(master);
+        osc.start(t0);
+        osc.stop(t2 + 0.03);
+        nodes.push(osc);
+        synthScheduled++;
+      }
+    }
+    document.body.dataset.pianoScheduled = String(pianoScheduled);
+    document.body.dataset.synthScheduled = String(synthScheduled);
+  }
+
+  function startPlayback(from) {
+    var a = ensureAudio();
+    if (!a) return;
+    var go = function () {
+      stopSources();
+      state.playing = true;
+      scheduleFrom(from);
+      setPlayLabel();
+    };
+    if (a.state === 'suspended') {
+      a.resume().then(go).catch(function () { go(); });
+    } else {
+      go();
+    }
+  }
+
+  function pausePlayback() {
+    var t = nowTime();
+    stopSources();
+    state.songTime = t;
+    state.playing = false;
+    setPlayLabel();
+  }
+
+  function togglePlayback() {
+    if (state.playing) {
+      pausePlayback();
+    } else {
+      var t = state.songTime;
+      if (t >= DURATION - 0.02) t = 0;
+      startPlayback(t);
+    }
+  }
+
+  playBtn.addEventListener('click', togglePlayback);
+
+  $('restartBtn').addEventListener('click', function () {
+    var wasPlaying = state.playing;
+    stopSources();
+    state.playing = false;
+    state.songTime = 0;
+    state.fromTime = 0;
+    state.ctxT0 = 0;
+    if (wasPlaying) startPlayback(0); else setPlayLabel();
+  });
+
+  seek.addEventListener('input', function () {
+    if (state.playing) {
+      resumeAfterSeek = true;
+      stopSources();
+      state.playing = false;
+      setPlayLabel();
+    }
+    state.songTime = clamp(Number(seek.value) / 1000, 0, DURATION);
+  });
+
+  seek.addEventListener('change', function () {
+    if (resumeAfterSeek) {
+      resumeAfterSeek = false;
+      startPlayback(state.songTime);
+    }
+  });
+
+  function frame() {
+    var t = nowTime();
+    if (state.playing && t >= DURATION - 0.01) {
+      stopSources();
+      state.songTime = DURATION;
+      state.playing = false;
+      setPlayLabel();
+      t = DURATION;
+    }
+    if (!state.playing) t = state.songTime;
+    seek.value = String(Math.round(t * 1000));
+    timeEl.textContent = fmt(t) + ' / ' + fmt(DURATION);
+    var activeCount = 0;
+    for (var ai = 0; ai < notes.length; ai++) {
+      if ((handFilter === 'all' || notes[ai].hand === handFilter) && notes[ai].on <= t && t < notes[ai].off) activeCount++;
+    }
+    document.body.dataset.timeMs = String(Math.round(t * 1000));
+    document.body.dataset.activeCount = String(activeCount);
+    if (currentView === 'roll') {
+      drawRoll(t);
+      drawKeys(t);
+    }
+    updateScoreCursor(t);
+    requestAnimationFrame(frame);
+  }
+
+  function externalLinks() {
+    var count = 0, els = document.querySelectorAll('[src],[href]');
+    for (var i = 0; i < els.length; i++) {
+      var v = els[i].getAttribute('src') || els[i].getAttribute('href');
+      if (!v) continue;
+      try {
+        var u = new URL(v, location.href);
+        if (u.protocol === 'http:' || u.protocol === 'https:') count++;
+      } catch (e) {}
+    }
+    return count;
+  }
+
+  function downloadMidiFile() {
+    var button = $('midiBtn');
+    try {
+      var raw = atob($('midi-data').textContent.trim());
+      var bytes = new Uint8Array(raw.length);
+      for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+      var blob = new Blob([bytes], { type: 'audio/midi' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = $('midi-data').getAttribute('data-filename') || 'score.mid';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      document.body.dataset.midiDownloaded = '1';
+      document.body.dataset.midiBytes = String(bytes.length);
+    } catch (err) {
+      button.textContent = 'MIDI 读取失败';
+    }
+  }
+  $('midiBtn').addEventListener('click', downloadMidiFile);
+
+  var query = new URLSearchParams(location.search);
+  Array.prototype.forEach.call(document.querySelectorAll('.viewtab'), function (btn) {
+    btn.addEventListener('click', function () { setView(btn.dataset.view); });
+  });
+  renderStaffView();
+  renderJianpuView();
+  setView(query.get('view') || 'roll');
+
+  if (query.get('diag') === '1') {
+    var externalRequests = 0;
+    try {
+      externalRequests = performance.getEntriesByType('resource').filter(function (e) {
+        return /^https?:/i.test(e.name);
+      }).length;
+    } catch (e) {}
+    var diag = {
+      '曲目数': 1,
+      '音数': notes.length,
+      '声明音数': data.noteCount,
+      '解码耗时ms': Math.round(decodeMs * 100) / 100,
+      '外链数': externalLinks(),
+      '外部请求数': externalRequests,
+      '时长ms': data.durationMs,
+      '量化音数': scoreNotes.length,
+      '量化声明音数': score.noteCount,
+      '简谱音数': Number($('jianpuHost').dataset.noteCount || 0),
+      '五线谱页数': staffDoc.pageCount,
+      '三视图音数一致': notes.length === score.noteCount &&
+        scoreNotes.length === score.noteCount &&
+        Number($('jianpuHost').dataset.noteCount) === score.noteCount,
+      '当前视图': currentView,
+      '小节数': score.measureCount,
+      '拍号': score.timeSig,
+      '速度bpm': score.bpm,
+      '调号': score.keySig,
+      '量化时长ms': score.durationMs,
+      '编辑修订': score.editRevision || 0,
+      '页面': 'v2 三视图 · 下落卷帘',
+      'buildId': document.querySelector('meta[name="build-id"]').content
+    };
+    var pre = $('diag');
+    pre.textContent = JSON.stringify(diag, null, 2);
+    pre.classList.add('show');
+    $('diagPanel').hidden = false;
+  }
+
+  setPianoState('loading');
+  loadPianoSamples();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

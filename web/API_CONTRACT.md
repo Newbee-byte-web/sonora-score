@@ -1,0 +1,309 @@
+# Sonora 本机服务 API 约定 v0.3（已实现本地版）
+
+> 实现：`web/bridge_server.py` + `web/auth_service.py` + `web/transcribe_job.py`。
+> 默认 `http://127.0.0.1:8765`，只监听回环地址；**本机个人版，不是公网生产 API**。
+> 同一个源同时提供 `/web/`、`/dist/` 静态文件、账号/谱库和转谱作业。
+> 前端默认模型：`transkun-2+beat-this`（现有 Transkun V2 + Beat This! 钢琴转谱流程）。
+
+## 0. 通用约定
+
+- JSON 响应 `Content-Type: application/json; charset=utf-8`，`ensure_ascii=False`。
+- 错误：HTTP 4xx/5xx + `{ "ok": false, "error": "用户能看懂的中文原因" }`。
+- **登录态**：浏览器用 `POST /api/auth/login` / `register` 后拿到的会话 Cookie：
+  `sonora_session=<opaque>; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`。
+  不返回 token 到 JSON；DB 只存 token 的 SHA-256。浏览器请求用 `credentials: include`。
+- **鉴权**：
+  - `/api/auth/register|login|logout|me` 不需要 session（me/logout 自己检查）。
+  - `/api/scores*`、`/api/v1/jobs*` 需要登录会话；`/api/v1/jobs` 列表与详情按当前 user id 过滤，其他账号返回 404。
+  - 健康检查在**未设置 token 时**公开；若设了 `--token` / `SONORA_BRIDGE_TOKEN`，则除 auth 外需要
+    `Authorization: Bearer <token>` **或**有效登录会话（浏览器登录后可直接用）。
+  - `--token` 只是额外一层 API 密钥，不替代登录隔离。
+- **CORS**：只回显同源、回环同端口（127.0.0.1 / localhost）和旧静态 `http://127.0.0.1:4321` 的 Origin，
+  且 `Access-Control-Allow-Credentials: true`；其他来源默认不回显，写方法带不允许的 Origin → **403**。
+  需要额外来源时设 `SONORA_ALLOWED_ORIGINS=https://a.example,http://localhost:9999`（逗号分隔）。
+- **安全响应**：`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer`、`X-Frame-Options: DENY`，
+  JSON `Cache-Control: no-store`；`web/index.html` 用 CSP meta（script-src self；无 unsafe-eval）。
+- **上传/容量**：HTTP 请求体上限 320 MiB（`335,544,320 B`）；音频时长 ≤ 900 秒；一个 CPU worker 顺序执行；
+  每账号同时最多 3 个、整机最多 12 个 `queued/processing` 任务（超过返回 400）。启动时清理无主/终态的 upload 临时文件。
+- 路径只由服务端生成：`scoreId=web_…`、`jobId=job_…`；上传文件名先取 basename。静态只开放 `/web/`、`/dist/`。
+
+## 1. 健康检查与模型
+
+```http
+GET /api/v1/health
+Accept: application/json
+Authorization: Bearer <api key>          ; 仅在服务设置 token 时需要（或带登录 Cookie）
+```
+
+HTTP 200：
+
+```json
+{
+  "ok": true,
+  "serviceName": "sonora-local-bridge",
+  "version": "0.3.0",
+  "engineReady": true,
+  "models": [
+    { "id": "transkun-2+beat-this", "name": "Transkun 2 + Beat This!",
+      "description": "本项目现有的本地 CPU 钢琴转谱流程", "durationMode": "raw+pedal" }
+  ],
+  "transcriptionModes": [
+    { "id": "piano", "name": "钢琴独奏",
+      "description": "Transkun 2 + Beat This!，保留踏板与钢琴细节" },
+    { "id": "general", "name": "多乐器 / 混合音乐（实验）",
+      "description": "HDEMUCS 去鼓后由 Basic Pitch 输出钢琴缩谱初稿" }
+  ],
+  "limits": { "maxUploadBytes": 335544320, "maxAudioSeconds": 900.0, "concurrency": 1,
+              "maxActiveJobsPerUser": 3, "maxActiveJobsTotal": 12 },
+  "features": ["accounts", "scores_sync", "audio_upload", "background_jobs",
+               "job_cancel", "job_resume", "player_page", "midi_export",
+               "general_transcription"],
+  "activeJobs": 0,
+  "authRequiredForJobs": true
+}
+```
+
+- 前端要求 `ok:true`、HTTP 200，并在 `models` 非空时要求填写的模型 ID 在列表中；超时 6.5s。
+- 另有 `GET /api/v1/models` → `{ok:true, models:[…]}`。
+- `activeJobs` = 当前内存中 `queued` + `processing` 数量。
+- `transcriptionModes` 是工作台「转谱模式」的选择项。`model` 仍标识本地桥接服务；
+  引擎由每次新建作业时的 `transcriptionMode` 决定（缺省 `piano`，兼容旧客户端）。
+
+## 2. 账号 API（v0.3 新增，已实现）
+
+### 2.1 注册
+
+```http
+POST /api/auth/register
+Content-Type: application/json
+
+{ "name": "林夏", "email": "you@example.com", "password": "至少8位" }
+```
+
+- 名字 2–40 字符；邮箱格式/长度检查、转小写；密码 8–128 位；重复邮箱 → 409。
+- 成功 **201**：`{ "ok": true, "user": {id,name,email,plan,createdAt,colorA,colorB,accountType:"server"} }`，
+  同时 `Set-Cookie: sonora_session=…; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000`（自动登录）。
+- 口令只以 PBKDF2-HMAC-SHA256（310,000 次、16 字节随机盐、每用户随机 salt）摘要入库。
+
+### 2.2 登录 / 当前用户 / 登出
+
+```http
+POST /api/auth/login      { "email": "...", "password": "..." }   → 200 + Cookie
+GET  /api/auth/me                                                  → 200 {"ok":true,"user":{…}} | 401
+POST /api/auth/logout                                              → 200 {"ok":true} + 过期 Cookie
+```
+
+- 错误邮箱/密码统一 401“邮箱或密码不正确。”，并做等价 PBKDF2 计算；不透露账号是否存在。
+- **按邮箱限流**：5 次失败 / 5 分钟窗口；达到后第 6 次以及冷却期内正确密码也返回 429
+  “登录尝试次数过多，请约 5 分钟后再试。”。限流在内存，重启清空；成功登录会清零该邮箱失败记录。
+- 会话：256-bit 随机 token，DB 只有 SHA-256 哈希，30 天过期；`/me` 会更新 `last_seen_at`。
+- 每条会话可单独 logout（删除 token_hash）；Cookie 过期 `Max-Age=0`。尚未做“退出所有设备”。
+
+### 2.3 谱库（按用户隔离）
+
+```http
+GET    /api/scores                 → 200 {"ok":true,"scores":[<payload>, …]}
+POST   /api/scores                 → 201 {"ok":true,"score":{…}}  （按 user_id,id upsert）
+DELETE /api/scores/{id}            → 200 {"ok":true,"deleted":id} | 404
+```
+
+- 都需要登录；只能读写/删除自己的行。请求里的 `ownerEmail` 会被强制改成会话用户邮箱。
+- POST body 是前端项目对象（`id,title,artist,durationSec,noteCount,measureCount,bpm,key,badge,status,createdAt,sourceType,link,midi,buildId`）。
+- 校验：`id` 匹配 `[A-Za-z0-9_.-]{1,128}`，`title` 非空且 ≤200，`link` 必填 ≤1000，`midi` 可选 ≤1000；
+  链接只允许相对路径或 `http(s)`，`javascript:` 等 → 400。整个 JSON body ≤256 KiB。
+- 旧版浏览器本地已完成项目在登录时补传到服务器；`GET` 以 `created_at DESC, id DESC` 返回。
+- 删除只删谱库记录，不删 `dist/jobs/` 或 `曲目/` 磁盘文件（目前没有“清磁盘产物”API）。
+
+## 3. 转谱作业 API
+
+### 3.1 新建（需登录）
+
+```http
+POST /api/v1/jobs
+Content-Type: multipart/form-data
+Accept: application/json
+Cookie: sonora_session=…
+```
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `audio` | file，必填 | 音频。前端能 WebAudio 解码时先转 WAV（原始采样率、≤2 声道 PCM16）；不能解码时发送原文件 |
+| `model` | string，可选 | 默认 `transkun-2+beat-this`；目前只支持这一个 |
+| `transcriptionMode` | string，可选 | `piano`（默认，Transkun 2 钢琴）或 `general`（HDEMUCS 去鼓 + Basic Pitch 多乐器，实验）；其他值 400 |
+| `title` | string，可选 | 曲名，最长 80 字符；缺省为文件名去扩展名；前端可编辑后提交 |
+| `originalFilename` | string，可选 | 展示用原始文件名，会取 basename |
+
+响应 **202**：
+
+```json
+{
+  "ok": true, "jobId": "job_20261220_004228_4a3257", "scoreId": "web_20261220_004228_d90e",
+  "status": "queued", "progress": 0, "stage": "queued",
+  "stageLabel": "已排队，等待转谱槽位", "model": "transkun-2+beat-this",
+  "transcriptionMode": "piano", "createdAt": "2026-12-20T00:21:13"
+}
+```
+
+- 上传先落 `logs/web/uploads/<jobId>.<ext>`，随后入队。成功后 worker 用新目录 `曲目/<scoreId>/`（不覆盖 clean01）。
+- 缺少 `audio`、<100 B、模型不支持、multipart/格式问题、超过 body 上限 → 400 错误 JSON。
+- `GET /api/v1/jobs` → `{ok:true,jobs:[…]}` 当前用户最近 20 条摘要（**不含完整 result**、按 created 倒序）。
+- 新 `scoreId` 以 `web_` 开头；`jobId` 以 `job_` 开头；所有权按会话 user id（`ownerId`），旧记录有 `ownerEmail` 兼容。
+
+### 3.2 查询作业（需登录，本人）
+
+```http
+GET /api/v1/jobs/{jobId}
+```
+
+- 非本人/不存在 → 404（不泄露别人的任务）。
+- 排队/处理中示例：
+
+```json
+{
+  "jobId": "job_20261220_004228_4a3257", "scoreId": "web_20261220_004228_d90e",
+  "status": "processing", "progress": 22, "stage": "transkun",
+  "stageLabel": "Transkun 正在识别钢琴音符", "title": "Bridge E2E 15s",
+  "sourceFilename": "Bridge E2E 15s.wav", "model": "transkun-2+beat-this",
+  "transcriptionMode": "piano",
+  "ownerId": "u_lin", "ownerEmail": "demo@sonora.app",
+  "createdAt": "2026-12-20T00:21:13", "updatedAt": "2026-12-20T00:21:23",
+  "error": null, "result": null
+}
+```
+
+实际阶段/进度（离散，不伪造连续百分比）：
+
+| stage | progress | 含义 |
+|---|---:|---|
+| `queued` | 0 | 已入队 |
+| `starting` | 2 | worker 开始 |
+| `copy` | 3 | 保存源音频 |
+| `preprocess` | 8 | soundfile 解码/重采样 44.1k WAV |
+| `transkun` | 22 | Transkun 识别钢琴音高（耗时最长） |
+| `separate` | 22 | 仅通用模式：torchaudio HDEMUCS 分离鼓点与有音高的声部（CPU 耗时较长） |
+| `general` | 42 | 仅通用模式：Basic Pitch ONNX 识别多乐器/人声/和声；鼓能量 <0.5% 时直接用原音频 |
+| `notes` | 58 | 读 MIDI → 音符和踏板 JSON |
+| `beat` | 62 | Beat This! 估计节拍 |
+| `structure` | 72 | 节拍/小节/调性；Beat This! 拍位不在1..2/3/4时回退近似4/4，`timeSignatureSource` 标注 irregular fallback（短片段/非钢琴可能发生） |
+| `score` | 78 | 量化成谱面 PPQ 480 |
+| `roll` | 82 | 钢琴模式生成 C 卷帘（原始时长 + 踏板延音）；通用模式用 Basic Pitch 原始音符时长（`durationMode:"general-raw"`） |
+| `staff` | 86 | Verovio 五线谱 SVG |
+| `midi` | 92 | 谱面 MIDI |
+| `page` | 95 | 单文件跟弹页 |
+| `done` | 100 | 完成 |
+
+**completed `status:"ready"`**：`result` 示例（实际本次为 95 音、12 小节、♩83.33、E minor；`buildId` 随运行变化）：
+
+```json
+{
+  "scoreId": "web_20261220_004228_d90e", "title": "Bridge E2E 15s", "artist": "",
+  "durationSec": 15.0, "noteCount": 95, "measureCount": 12, "bpm": 83.33,
+  "key": "E minor", "keySig": "1=E (minor)",
+  "playerUrl": "../dist/jobs/web_20261220_004228_d90e.html",
+  "midiUrl": "../dist/jobs/web_20261220_004228_d90e.mid",
+  "buildId": "f1f00de1da8b", "htmlBytes": 3017416, "midiBytes": 831,
+  "createdAt": "2026-12-20T00:42:50", "durationMode": "raw+pedal",
+  "transcriptionMode": "piano", "transcriptionEngine": "Transkun V2 (pip transkun 2.0.1 default checkpoint)",
+  "stageSeconds": {"preprocess": 1.52, "transkun": 12.8, "notes": 1.02, "beat": 4.3, "staff": 1.01, "page": 0.25},
+  "runtimeSeconds": 22.36,
+  "log": "logs/web/jobs/web_20261220_004228_d90e.log"
+}
+```
+
+通用模式成功结果的 `transcriptionMode` 为 `"general"`，`transcriptionEngine` 为
+`"Basic Pitch (ICASSP 2022 ONNX, instrument-agnostic)"`，`durationMode` 为 `"general-raw"`，
+并带 `general` 诊断：`drumEnergyShare`、`separatedMix`、`selectedAudio`、`drumSeparationUsed`、
+`sourceEnergyShare`。它的 `20_perf_primary.json` 没有踏板（`pedal: []`）。
+中文/非 Latin-1 曲名在导出 `44_score_export.mid` 时改用 UTF-8 元数据；ASCII 曲名的文件保持原字节。
+
+**失败 `status:"error"`**：
+
+```json
+{ "status": "error", "progress": 62, "stage": "error", "stageLabel": "转谱失败",
+  "error": "…中文原因…", "result": null, "finishedAt": "…" }
+```
+
+- `error` 是用户可读原因；服务端不因单任务失败退出。
+- 前端轮询每 1.2 秒；转谱中刷新从 `localStorage.activeJob` 恢复同 `jobId`。
+- `ready` 后前端把 `result` 写入归属账号谱库（`POST /api/scores`）并删草稿 Blob。
+- 重启恢复：启动读 `logs/web/jobs/<jobId>.json`：
+  - `queued` 且 `uploadPath` 文件存在 → 重新入队，`stageLabel:"服务重启后已重新排队"`, `resumedAfterRestart:true`；
+  - `queued` 上传找不到 → `error`（“找不到待处理的上传文件…”）；
+  - `processing` → `error`（“转谱服务在任务运行时重启，任务已中断…”），`interrupted:true`；
+  - `ready/error/cancelled` 保留；重启后相关 worker 已清空。
+- 正常 Ctrl+C：当前子进程中止，队列中作业保持 `queued` 留给下次启动；`JobManager.stop()` 会 join worker。
+
+### 3.3 取消（v0.3 新增，需登录，本人）
+
+```http
+POST /api/v1/jobs/{jobId}/cancel
+```
+
+- queued：立即 `status:"cancelled"`, stageLabel `已取消`，返回 200 + 状态字段；从队列取出时跳过。
+- processing：设 `cancelRequestedAt`, stageLabel `正在取消…`，向 worker 发取消 Event；
+  实际当前 subprocess 会被终止（transcribe_job `JobCancelled`），随后状态变
+  `cancelled`, stage `cancelled`, stageLabel `已取消`, `result:null`, `finishedAt`。
+- 已经终态（ready/error/cancelled）再取消 → **409**；其他账号或不存在 → **404**。
+- 取消后临时上传清理；不发布 `dist/jobs/<scoreId>.html/.mid`；草稿留在浏览器可再试。
+- 取消响应：`{"ok":true,"status":"cancelled"|"processing", "progress":…, "stage":…, "stageLabel":…}`。
+  运行中收到时 status 仍可能是 `processing`（仅带取消请求），请继续轮询直到 `cancelled`。
+
+## 4. 生成的文件与安全边界
+
+每次成功任务新建：
+
+```
+曲目/<scoreId>/
+  00_source.*                  上传的原始文件（若前端转 WAV，则为 00_source.wav）
+  00_audio.wav                 44.1 kHz 立体声 PCM16
+  00_meta.json                 源信息、裁剪/时长、内容摘要
+  20_perf_primary.mid/.json    Transkun 演奏 MIDI 与音符/踏板
+  41_beats.txt / 41_structure.json    Beat This! 拍与小节
+  42/43 MIDI、43_score_hands.musicxml、60_score_code.json、60_quantize_map.json
+  60_roll_quantized_A.json / 61_roll_raw.json / 61_roll_pedal.json / 60_roll.json(=C)
+  60_staff_pages.json / 44_score_export.mid / 60_export_log.json / job_result.json
+
+dist/jobs/<scoreId>.html        新单文件跟弹页
+dist/jobs/<scoreId>.mid         新谱面 MIDI
+```
+
+- **不写** `dist/跟弹学习页_v2.html`、`dist/跟弹学习页_v2.mid`、`docs/index.html`、`docs/跟弹学习页_v2.mid`、`曲目/clean01/`。
+- 下载建议名：`Sonora_<scoreId>_score.mid`（`build_page.py --midi-filename`）。
+- 上传文件名取 basename；静态服务只允许 `/web/`、`/dist/` 白名单且检查 realpath 在根内；URL 路径需 `unquote` 后再判。
+- 新歌卷帘使用 **C（raw Transkun 时长 + CC64 踏板）**；五线谱/简谱使用 PPQ 480 量化谱。无人工校对，质量取决于模型与音频。
+- 取消/失败的 `曲目/<scoreId>/` 可能留有部分临时文件（不生成正式 player 页面）；这是本地诊断产物。
+
+## 5. 复用的现有工具流程
+
+`web/transcribe_job.py` 按顺序 subprocess（工作目录=项目根目录，`.venv` Python）：
+
+1. `tools/preprocess.py --id <id> --start 0 --end <duration> --fade-ms 10 --title … --artist … --why …`；
+2. `.venv/Scripts/transkun.exe 00_audio.wav 20_perf_primary.mid --device cpu`；
+3. `tools/midi_to_notes.py --id <id> --runtime-seconds … --device cpu`；
+4. `.venv/Scripts/beat_this.exe 00_audio.wav --output 41_beats.txt --gpu -1`；
+5. `tools/build_structure.py --id <id>`；
+6. `tools/build_score.py --id <id>`；
+7. `build_duration_variants.build_raw_roll/build_pedal_roll` → A/raw/C；正式 `60_roll.json`=C；
+8. `tools/build_staff.py --id <id>`；9. `tools/export_midi.py --id <id>`；
+10. `tools/build_page.py --id <id> --out dist/jobs/<id>.html --midi-filename Sonora_<id>_score.mid`。
+
+- 每个 subprocess 有 1800s 上限和 0.25s poll；`cancel_event` 置位时 `terminate()`，3s 后 `kill()` → `JobCancelled`。
+- `build_page.py --midi-filename` 与 `preprocess.py --why` 是可选参数，默认行为未变；官方 clean01 构建不变。
+- 现有工具可能因平台/模型状态产生不同音数/耗时；不改写官方产物是硬约束。
+
+## 6. 静态与运行约定
+
+- `GET /` 或 `/web` → 302 `Location: /web/`；`GET /web/` → `index.html`；`/web/*`、`/dist/*` 从项目根读取。
+- MIME：html/css/js/json/svg/png/jpg/wav/mp3/midi；Cache-Control: no-cache；安全响应头见 §0。
+- 静态缺失 → 404（无 SPA fallback；hash 路由的页面访问只走 `/web/`）。
+- `--host` 默认 `127.0.0.1`、`--port` 默认 8765、`--db` 默认 `logs/web/sonora.sqlite3`、`--no-static` 仅 API、
+  `--token`/`SONORA_BRIDGE_TOKEN`、`--open` 自动开浏览器、`SONORA_ALLOWED_ORIGINS` 额外 CORS 来源。
+- `threading` + `ThreadingHTTPServer` daemon 请求线程；worker 守护线程；单实例，无文件跨进程锁。
+
+## 7. 已知未做 / 生产前必须补
+
+- 没有公网部署/HTTPS 终止/正式域名 Cookie Secure；`Secure` 只在反代传 `X-Forwarded-Proto: https` 时加。
+- 没有邮箱验证、找回密码、OAuth、二次验证、管理员、导出/注销账户、多设备会话管理 UI。
+- 限流在内存（重启重置）；SQLite 与日志未加密，位于本地受信目录；本地用户应自己保护磁盘。
+- 没有生产压力/长音频 soak、备份运维、审计、跨实例队列文件锁；不要直接暴露公网。
+- `--token` 可选但默认未开；会话与原 4321 来源的 CORS 是本机边界，不是公网认证方案。

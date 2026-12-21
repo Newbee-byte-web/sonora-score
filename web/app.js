@@ -1,0 +1,1760 @@
+/* Sonora 声谱 — local-first front-end with real local-server accounts and a real transcription bridge. */
+(() => {
+  'use strict';
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+  const STORAGE_KEY = 'sonora.app.v1';
+  const NEXT_KEY = 'sonora.next';
+  const API_KEY = 'sonora.apiKey';
+  const AUDIO_EXTENSIONS = ['mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'wma', 'aiff', 'aif', 'amr', 'webm', 'mp4'];
+  const AUDIO_ACCEPT = AUDIO_EXTENSIONS.map(ext => '.' + ext).concat(['audio/*']).join(',');
+
+  const ICON_PATHS = {
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    upload: '<path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 20h16"/>',
+    download: '<path d="M12 4v12m0 0 5-5m-5 5-5-5"/><path d="M4 20h16"/>',
+    play: '<path d="M8 5.3v13.4L19 12 8 5.3Z" fill="currentColor" stroke="none"/>',
+    pause: '<path d="M7.5 5h3v14h-3zM13.5 5h3v14h-3z" fill="currentColor" stroke="none"/>',
+    music: '<path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+    wave: '<path d="M2 12h3l2-7 4 14 3-11 2 6h6"/>',
+    spark: '<path d="m12 3-1.6 5.2L5 10l5.4 1.8L12 17l1.6-5.2L19 10l-5.4-1.8L12 3Z"/><path d="m19 16-.7 2.3L16 19l2.3.7L19 22l.7-2.3L22 19l-2.3-.7L19 16Z"/>',
+    user: '<circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c.7-3.4 3.4-5.5 7.5-5.5s6.8 2.1 7.5 5.5"/>',
+    users: '<circle cx="9" cy="8" r="3"/><path d="M3 19c.6-3 2.7-4.7 6-4.7s5.4 1.7 6 4.7"/><path d="M16 5.2a1.5 1.5 0 0 1 0 2.9M17 14c2.2.4 3.6 1.9 4 4.3"/>',
+    switch: '<path d="M4 7h15m0 0-3-3m3 3-3 3M20 17H5m0 0 3 3m-3-3 3-3"/>',
+    logout: '<path d="M10 5H5v14h5M13 8l4 4-4 4M17 12H9"/>',
+    login: '<path d="M14 5h5v14h-5M10 8l4 4-4 4M4 12h10"/>',
+    userPlus: '<circle cx="9" cy="8" r="3.3"/><path d="M3 19c.6-3 2.8-4.7 6-4.7 1.5 0 2.8.3 3.8.9M18 9v6m-3-3h6"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/>',
+    lock: '<rect x="5" y="10" width="14" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2"/>',
+    eye: '<path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/>',
+    eyeOff: '<path d="m4 4 16 16M10.2 6.3A10 10 0 0 1 12 6c6.1 0 9.5 6 9.5 6a16 16 0 0 1-3.2 3.7M7 7.5A16 16 0 0 0 2.5 12s3.4 6 9.5 6c1.3 0 2.5-.2 3.6-.6"/>',
+    check: '<path d="m5 12 4 4L19 6"/>',
+    close: '<path d="m6 6 12 12M18 6 6 18"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    link: '<path d="M10 13a5 5 0 0 0 7.1.1l2-2a5 5 0 0 0-7.1-7.1l-1 1"/><path d="M14 11a5 5 0 0 0-7.1-.1l-2 2A5 5 0 0 0 12 20l1-1"/>',
+    library: '<path d="M4 5h4v14H4zM10 5h4v14h-4zM16.5 5.5l3 13.5-3 .7-3-13.5z"/>',
+    home: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 10v10h13V10M10 20v-6h4v6"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-9.5v.2"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v6m4-6v6"/>',
+    outer: '<path d="M14 4h6v6M20 4 11 13M10 5H5v14h14v-5"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9 2 2-2 2 2 2-2 2-2-2-2 2"/>'
+  };
+
+  function icon(name, cls = 'icon') {
+    return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ''}</svg>`;
+  }
+
+  function logoMark() {
+    return `<svg class="brand-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="15.5" stroke="currentColor" stroke-width="2.2"/><path d="M11 22v-4m4.5 7V15m4.5 10V11m4.5 10V13m4.5 9v-7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>`;
+  }
+
+  function brand(href = '#/') {
+    return `<a class="brand" href="${href}" aria-label="Sonora 声谱，首页">${logoMark()}<span class="brand-word">SONORA<span class="brand-cn">声谱</span></span></a>`;
+  }
+
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+
+  const SAMPLE_PROJECT = {
+    id: 'sample-one-night', title: 'One night', artist: '加賀谷玲', durationSec: 251.565,
+    noteCount: 1513, measureCount: 83, bpm: 83.33, key: 'G major', badge: '试听样例',
+    status: 'ready', createdAt: '2026-12-19', sourceType: 'sample',
+    link: '../dist/跟弹学习页_v2.html', midi: '../dist/跟弹学习页_v2.mid'
+  };
+
+  const DEMO_ACCOUNTS = [
+    {
+      id: 'u_lin', name: '林夏', email: 'demo@sonora.app',
+      plan: '探索者', createdAt: '2026-12-01T10:00:00.000Z', colorA: '#61ead2', colorB: '#5c75ef'
+    },
+    {
+      id: 'u_mira', name: 'Mira', email: 'mira@sonora.app',
+      plan: '夜曲收藏家', createdAt: '2026-11-18T18:00:00.000Z', colorA: '#ffd166', colorB: '#ff8d74'
+    }
+  ];
+  const PROVIDERS = {
+    'local-bridge': {
+      title: 'Sonora 本地转谱服务', short: '本地转谱', badge: '推荐',
+      desc: '连接本机运行的转谱服务，使用当前 Transkun 2 + Beat This! 流程处理音频。',
+      baseUrl: 'http://127.0.0.1:8765', model: 'transkun-2+beat-this'
+    },
+    custom: {
+      title: '自定义转谱 API', short: '自定义 API', badge: '可扩展',
+      desc: '任何实现同一套作业协议的服务都可以接入：填写 Base URL、密钥和模型 ID。',
+      baseUrl: '', model: ''
+    }
+  };
+
+  function freshState() {
+    return JSON.parse(JSON.stringify({
+      version: 2, accounts: DEMO_ACCOUNTS, sessionEmail: null,
+      connection: null, projects: [SAMPLE_PROJECT], drafts: [], activeJob: null,
+      transcriptionMode: 'piano'
+    }));
+  }
+
+  let state;
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    state = saved && typeof saved === 'object' ? saved : freshState();
+    if (!Array.isArray(state.accounts)) state.accounts = [];
+    for (const demo of DEMO_ACCOUNTS) {
+      if (!state.accounts.some(a => a.email.toLowerCase() === demo.email)) state.accounts.push({ ...demo });
+    }
+    if (!Array.isArray(state.projects)) state.projects = [SAMPLE_PROJECT];
+    if (!Array.isArray(state.drafts)) state.drafts = [];
+    if (!('connection' in state)) state.connection = null;
+    if (!('activeJob' in state)) state.activeJob = null;
+    if (!['piano', 'general'].includes(state.transcriptionMode)) state.transcriptionMode = 'piano';
+    if (state.sessionEmail && !state.accounts.some(a => a.email === state.sessionEmail)) state.sessionEmail = null;
+    for (const account of state.accounts) delete account.passwordHash;
+    state.version = 2;
+  } catch (err) {
+    state = freshState();
+  }
+
+  let draft = null;
+  let pendingNext = '';
+  let lastFocused = null;
+  let modalSeq = 0;
+  let dbPromise = null;
+  let connectionBusy = false;
+  let jobPollTimer = null;
+  let jobPollingId = null;
+  let jobPollFailures = 0;
+  let appBooted = false;
+  let heroHoverTimer = null;
+  let heroLeaveTimer = null;
+  let heroHoverOrigin = null;
+  let recentNoteRainTimer = null;
+  const HERO_HOVER_INTENT_MS = 450;
+  const HERO_HOVER_DRIFT_PX = 16;
+
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) { /* private mode / quota */ }
+  }
+  function currentAccount() {
+    if (!state.sessionEmail) return null;
+    return state.accounts.find(a => a.email === state.sessionEmail) || null;
+  }
+  function visibleProjects(account) {
+    if (!account) return [];
+    return state.projects.filter(p => !p.ownerEmail || p.ownerEmail === account.email);
+  }
+  function generatedProjects(account) {
+    if (!account) return [];
+    return state.projects.filter(p => p.ownerEmail === account.email && p.sourceType !== 'sample');
+  }
+  function initialsOf(name) {
+    const t = String(name || '').trim();
+    if (!t) return 'S';
+    const words = t.split(/\s+/);
+    if (words.length > 1 && /^[\x00-\x7F]/.test(words[0])) return (words[0][0] + words[1][0]).toUpperCase();
+    return t.slice(-2).toUpperCase();
+  }
+  function avatarStyle(account) {
+    return `--avatar-a:${account.colorA || '#61ead2'};--avatar-b:${account.colorB || '#5c75ef'}`;
+  }
+  function avatar(account, extra = '') {
+    if (!account) return `<span class="avatar guest ${extra}">访</span>`;
+    return `<span class="avatar ${extra}" style="${avatarStyle(account)}" aria-hidden="true">${esc(initialsOf(account.name))}${extra.includes('large') ? '' : '<span class="online"></span>'}</span>`;
+  }
+  function formatBytes(bytes) {
+    if (!Number.isFinite(bytes)) return '';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB';
+    return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+  }
+  function formatSeconds(sec, decimals = 1) {
+    if (!Number.isFinite(sec)) return '—';
+    const m = Math.floor(sec / 60);
+    const s = (sec - m * 60).toFixed(decimals).padStart(decimals ? 3 + decimals : 2, '0');
+    return `${String(m).padStart(2, '0')}:${s}`;
+  }
+  function formatDate(iso) {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '—';
+    return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日`;
+  }
+  function titleFromName(name) {
+    const base = String(name || '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+    return (base || '我的录音').slice(0, 80);
+  }
+
+  /* ---------- server account API (same-origin at 8765, or loopback 8765 from static 4321) ---------- */
+  function accountApiBase() {
+    if (window.SONORA_ACCOUNT_API) return String(window.SONORA_ACCOUNT_API).replace(/\/+$/, '');
+    if (location.protocol === 'file:') return 'http://127.0.0.1:8765';
+    if (location.port === '4321') return 'http://127.0.0.1:8765';
+    return location.origin;
+  }
+  async function authRequest(path, { method = 'GET', body = undefined } = {}) {
+    const options = { method, credentials: 'include', headers: { Accept: 'application/json' } };
+    if (body !== undefined) {
+      options.headers['Content-Type'] = 'application/json';
+      options.body = JSON.stringify(body);
+    }
+    let response;
+    try {
+      response = await fetch(accountApiBase() + path, options);
+    } catch (err) {
+      throw new Error('无法连接账号服务。请确认 http://127.0.0.1:8765 上的 Sonora 服务已启动。');
+    }
+    let data = null;
+    try { data = await response.json(); } catch (err) { /* handled below */ }
+    if (!response.ok || !data || data.ok === false) {
+      const error = new Error(data && data.error ? data.error : `账号服务返回 HTTP ${response.status}`);
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  }
+  function rememberUser(user) {
+    if (!user || !user.email) return null;
+    const profile = {
+      id: user.id || ('u_' + user.email), name: user.name || user.email.split('@')[0],
+      email: String(user.email).toLowerCase(), plan: user.plan || '探索者',
+      createdAt: user.createdAt || user.created_at || new Date().toISOString(),
+      colorA: user.colorA || '#61ead2', colorB: user.colorB || '#5c75ef',
+      accountType: 'server'
+    };
+    const existing = state.accounts.find(a => a.email.toLowerCase() === profile.email);
+    if (existing) Object.assign(existing, profile); else state.accounts.push(profile);
+    return existing || profile;
+  }
+  function setSessionUser(user) {
+    if (!user) return;
+    rememberUser(user);
+    state.sessionEmail = String(user.email).toLowerCase();
+  }
+  function clearSessionUser() {
+    state.sessionEmail = null;
+  }
+  async function restoreServerSession() {
+    try {
+      const response = await fetch(accountApiBase() + '/api/auth/me', {
+        method: 'GET', credentials: 'include', headers: { Accept: 'application/json' }
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (data && data.ok && data.user) {
+          setSessionUser(data.user); saveState();
+          return true;
+        }
+      }
+    } catch (err) {
+      console.warn('account session check failed', err);
+    }
+    clearSessionUser(); saveState();
+    return false;
+  }
+  async function bootApp() {
+    await restoreServerSession();
+    if (state.activeJob && state.activeJob.status === 'preparing' && !state.activeJob.jobId) {
+      state.activeJob.status = 'error'; state.activeJob.stage = 'error';
+      state.activeJob.stageLabel = '上传未完成';
+      state.activeJob.error = '页面刷新时上传还没有完成。请回到草稿，再点一次“开始转谱”。';
+      saveState();
+    }
+    if (!location.hash) history.replaceState(null, '', location.pathname + location.search + '#/');
+    appBooted = true;
+    renderRoute();
+    if (currentAccount()) syncScoresFromServer({ silent: true }).catch(() => {});
+  }
+
+  function toast(message, type = '') {
+    const root = $('#toastRoot');
+    const el = document.createElement('div');
+    el.className = 'toast ' + type;
+    el.textContent = message;
+    root.appendChild(el);
+    setTimeout(() => {
+      el.classList.add('out');
+      setTimeout(() => el.remove(), 220);
+    }, 2800);
+    while (root.children.length > 3) root.firstElementChild.remove();
+  }
+
+  function go(path) {
+    if (!path) path = '/';
+    if (location.hash === '#' + path) renderRoute();
+    else location.hash = path;
+  }
+  function routeParts() {
+    const raw = (location.hash || '#/').replace(/^#/, '') || '/';
+    const [pathPart, queryPart = ''] = raw.split('?');
+    const path = ('/' + pathPart.replace(/^\/+/, '')).replace(/\/+$/, '') || '/';
+    return { path, query: new URLSearchParams(queryPart) };
+  }
+  function takeNext() {
+    const fromSession = sessionStorage.getItem(NEXT_KEY) || '';
+    const next = pendingNext || fromSession;
+    pendingNext = '';
+    sessionStorage.removeItem(NEXT_KEY);
+    return next && next.startsWith('/') && !next.startsWith('//') ? next : '/app';
+  }
+
+  function closeAccountMenu() {
+    const menu = $('#accountMenu');
+    const box = $('#navAccount');
+    const btn = $('.avatar-btn');
+    if (menu) menu.hidden = true;
+    if (box) box.classList.remove('open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+  function closeModal() {
+    const root = $('#modalRoot');
+    if (root.innerHTML) root.innerHTML = '';
+    document.body.style.overflow = '';
+    if (lastFocused && document.body.contains(lastFocused)) lastFocused.focus();
+    lastFocused = null;
+  }
+  function openModal(html, small = false) {
+    lastFocused = document.activeElement;
+    const root = $('#modalRoot');
+    root.innerHTML = `<div class="modal-backdrop" role="presentation"><div class="modal ${small ? 'small' : ''}" role="dialog" aria-modal="true" aria-label="账号操作"><button class="modal-close" type="button" data-action="close-modal" aria-label="关闭">${icon('close')}</button>${html}</div></div>`;
+    document.body.style.overflow = 'hidden';
+    const dialog = root.querySelector('.modal');
+    const heading = dialog && dialog.querySelector('h2');
+    if (heading) {
+      heading.id = 'modal-title-' + (++modalSeq);
+      dialog.removeAttribute('aria-label');
+      dialog.setAttribute('aria-labelledby', heading.id);
+    }
+    const focusTarget = root.querySelector('.modal input, .modal select, .modal textarea') ||
+      root.querySelector('.modal .modal-actions .btn:not(.danger)') ||
+      root.querySelector('.modal button:not(.modal-close)') || root.querySelector('.modal-close');
+    if (focusTarget) setTimeout(() => focusTarget.focus(), 30);
+  }
+
+  function accountMenuHtml(account) {
+    if (!account) {
+      return `<div class="account-menu" id="accountMenu" role="menu" hidden>
+        <div class="account-head"><span class="avatar guest">访</span><div><strong>访客</strong><small>登录后保存你的谱库与连接</small></div></div>
+        <a class="menu-item menu-feature" role="menuitem" href="#/my-scores">${icon('music')}我的谱子<span class="menu-note">登录后查看</span></a>
+        <a class="menu-item" role="menuitem" href="#/login">${icon('login')}登录<span class="menu-note">ENTER</span></a>
+        <a class="menu-item" role="menuitem" href="#/register">${icon('userPlus')}创建账号<span class="menu-note">NEW</span></a>
+      </div>`;
+    }
+    return `<div class="account-menu" id="accountMenu" role="menu" hidden>
+      <div class="account-head">${avatar(account)}<div><strong>${esc(account.name)}</strong><small>${esc(account.email)}</small></div></div>
+      <a class="menu-item menu-feature" role="menuitem" href="#/my-scores">${icon('music')}我的谱子<span class="menu-note">${generatedProjects(account).length} 张</span></a>
+      <button class="menu-item" type="button" role="menuitem" data-action="open-profile">${icon('user')}个人信息<span class="menu-note">PROFILE</span></button>
+      <button class="menu-item" type="button" role="menuitem" data-action="open-switch">${icon('switch')}切换账号<span class="menu-note">SWITCH</span></button>
+      <div class="menu-sep"></div>
+      <button class="menu-item danger" type="button" role="menuitem" data-action="logout">${icon('logout')}退出登录</button>
+    </div>`;
+  }
+
+  function renderNav(path) {
+    const root = $('#navRoot');
+    if (path === '/login' || path === '/register') {
+      root.hidden = true;
+      root.innerHTML = '';
+      return;
+    }
+    root.hidden = false;
+    const user = currentAccount();
+    const links = [['/', '首页', 'home'], ['/app', '工作台', 'wave'], ['/library', '谱库', 'library'], ['/connect', '模型连接', 'link']];
+    const linkHtml = links.map(([href, label, ico]) => {
+      const active = path === href || (href === '/library' && path === '/my-scores');
+      const current = path === href ? 'aria-current="page"' : active ? 'aria-current="location"' : '';
+      return `<a class="nav-link ${active ? 'active' : ''}" href="#${href}" ${current}>${icon(ico)}${label}</a>`;
+    }).join('');
+    const accountBtn = user
+      ? `<button class="avatar-btn" type="button" data-action="toggle-account-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="accountMenu">${avatar(user)}${icon('arrow', 'icon chevron')}</button>`
+      : `<button class="avatar-btn" type="button" data-action="toggle-account-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="accountMenu" aria-label="访客菜单"><span class="avatar guest">访</span>${icon('arrow', 'icon chevron')}</button>`;
+    root.innerHTML = `<header class="site-nav"><div class="nav-inner" id="navInner">
+      ${brand('#/')}
+      <button class="nav-toggle" type="button" data-action="toggle-nav" aria-label="打开导航" aria-expanded="false" aria-controls="navShell">${icon('menu')}</button>
+      <div class="nav-shell" id="navShell">
+        <nav class="nav-links" aria-label="主导航">${linkHtml}</nav>
+        <div class="nav-account" id="navAccount">
+          <span class="nav-note">${user ? 'LOCAL SERVER' : 'WELCOME'}</span>
+          ${accountBtn}
+          ${accountMenuHtml(user)}
+        </div>
+      </div>
+    </div></header>`;
+  }
+
+  function landingHtml() {
+    const user = currentAccount();
+    const start = user ? '#/app' : '#/register';
+    const startLabel = user ? '回到工作台' : '开始转谱';
+    return `<div class="route-in">
+      <section class="hero-wrap"><div class="container hero">
+        <div class="hero-copy">
+          <span class="eyebrow">PIANO TRANSCRIPTION · 让练习有迹可循</span>
+          <h1><span class="line">把每一段旋律，</span><span class="line line-2"><span class="grad-text">变成可触的光。</span></span></h1>
+          <p class="hero-lede">上传一段钢琴录音，听见音高、节奏与呼吸。Sonora 把它变成会流动的乐谱、能跟弹的卷帘，还有一份可以带走的 MIDI。</p>
+          <div class="hero-actions">
+            <a class="btn primary" href="${start}">${startLabel}${icon('arrow')}</a>
+            <a class="btn ghost" href="../dist/跟弹学习页_v2.html" target="_blank" rel="noopener">${icon('music')}试听 One night 的谱面</a>
+          </div>
+          <div class="hero-meta"><span><i></i>1513 个音，从录音中还原</span><span><i></i>83 小节 · 1 拍弱起</span><span><i></i>零外链 · 离线可听</span></div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <span class="orbit orbit-one"></span><span class="orbit orbit-two"></span>
+          <span class="hero-glow"></span>
+          <div class="hero-deck">
+            <div class="hero-flipper">
+              <div class="console console-front"><div class="console-inner">
+                <div class="console-top"><span><i></i>LIVE SCORE · ONE NIGHT</span><span>PPQ 480</span></div>
+                <img src="assets/sample-roll.png" alt="">
+                <div class="console-bottom"><span class="eq"><i></i><i></i><i></i><i></i><i></i></span><span>NOW PLAYING</span><span class="console-tail">1513 NOTES</span></div>
+              </div></div>
+              <div class="console console-back" aria-hidden="true"><div class="console-inner console-back-inner">
+                <div class="console-top"><span><i></i>RESULT · SIDE B</span><span>READY</span></div>
+                <div class="score-back">
+                  <span class="back-kicker">SOUND → SCORE</span>
+                  <div class="back-title">一束声音，<br><span class="grad-text">三种读法。</span></div>
+                  <div class="back-pills"><span>下落卷帘</span><span>五线谱</span><span>简谱</span></div>
+                  <div class="back-stats"><div><b>1513</b><span>NOTES</span></div><div><b>83</b><span>MEASURES</span></div><div><b>480</b><span>PPQ</span></div></div>
+                  <div class="back-export"><span class="eq"><i></i><i></i><i></i><i></i><i></i></span><span>MIDI READY</span><span class="back-arrow">↓</span></div>
+                  <span class="back-watermark" aria-hidden="true">SONORA</span>
+                </div>
+                <div class="console-bottom"><span>PLAYABLE SCORE</span><span>DOWNLOAD MIDI</span><span class="console-tail">LOCAL</span></div>
+              </div></div>
+            </div>
+          </div>
+          <div class="float-tag one"><span class="dot-live"></span><span>HEARD</span><b>1513 notes</b></div>
+          <div class="float-tag two"><span>EXPORTED</span><b>MIDI</b><span>↓</span></div>
+        </div>
+      </div></section>
+      <div class="container"><div class="marquee"><div class="marquee-track" aria-hidden="true">
+        ${Array(2).fill('<b>LISTEN</b><em>✦</em><span>UPLOAD</span><em>✦</em><b>TRANSCRIBE</b><em>✦</em><span>PLAY</span><em>✦</em><b>REPEAT</b><em>✦</em>').join('')}
+      </div></div></div>
+      <section class="section" id="features"><div class="container">
+        <div class="section-head reveal"><div><span class="eyebrow">THE SONORA WAY</span><h2>不止是一张谱。<br><span class="grad-text">是一段声音的第二次生命。</span></h2></div><p>从第一颗音符落下，到最后一个键亮起——每个细节都为“看懂自己在弹什么”而做。</p></div>
+        <div class="feature-grid">
+          <article class="feature-card reveal"><div class="feature-num"><span>01 / LISTEN</span>${icon('wave', 'feature-icon')}</div><h3>先听见，再落笔。</h3><p>保留 Transkun 的原始时长，再按踏板延音。听见的不是被网格切齐的节奏，而是你真正弹下的呼吸。</p></article>
+          <article class="feature-card gold reveal d1"><div class="feature-num"><span>02 / TRANSLATE</span>${icon('music', 'feature-icon')}</div><h3>三种视角，一份答案。</h3><p>下落卷帘、五线谱、简谱——在同一套谱码上对齐。白键淡青，黑键深青，跟着光就能找到下一个键。</p></article>
+          <article class="feature-card violet reveal d2"><div class="feature-num"><span>03 / TAKE IT WITH YOU</span>${icon('download', 'feature-icon')}</div><h3>谱面，可以带走。</h3><p>浏览、重听、下载 MIDI，还可以继续接到你自己的转谱 API。学习不是一次性播放，而是可以反复回看的作品。</p></article>
+        </div>
+      </div></section>
+      <section class="section"><div class="container">
+        <div class="section-head"><div><span class="eyebrow">FROM SOUND TO SCORE</span><h2>四步，把声音变成谱。</h2></div></div>
+        <div class="steps">
+          <div class="step"><b>01 / 导入</b><strong>放下你的录音</strong><p>MP3、WAV、FLAC、M4A、OGG、Opus…拖进来，或者从文件里选。</p></div>
+          <div class="step"><b>02 / 连接</b><strong>选择转谱引擎</strong><p>用本地服务或自己的 API，测试连接后保存模型配置。</p></div>
+          <div class="step"><b>03 / 转谱</b><strong>听见，然后记下</strong><p>模型输出音高、起点和时长；踏板让声音保持自然。</p></div>
+          <div class="step"><b>04 / 保存</b><strong>放进你的谱库</strong><p>随时打开跟弹页，也能下载标准 MIDI 继续创作。</p></div>
+        </div>
+      </div></section>
+      <div class="container"><section class="cta-band"><h2>把下一首，变成你的下一张谱。</h2><p>从一次上传开始。不用安装插件，也不用先学会读谱。</p><a class="btn primary" href="${start}">${startLabel}${icon('arrow')}</a></section></div>
+      <footer class="container site-footer"><div><b>SONORA 声谱</b> · 听见练习的声音</div><div>本地版 · 账号与谱库保存在本机服务 · 仅回环访问</div></footer>
+    </div>`;
+  }
+
+  function authStory() {
+    return `<section class="auth-story" aria-label="品牌宣言">
+      ${brand('#/')}
+      <div><h1>每一次练习，<br>都值得被<span class="grad-text">听见。</span></h1><p>让一段录音成为一面镜子：看见音高，看见节奏，也看见你正在变好的地方。</p></div>
+      <div class="story-quote"><b>ONE NIGHT · 加賀谷玲</b>“把声音折成光，落在琴键上。”</div>
+    </section>`;
+  }
+
+  function authHtml(mode) {
+    const isLogin = mode === 'login';
+    const title = isLogin ? '欢迎回来。' : '创建你的声谱。';
+    const sub = isLogin ? '登录后继续你的谱库、音频草稿与 API 连接。' : '只需要一个名字和一个邮箱，三十秒开始。';
+    return `<div class="auth-shell route-in">
+      ${authStory()}
+      <section class="auth-card" aria-label="${isLogin ? '登录' : '注册'}">
+        <div class="auth-top"><a class="btn small ghost" href="#/">← 返回首页</a><span class="tag">LOCAL SERVER</span></div>
+        <span class="eyebrow">${isLogin ? 'WELCOME BACK' : 'JOIN THE SOUND'}</span>
+        <h2>${title}</h2><p class="auth-sub">${sub}</p>
+        <form id="authForm" class="form-stack" data-mode="${mode}" novalidate>
+          ${isLogin ? '' : `<div class="field"><label for="authName">名字</label><div class="input-wrap">${icon('user', 'field-icon')}<input id="authName" name="name" type="text" autocomplete="name" placeholder="如何称呼你？" required></div></div>`}
+          <div class="field"><label for="authEmail">邮箱</label><div class="input-wrap">${icon('mail', 'field-icon')}<input id="authEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com" required></div></div>
+          <div class="field"><label for="authPassword">密码</label><div class="input-wrap">${icon('lock', 'field-icon')}<input id="authPassword" name="password" type="password" autocomplete="${isLogin ? 'current-password' : 'new-password'}" placeholder="${isLogin ? '输入密码' : '至少 8 位'}" required><button class="password-toggle" type="button" data-action="toggle-password" data-target="authPassword" aria-label="显示密码">显示</button></div></div>
+          ${isLogin ? '' : `<div class="field"><label for="authConfirm">确认密码</label><div class="input-wrap">${icon('lock', 'field-icon')}<input id="authConfirm" name="confirm" type="password" autocomplete="new-password" placeholder="再输入一次" required></div></div><div class="field"><label class="check"><input type="checkbox" name="agree"> 我了解这是运行在本机的 Sonora 服务账号，请妥善保管密码。</label></div>`}
+          <div class="form-error" id="formError" role="alert"></div>
+          <button class="btn primary wide" type="submit">${isLogin ? '进入工作台' : '创建账号'} ${icon('arrow')}</button>
+        </form>
+        <div class="auth-switch">${isLogin ? '还没有账号？<a class="text-link" href="#/register">创建一个</a>' : '已经有账号？<a class="text-link" href="#/login">直接登录</a>'}</div>
+        ${isLogin ? `<div class="demo-creds">想先看看？演示账号 <b><code>demo@sonora.app</code></b> / <b><code>demo1234</code></b>。 <button class="demo-fill" type="button" data-action="fill-demo">一键填入</button><br>另一个账号：<code>mira@sonora.app</code> / <code>mira1234</code>。</div>` : ''}
+      </section>
+    </div>`;
+  }
+
+  function showFormError(form, message) {
+    const el = $('.form-error', form);
+    if (!el) { toast(message, 'error'); return; }
+    el.textContent = message;
+    el.classList.add('show');
+  }
+
+  function connectionSummary() {
+    const c = state.connection;
+    if (c && c.status === 'connected') {
+      return { connected: true, title: '已连接模型', detail: `${PROVIDERS[c.provider]?.title || c.provider} · ${c.model || '—'}`, statusClass: '', orbClass: 'status-orb', orbLabel: 'ONLINE' };
+    }
+    if (c && c.status === 'saved') return { connected: false, title: '配置已保存', detail: '尚未测试连接。前往模型连接点一下测试。', statusClass: 'saved', orbClass: 'status-orb off', orbLabel: 'SAVED' };
+    if (c && c.status === 'error') return { connected: false, title: '连接未通过', detail: c.error || '请检查地址与本地服务。', statusClass: 'error', orbClass: 'status-orb off', orbLabel: 'OFFLINE' };
+    return { connected: false, title: '尚未连接模型', detail: '连接转谱 API 后，就能把导入的音频交给模型。', statusClass: 'off', orbClass: 'status-orb off', orbLabel: 'OFFLINE' };
+  }
+
+  function selectedTranscriptionMode() {
+    return state.transcriptionMode === 'general' ? 'general' : 'piano';
+  }
+
+  function transcriptionModePickerHtml() {
+    const mode = selectedTranscriptionMode();
+    const option = (value, title, note) => `<label class="mode-option ${mode === value ? 'selected' : ''}">
+      <input type="radio" name="transcriptionModeInput" value="${value}" ${mode === value ? 'checked' : ''}>
+      <span><strong>${title}</strong><small>${note}</small></span>
+    </label>`;
+    return `<div class="mode-picker" role="group" aria-labelledby="modePickerLabel">
+      <div class="mode-picker-head"><span id="modePickerLabel">选择转谱模式</span><small>选对类型，转得更准</small></div>
+      <div class="mode-options">${option('piano', '钢琴独奏', 'Transkun 2 · 更精细')}${option('general', '多乐器 / 混合音乐', 'Basic Pitch · 实验')}</div>
+      <p class="mode-hint">${mode === 'general'
+        ? '适合人声、吉他、弦乐与乐队录音：先分离鼓点，再把有音高的声部转成钢琴缩谱初稿，耗时更长。'
+        : '适合纯钢琴录音：保留踏板延音与更细的演奏细节。'}</p>
+    </div>`;
+  }
+
+  function projectCard(project, extraClass = '') {
+    const tags = [
+      `${project.noteCount || 0} 音`, `${project.measureCount || 0} 小节`,
+      project.key || 'G major', `♩=${project.bpm || 60}`
+    ].map(t => `<span class="tag">${esc(t)}</span>`).join('');
+    return `<article class="project-card${extraClass ? ' ' + extraClass : ''}">
+      <div class="project-cover"><span class="tag gold project-cover-label">${esc(project.badge || '已保存')}</span><span class="project-cover-mark">SONORA · SCORE</span></div>
+      <div class="project-card-body"><div><h3>${esc(project.title)}</h3><p>${esc(project.artist || (project.sourceType === 'upload' ? '我的录音' : '未知作者'))} · ${esc(formatSeconds(project.durationSec))} · ${esc(project.createdAt || '')}</p></div><a class="btn small primary" href="${esc(project.link)}" target="_blank" rel="noopener">打开跟弹页 ${icon('outer')}</a></div>
+      <div class="project-details">${tags}${project.midi ? `<a class="tag gold" href="${esc(project.midi)}" download>${icon('download')}MIDI</a>` : ''}${project.sourceType === 'upload' && project.ownerEmail ? `<button class="btn small danger" type="button" data-action="delete-project" data-id="${esc(project.id)}">${icon('trash')}删除</button>` : ''}</div>
+    </article>`;
+  }
+
+  function draftCard(dr) {
+    return `<article class="project-card" style="background:linear-gradient(135deg,rgba(30,70,78,.65),rgba(17,24,47,.8))">
+      <div class="project-cover" style="background:linear-gradient(135deg,#153b3f,#1a2850 60%,#33283b)"><span class="tag project-cover-label">待转谱草稿</span><span class="project-cover-mark">SONORA · DRAFT</span></div>
+      <div class="project-card-body"><div><h3>${esc(dr.name)}</h3><p>${esc(dr.ext)} · ${esc(formatBytes(dr.size))} · ${esc(formatSeconds(dr.durationSec))} · 已保存</p></div><button class="btn small primary" type="button" data-action="resume-draft" data-id="${esc(dr.id)}">继续转谱 ${icon('arrow')}</button></div>
+      <div class="project-details"><span class="tag">音频草稿</span><span class="tag">未连接模型也可保存</span><button class="btn small danger" type="button" data-action="delete-draft" data-id="${esc(dr.id)}">${icon('trash')}删除</button></div>
+    </article>`;
+  }
+
+  function jobPanelHtml(job) {
+    const account = currentAccount();
+    if (job.ownerEmail && account && job.ownerEmail !== account.email) {
+      return `<div class="job-view" id="jobView"><div class="job-top"><span class="job-orb pulse">${icon('wave')}</span><div class="job-heading"><span class="eyebrow">TRANSCRIPTION IN PROGRESS</span><h3>这台电脑正在为另一个账号转谱。</h3></div></div><p class="job-note"><span>${icon('info')}</span><span>完成后，谱面会出现在那个账号的谱库。请等待任务结束后再切换回来查看。</span></p></div>`;
+    }
+    const status = job.status || 'preparing';
+    const isError = status === 'error';
+    const isCancelled = status === 'cancelled';
+    const isStopped = isError || isCancelled;
+    const percent = Math.max(0, Math.min(100, Math.round(Number(job.progress) || 0)));
+    const statusText = isError ? '未完成' : isCancelled ? '已取消' : status === 'queued' ? '排队中' : status === 'preparing' ? '准备中' : '转谱中';
+    const stageLabel = job.stageLabel || (isError ? '转谱失败' : isCancelled ? '已取消' : status === 'queued' ? '已排队，等待转谱槽位' : '正在准备音频');
+    const generalMode = job.transcriptionMode === 'general';
+    const steps = [['准备', '上传与解码'], ['听音', generalMode ? '去鼓 + Basic Pitch' : 'Transkun 识别钢琴'], ['小节', 'Beat This! 节拍与量化'], ['成谱', '谱面、五线谱与页面']];
+    const doneIndex = percent >= 100 ? 4 : percent >= 86 ? 3 : percent >= 62 ? 2 : percent >= 8 ? 1 : 0;
+    const stepsHtml = steps.map(([label, note], i) => `<li class="${i < doneIndex ? 'done' : i === doneIndex && !isStopped ? 'active' : ''}" data-step="${i}"><b>${esc(label)}</b><span>${esc(note)}</span></li>`).join('');
+    const stoppedMessage = isError ? '没有生成乐谱' : '本次转谱已取消';
+    const stoppedDetail = isError ? (job.error || '未知错误，请查看桥接服务日志。') : '音频草稿仍然保留，可以再试一次。';
+    const stopped = isStopped
+      ? `<div class="job-error" role="alert">${icon('info')}<div><strong>${stoppedMessage}</strong><p>${esc(stoppedDetail)}</p></div></div><div class="job-actions"><button class="btn primary" type="button" data-action="retry-transcribe">${icon('switch')}再试一次</button><button class="btn" type="button" data-action="dismiss-job">收起任务，保留草稿</button></div>`
+      : `<div class="job-note"><span>${icon('info')}</span><span>本地桥接一次只跑一个任务；CPU 模式可能要几分钟。去谱库等待也来得及。</span></div>${job.jobId ? `<div class="job-actions job-actions-live"><button class="btn ghost danger" type="button" data-action="cancel-job">取消转谱</button><span class="hint">排队或转谱中都可以取消；正在运行的模型会被中止。</span></div>` : ''}`;
+    return `<div class="job-view ${isStopped ? 'is-error' : ''}" id="jobView" data-status="${esc(status)}" aria-busy="${isStopped ? 'false' : 'true'}">
+      <div class="job-top"><span class="job-orb ${isStopped ? 'error' : 'pulse'}">${icon(isStopped ? 'info' : 'wave')}</span><div class="job-heading"><span class="eyebrow">TRANSCRIPTION JOB</span><h3>${isStopped ? (isCancelled ? '这次转谱已取消。' : '这次转谱没有完成。') : '正在把「' + esc(job.title || '你的音频') + '」变成谱面。'}</h3></div><span class="tag ${isStopped ? '' : 'good'}">${statusText}</span></div>
+      <div class="job-stage" id="jobStageLabel" aria-live="polite" aria-atomic="true">${esc(stageLabel)}</div>
+      <div class="job-progress-meta"><span class="mono" id="jobStageCode">${esc(job.stage || 'preparing')}</span><b id="jobPercent">${percent}%</b></div>
+      <div class="job-progress-track" role="progressbar" aria-label="转谱进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><div class="job-progress-fill" id="jobBar" style="width:${percent}%"></div></div>
+      <ol class="job-steps" id="jobSteps">${stepsHtml}</ol>
+      ${stopped}
+      <div class="job-foot">${job.jobId ? `<span class="file-pill">${esc(job.jobId)}</span>` : '<span class="file-pill">准备中</span>'}<span class="file-pill">${generalMode ? 'Basic Pitch · 通用' : 'Transkun 2 · 钢琴'}</span><span class="file-pill">${esc(job.model || 'transkun-2+beat-this')}</span>${job.jobId ? '<a class="text-link" href="#/library">去谱库等待 →</a>' : ''}</div>
+    </div>`;
+  }
+
+  function uploadPanelHtml() {
+    const job = state.activeJob;
+    if (job && (!job.ownerEmail || job.ownerEmail === currentAccount()?.email || ['preparing', 'queued', 'processing'].includes(job.status))) {
+      return jobPanelHtml(job);
+    }
+    const modePicker = transcriptionModePickerHtml();
+    if (!draft) {
+      return `${modePicker}<div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="导入音频：拖放文件，或按回车选择文件">
+        <input id="fileInput" type="file" accept="${AUDIO_ACCEPT}" hidden>
+        <div class="drop-empty">
+          <div class="drop-icon">${icon('upload')}</div>
+          <h3>把一段音乐，放进来。</h3>
+          <p>拖放音频到这里，或按回车 / 点击按钮选择。</p>
+          <button class="btn primary drop-choose" type="button" data-action="choose-file">选择音频 ${icon('arrow')}</button>
+          <div class="drop-formats">支持 MP3 · WAV · FLAC · M4A · AAC · OGG · Opus · WMA · AIFF · AMR · WebM。单个文件建议不超过 250 MB。</div>
+        </div>
+      </div>`;
+    }
+    const durationText = Number.isFinite(draft.durationSec) ? formatSeconds(draft.durationSec) : '无法读取时长';
+    const saved = !!(draft.id && state.drafts.some(d => d.id === draft.id));
+    const conn = connectionSummary();
+    const preview = draft.decodeError
+      ? `<div class="notice">浏览器无法解码这个文件来做波形预览。它仍会作为原始音频留给转谱 API；如果服务不支持该格式，请先转为 WAV 或 FLAC。</div>`
+      : `<audio id="audioPreview" class="file-audio" controls preload="metadata" src="${esc(draft.url)}"></audio>`;
+    return `${modePicker}<div id="dropzone" class="dropzone has-file" aria-label="已导入的音频">
+      <input id="fileInput" type="file" accept="${AUDIO_ACCEPT}" hidden>
+      <div class="file-view">
+        <div class="file-head"><div class="file-icon">${icon('music')}</div><div class="file-name"><strong>${esc(draft.name)}</strong><small>${esc(draft.ext)} · ${esc(formatBytes(draft.size))} · ${esc(durationText)}${draft.sampleRate ? ' · ' + Math.round(draft.sampleRate / 1000) + ' kHz' : ''}</small></div><button class="file-remove" type="button" data-action="clear-draft" aria-label="移除音频">${icon('close')}</button></div>
+        <div class="wave-box"><div class="wave-caption"><span>WAVEFORM PREVIEW</span><span>${draft.decodeError ? 'NO PREVIEW' : 'READY TO TRANSCRIBE'}</span></div><canvas id="waveCanvas" aria-label="音频波形预览"></canvas></div>
+        ${preview}
+        <div class="file-foot"><span class="file-pill">${esc(draft.ext)}</span><span class="file-pill">${esc(formatBytes(draft.size))}</span>${Number.isFinite(draft.durationSec) ? `<span class="file-pill">${esc(formatSeconds(draft.durationSec))}</span>` : ''}${draft.channels ? `<span class="file-pill">${draft.channels === 1 ? '单声道' : '立体声'}</span>` : ''}${draft.id ? '<span class="tag good">草稿已保存</span>' : '<span class="tag">未保存</span>'}</div>
+        <div class="field title-field"><label for="jobTitleInput">谱名</label><input id="jobTitleInput" type="text" maxlength="80" value="${esc(draft.title || titleFromName(draft.name))}" placeholder="给这张谱起一个名字" aria-describedby="jobTitleHint"><span class="hint" id="jobTitleHint">最多 80 字；默认取文件名。</span></div>
+        <div class="file-cta-row">
+          <button class="btn primary" type="button" data-action="start-transcribe">开始转谱 ${icon('arrow')}</button>
+          <button class="btn" type="button" data-action="save-draft" ${saved ? 'disabled' : ''}>${saved ? '草稿已保存' : '保存草稿'}</button>
+          <span class="hint">${conn.connected ? '将使用 ' + esc(state.connection.model) : '还没有连接模型，先前往「模型连接」。'}</span>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function recentPlayerHtml() {
+    const sample = state.projects.find(p => p.id === SAMPLE_PROJECT.id) || SAMPLE_PROJECT;
+    const duration = Number(sample.durationSec) || 251.565;
+    const bars = Array.from({ length: 5 }, () => '<i></i>').join('');
+    return `<article class="recent-player" id="recentPlayer" aria-labelledby="recentPlayerTitle">
+      <span class="recent-player-aura" aria-hidden="true"></span>
+      <div class="recent-player-top"><span class="eyebrow">FEATURED SAMPLE · 试听</span><span class="recent-player-tag">${icon('wave')} ONE TAKE</span></div>
+      <div class="recent-player-copy"><h3 id="recentPlayerTitle">One night</h3><p>${esc(sample.artist || '加賀谷玲')} <i>·</i> ${esc(formatSeconds(duration, 0))} <i>·</i> 钢琴独奏</p></div>
+      <div class="recent-player-stage">
+        <span class="recent-orbit one" aria-hidden="true"></span>
+        <span class="recent-orbit two" aria-hidden="true"></span>
+        <span class="recent-eq" aria-hidden="true">${bars}</span>
+        <div class="recent-note-fountain" id="recentNoteFountain" aria-hidden="true"></div>
+        <button id="recentPlayBtn" class="recent-play-btn" type="button" data-action="toggle-preview" aria-label="播放 One night 试听" aria-pressed="false">${icon('play')}</button>
+      </div>
+      <div class="recent-player-bottom">
+        <span class="recent-player-caption" id="recentPlayCaption">轻点播放，让音符慢慢飞出来</span>
+        <div class="recent-player-progress" aria-hidden="true"><span id="recentCurrentTime">00:00</span><span class="recent-progress-track"><i id="recentProgressFill"></i></span><span id="recentDuration">${esc(formatSeconds(duration, 0))}</span></div>
+      </div>
+      <audio id="recentAudio" src="assets/one-night-preview.mp3" preload="metadata" hidden></audio>
+    </article>`;
+  }
+
+  function dashboardHtml(account) {
+    const hour = new Date().getHours();
+    const salutation = hour < 6 ? '夜深了' : hour < 12 ? '早上好' : hour < 18 ? '下午好' : '晚上好';
+    const conn = connectionSummary();
+    const latestGenerated = generatedProjects(account).slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0] || null;
+    const recentScore = latestGenerated
+      ? projectCard(latestGenerated, 'recent-score-card')
+      : `<article class="project-card recent-score-empty"><span class="recent-score-empty-icon">${icon('music')}</span><span class="eyebrow">YOUR NEXT SCORE</span><h3>还没有生成的谱子</h3><p>把第一段音乐交给上面的转谱区，它就会出现在这里。</p></article>`;
+    const ownJob = state.activeJob && (!state.activeJob.ownerEmail || state.activeJob.ownerEmail === account.email) && ['preparing', 'queued', 'processing'].includes(state.activeJob.status) ? state.activeJob : null;
+    const headerNote = ownJob ? `转谱${ownJob.status === 'queued' ? '排队中' : '进行中'} · ${Math.round(Number(ownJob.progress) || 0)}%` : `账号已登录 · ${state.drafts.filter(d => d.ownerEmail === account.email).length} 份草稿`;
+    return `<div class="app-view route-in"><div class="app-main container">
+      <header class="app-header reveal"><div><span class="eyebrow">WORKSPACE · 工作台</span><h1>${salutation}，${esc(account.name)}。</h1><p>把下一段声音，变成你的下一张谱。选好模式、导入音频，剩下的交给耳朵。</p></div><span class="header-note"><span class="dot-live"></span><span id="headerNoteText">${esc(headerNote)}</span></span></header>
+      <div class="dashboard-layout">
+        <section class="panel upload-panel reveal d1" aria-labelledby="uploadTitle"><div class="panel-head"><h2 id="uploadTitle">导入音频</h2><span>STEP 01 / UPLOAD</span></div>${uploadPanelHtml()}</section>
+        <aside class="sidebar-stack reveal d2">
+          <section class="side-card panel"><div class="kicker"><span>MODEL LINK</span><span class="${conn.orbClass}">${conn.orbLabel}</span></div><div class="connector-row"><span class="connector-dot">${icon('link')}</span><div><strong>${esc(conn.title)}</strong><small>${esc(conn.detail)}</small></div></div><p>${conn.connected ? '连接已就绪。模型将读取你上传的音频，并返回可播放的乐谱结果。' : '连接转谱 API，下一步才能把音频交给模型。支持本地服务或你自己的兼容接口。'}</p><a class="btn ${conn.connected ? '' : 'gold'} wide" href="#/connect">${conn.connected ? '查看模型连接' : '去连接模型'} ${icon('arrow')}</a></section>
+          <section class="side-card panel"><div class="kicker"><span>YOUR SOUND</span><span>♩ 83.33</span></div><h3>从声音到谱面，<br>一步都不会丢。</h3><div class="side-stat-row"><div class="mini-stat"><b>${visibleProjects(account).length}</b><span>张谱面</span></div><div class="mini-stat"><b>${state.drafts.filter(d => d.ownerEmail === account.email).length}</b><span>份草稿</span></div><div class="mini-stat"><b>2</b><span>种导出</span></div></div></section>
+        </aside>
+      </div>
+      <section class="project-section reveal d3"><div class="section-bar"><h2>最近的谱面</h2><a class="text-link" href="#/library">查看谱库 →</a></div><div class="project-grid recent-grid">${recentPlayerHtml()}${recentScore}</div></section>
+    </div></div>`;
+  }
+
+  function libraryHtml(account) {
+    const drafts = state.drafts.filter(d => d.ownerEmail === account.email);
+    const cards = visibleProjects(account).map(projectCard).join('') + drafts.map(draftCard).join('');
+    return `<div class="app-view route-in"><div class="app-main container">
+      <header class="app-header reveal"><div><span class="eyebrow">LIBRARY · 谱库</span><h1>你的谱，<br>都收在这里。</h1><p>已经生成的乐谱和还没转谱的音频草稿。打开跟弹页，或者把片段保存成草稿，稍后继续。</p></div><div class="library-head-actions"><a class="btn primary" href="#/app">${icon('plus')}导入新音频</a><a class="btn ghost" href="../dist/跟弹学习页_v2.mid" download>${icon('download')}下载 MIDI</a></div></header>
+      <div class="library-grid">${cards}${drafts.length === 0 ? `<article class="project-card empty"><div><div class="empty-plus">${icon('upload')}</div>还没有音频草稿。<br><a class="text-link" href="#/app">去工作台导入一段</a></div></article>` : ''}</div>
+    </div></div>`;
+  }
+
+  function myScoresHtml(account) {
+    const scores = generatedProjects(account);
+    const cards = scores.map(projectCard).join('');
+    const empty = `<section class="my-scores-empty panel reveal d2" aria-labelledby="myScoresEmptyTitle">
+      <span class="my-scores-emblem">${icon('music')}</span>
+      <span class="eyebrow">YOUR FIRST SCORE</span>
+      <h2 id="myScoresEmptyTitle">还没有你生成的谱子。</h2>
+      <p>上传一段钢琴录音，转谱完成后它会出现在这里。试听样例和尚未转谱的草稿仍留在谱库中。</p>
+      <div class="my-scores-empty-actions"><a class="btn primary" href="#/app">${icon('plus')}去做第一张谱 ${icon('arrow')}</a><a class="btn ghost" href="#/library">去谱库看看</a></div>
+    </section>`;
+    return `<div class="app-view route-in"><div class="app-main container">
+      <header class="app-header my-scores-header reveal"><div><span class="eyebrow">MY SCORES · 我的谱子</span><h1>你的谱，<br><span class="grad-text">都亮在这里。</span></h1><p>这里只显示由你的录音生成、已经保存的谱子。试听样例和还没转谱的草稿留在<a class="text-link" href="#/library">谱库</a>里。</p></div>
+      <div class="library-head-actions"><a class="btn primary" href="#/app">${icon('plus')}生成新谱</a><a class="btn ghost" href="#/library">全部谱库 ${icon('arrow')}</a></div></header>
+      <section class="my-scores-strip reveal d1" aria-label="我的谱子概览">
+        <div class="my-scores-count"><span class="eyebrow">COLLECTION</span><strong>${String(scores.length).padStart(2, '0')}</strong><span>张个人谱子</span></div>
+        <div class="my-scores-fact"><span>默认视图</span><b>卷帘 · 五线谱 · 简谱</b></div>
+        <div class="my-scores-fact"><span>可带走</span><b>单文件页 · MIDI</b></div>
+        <span class="my-scores-shine" aria-hidden="true"></span>
+      </section>
+      ${scores.length ? `<section class="my-scores-shelf reveal d2" aria-labelledby="myScoresListTitle"><div class="section-bar"><h2 id="myScoresListTitle">我的全部谱子</h2><span>${scores.length} 张 · 最新在前</span></div><div class="library-grid my-scores-grid">${cards}</div></section>` : empty}
+    </div></div>`;
+  }
+
+  function connectHtml() {
+    const c = state.connection || {};
+    const provider = c.provider || 'local-bridge';
+    const def = PROVIDERS[provider] || PROVIDERS['local-bridge'];
+    const base = c.baseUrl ?? def.baseUrl;
+    const model = c.model ?? def.model;
+    const apiKey = sessionStorage.getItem(API_KEY) || '';
+    const status = connectionSummary();
+    const radios = Object.entries(PROVIDERS).map(([key, p]) => `<label class="provider-option ${key === provider ? 'selected' : ''}"><input type="radio" name="connProvider" value="${key}" ${key === provider ? 'checked' : ''}><span><strong>${esc(p.title)} <span class="tag ${key === 'local-bridge' ? 'good' : ''}">${esc(p.badge)}</span></strong><small>${esc(p.desc)}</small></span></label>`).join('');
+    return `<div class="app-view route-in"><div class="app-main container">
+      <header class="app-header reveal"><div><span class="eyebrow">MODEL LINK · 模型连接</span><h1>带一位转谱引擎，<br>回到你的工作台。</h1><p>连接你的转谱服务。Sonora 当前提供本地服务适配器和自定义 API 适配器；所有设置仅保存在这个浏览器。</p></div><span class="header-note"><span class="dot-live"></span>浏览器端配置 · 后续接后端</span></header>
+      <div class="connect-layout">
+        <section class="panel connect-intro reveal d1"><span class="tag ${provider === 'local-bridge' ? 'good' : ''}">${def.badge}</span><h2 style="margin-top:16px">连接步骤</h2><p>先把模型服务跑起来，再让 Sonora 找到它。</p><div class="provider-stack" role="radiogroup" aria-label="转谱服务类型">${radios}</div>
+          <ol class="guide-list"><li>另开一个终端，在项目根目录运行 <code>.venv\\Scripts\\python.exe web\\bridge_server.py</code>（默认 <code>http://127.0.0.1:8765</code>）。任何实现同一协议的 API 也可以。</li><li>在右侧填写服务地址、访问密钥（如需要）和模型 ID。</li><li>点击“测试连接”。成功后，回到工作台导入音频并点击“开始转谱”，等待真实进度并保存进谱库。</li></ol>
+          <div class="notice">本地服务默认地址：<code>http://127.0.0.1:8765</code><br>健康检查：<code>GET /api/v1/health</code> · 作业创建：<code>POST /api/v1/jobs</code><br><a class="text-link" href="API_CONTRACT.md" target="_blank" rel="noopener">查看接口约定</a></div>
+        </section>
+        <section class="panel connect-form-panel reveal d2"><span class="eyebrow">CONNECTION</span><h2 style="margin-top:10px">连接配置</h2><p>填写服务信息并测试。密钥只放在当前标签页会话，不会写进账号或 localStorage。</p>
+          <form id="connectForm" class="form-stack" novalidate>
+            <div class="form-row"><div class="field"><label for="connBase">Base URL</label><div class="input-wrap">${icon('link', 'field-icon')}<input id="connBase" name="baseUrl" type="url" spincheck="false" placeholder="http://127.0.0.1:8765" value="${esc(base)}" required></div></div><div class="field"><label for="connKey">API 密钥 <span class="muted" style="font-weight:400">（可选）</span></label><div class="input-wrap">${icon('key', 'field-icon')}<input id="connKey" name="apiKey" type="password" autocomplete="off" placeholder="本地服务可留空" value="${esc(apiKey)}"></div></div></div>
+            <div class="field" style="margin-top:15px"><label for="connModel">模型 ID</label><div class="input-wrap">${icon('spark', 'field-icon')}<input id="connModel" name="model" type="text" list="modelOptions" value="${esc(model)}" placeholder="transkun-2+beat-this"><datalist id="modelOptions"><option value="transkun-2+beat-this">Transkun 2 + Beat This!</option><option value="piano-transcription">钢琴转谱 · 自定义</option></datalist></div><span class="hint">本地桥接使用当前流程：Transkun 2（钢琴转谱）+ Beat This!（节拍）。</span></div>
+            <div class="form-actions"><button class="btn primary" type="submit">测试连接 ${icon('link')}</button><button class="btn" type="button" data-action="save-connection">保存配置</button><span class="result" id="connResult" role="status"></span>${state.connection?.status === 'connected' ? `<button class="btn ghost danger" type="button" data-action="disconnect">断开</button>` : ''}</div>
+          </form>
+          <div class="connect-status ${status.connected ? '' : 'off'}"><span class="status-glyph">${icon(status.connected ? 'check' : 'link')}</span><div><strong>${esc(status.title)}${status.connected ? ' · ' + esc(state.connection.model || '') : ''}</strong><p>${esc(status.detail)}${state.connection?.lastTestedAt ? ' · ' + esc(formatDate(state.connection.lastTestedAt)) : ''}</p></div></div>
+          <div class="notice">本地桥接只监听 127.0.0.1，使用本机 CPU 做 Transkun + Beat This! 转谱，一次跑一个任务。测试连接会发真实的 <code>GET /api/v1/health</code> 请求；未启动服务时会明确报错，不会伪造在线状态。账号后端仍未接入。</div>
+        </section>
+      </div>
+    </div></div>`;
+  }
+
+  function notFoundHtml() {
+    return `<div class="app-main container"><span class="eyebrow">404 / LOST NOTE</span><h1 style="font-size:58px;margin:22px 0">这一页没有谱。</h1><p class="muted">链接可能写错了。回到首页，或者去工作台导入一段新的声音。</p><div style="display:flex;gap:10px;margin-top:24px"><a class="btn primary" href="#/">回到首页 ${icon('arrow')}</a><a class="btn ghost" href="#/app">打开工作台</a></div></div>`;
+  }
+
+  function renderRoute() {
+    if (!appBooted) return;
+    closeAccountMenu();
+    if ($('#modalRoot').innerHTML) closeModal();
+    const { path } = routeParts();
+    const account = currentAccount();
+    const isProtected = ['/app', '/library', '/my-scores', '/connect'].includes(path);
+    if (isProtected && !account) {
+      pendingNext = path;
+      sessionStorage.setItem(NEXT_KEY, path);
+      location.hash = '#/login';
+      return;
+    }
+    if (account && (path === '/login' || path === '/register')) {
+      location.hash = '#/app';
+      return;
+    }
+    renderNav(path);
+    const view = $('#view');
+    const previousPreview = $('#recentAudio');
+    if (previousPreview) previousPreview.pause();
+    stopRecentNoteRain();
+    let html;
+    let title = 'Sonora 声谱 · 让练习有迹可循';
+    if (path === '/') html = landingHtml();
+    else if (path === '/login') { html = authHtml('login'); title = '登录 · Sonora 声谱'; }
+    else if (path === '/register') { html = authHtml('register'); title = '创建账号 · Sonora 声谱'; }
+    else if (path === '/app') { html = dashboardHtml(account); title = '工作台 · Sonora 声谱'; }
+    else if (path === '/library') { html = libraryHtml(account); title = '谱库 · Sonora 声谱'; }
+    else if (path === '/my-scores') { html = myScoresHtml(account); title = '我的谱子 · Sonora 声谱'; }
+    else if (path === '/connect') { html = connectHtml(); title = '模型连接 · Sonora 声谱'; }
+    else html = notFoundHtml();
+    view.innerHTML = html;
+    document.title = title;
+    document.body.dataset.route = path;
+    window.scrollTo(0, 0);
+    if (path === '/app') initDashboard();
+    if (account && state.activeJob?.jobId && ['queued', 'processing'].includes(state.activeJob.status)) {
+      startJobPolling(state.activeJob.jobId);
+    }
+    if (path === '/login' || path === '/register') {
+      const prefill = sessionStorage.getItem('sonora.prefillEmail') || '';
+      if (prefill) {
+        const email = $('#authEmail'); if (email) email.value = prefill;
+        sessionStorage.removeItem('sonora.prefillEmail');
+        setTimeout(() => { const pwd = $('#authPassword'); (pwd || email || $('#authName'))?.focus({ preventScroll: true }); }, 80);
+      } else {
+        setTimeout(() => { const first = $('#authName') || $('#authEmail'); if (first) first.focus({ preventScroll: true }); }, 80);
+      }
+    }
+  }
+
+  /* ---------- authentication ---------- */
+  async function handleAuthSubmit(form) {
+    if (form.dataset.busy === '1') return;
+    const mode = form.dataset.mode;
+    const data = new FormData(form);
+    const email = String(data.get('email') || '').trim().toLowerCase();
+    const password = String(data.get('password') || '');
+    const name = String(data.get('name') || '').trim();
+    const err = $('.form-error', form);
+    if (err) err.classList.remove('show');
+    const submit = form.querySelector('button[type=submit]');
+    const oldText = submit.innerHTML;
+    try {
+      if (mode === 'login') {
+        if (!email || !password) throw new Error('请填写邮箱和密码。');
+        form.dataset.busy = '1'; submit.disabled = true; submit.textContent = '正在登录…';
+        const result = await authRequest('/api/auth/login', { method: 'POST', body: { email, password } });
+        setSessionUser(result.user); saveState();
+        toast('欢迎回来，' + result.user.name);
+        go(takeNext());
+        syncScoresFromServer().catch(() => {});
+      } else {
+        if (name.length < 2) throw new Error('名字至少需要 2 个字符。');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('邮箱格式看起来不太对。');
+        if (password.length < 8) throw new Error('密码至少需要 8 位。');
+        if (password !== String(data.get('confirm') || '')) throw new Error('两次输入的密码不一致。');
+        if (!data.get('agree')) throw new Error('请先勾选账号说明。');
+        form.dataset.busy = '1'; submit.disabled = true; submit.textContent = '正在创建…';
+        const result = await authRequest('/api/auth/register', { method: 'POST', body: { name, email, password } });
+        setSessionUser(result.user); saveState();
+        toast('账号已创建，欢迎你，' + name);
+        go(takeNext());
+        syncScoresFromServer().catch(() => {});
+      }
+    } catch (error) {
+      showFormError(form, error.message || String(error));
+    } finally {
+      form.dataset.busy = '0'; submit.disabled = false; submit.innerHTML = oldText;
+    }
+  }
+
+  function openProfileModal() {
+    const a = currentAccount(); if (!a) return;
+    closeAccountMenu();
+    const conn = connectionSummary();
+    openModal(`<div class="modal-head"><div><span class="eyebrow">PROFILE</span><h2>个人信息</h2></div></div>
+      <div class="profile-hero">${avatar(a, 'large')}<div><h3>${esc(a.name)}</h3><p>${esc(a.email)}</p><span class="tag" style="margin-top:8px">本地服务账号</span></div></div>
+      <div class="profile-fields"><div class="profile-field"><span>账号类型</span><b>Sonora 本地服务 · SQLite</b></div><div class="profile-field"><span>当前套餐</span><b>${esc(a.plan || '探索者')}</b></div><div class="profile-field"><span>加入时间</span><b>${esc(formatDate(a.createdAt))}</b></div><div class="profile-field"><span>已保存内容</span><b>${visibleProjects(a).length} 张谱 · ${state.drafts.filter(d => d.ownerEmail === a.email).length} 份草稿</b></div><div class="profile-field" style="grid-column:1/-1"><span>模型连接</span><b>${esc(conn.title)}${conn.connected ? ' · ' + esc(state.connection.model || '') : ''}</b></div></div>
+      <p class="modal-copy" style="margin-top:17px">账号资料与已完成谱库由本机 Sonora 服务保存；密码只保存 PBKDF2-SHA256 摘要，浏览器保存 HttpOnly 会话 Cookie。头像由姓名自动生成。</p>
+      <div class="modal-actions"><a class="btn ghost" href="#/connect">模型连接</a><button class="btn" type="button" data-action="open-switch">切换账号</button><button class="btn ghost danger" type="button" data-action="logout">退出登录</button></div>`);
+  }
+
+  function hasActiveJob() {
+    return !!(state.activeJob && ['preparing', 'queued', 'processing'].includes(state.activeJob.status));
+  }
+
+  function openSwitchModal() {
+    if (!currentAccount()) return;
+    closeAccountMenu();
+    const list = state.accounts.map(a => {
+      if (a.email === state.sessionEmail) {
+        return `<div class="account-choice current">${avatar(a)}<span><strong>${esc(a.name)}</strong><small>${esc(a.email)} · ${esc(a.plan || '探索者')}</small></span><span class="tag good">当前账号</span></div>`;
+      }
+      return `<button class="account-choice" type="button" data-action="switch-account" data-email="${esc(a.email)}">${avatar(a)}<span><strong>${esc(a.name)}</strong><small>${esc(a.email)} · ${esc(a.plan || '探索者')}</small></span><span class="tag">切换 →</span></button>`;
+    }).join('');
+    openModal(`<div class="modal-head"><div><span class="eyebrow">SWITCH ACCOUNT</span><h2>切换账号</h2></div></div>
+      <p class="modal-copy">切换账号会先安全退出当前会话，再到登录页输入另一个账号的密码；不会无密码直接登录。列表只显示曾在这台浏览器登录过的账号。</p>
+      <div class="account-list">${list}</div>
+      <div class="modal-actions"><button class="btn" type="button" data-action="logout-to-login">＋ 登录其他账号</button><button class="btn ghost" type="button" data-action="close-modal">先不切换</button></div>`, true);
+  }
+
+  async function endServerSession(destination = '/', message = '已退出登录', prefillEmail = '') {
+    if (hasActiveJob()) {
+      toast('转谱任务还在进行。请先等待完成或取消，再切换账号或退出。', 'error');
+      return false;
+    }
+    const hadSession = !!state.sessionEmail;
+    if (prefillEmail) sessionStorage.setItem('sonora.prefillEmail', prefillEmail);
+    try {
+      if (hadSession) await authRequest('/api/auth/logout', { method: 'POST' });
+    } catch (err) {
+      console.warn('logout request failed', err);
+    }
+    discardDraftMemory();
+    clearSessionUser();
+    saveState(); closeModal(); closeAccountMenu();
+    if (message) toast(message);
+    go(destination);
+    return true;
+  }
+
+  async function switchAccount(email) {
+    const a = state.accounts.find(x => x.email === email); if (!a) return;
+    if (a.email === state.sessionEmail) { closeModal(); return; }
+    await endServerSession('/login', '已退出当前账号，请输入 ' + a.email + ' 的密码继续', a.email);
+  }
+
+  function logout() { endServerSession('/', '已退出登录'); }
+
+  function dedupeProjects(items) {
+    const seen = new Set();
+    const out = [];
+    for (const item of items) {
+      if (!item || !item.id || seen.has(item.id)) continue;
+      seen.add(item.id); out.push(item);
+    }
+    return out;
+  }
+  async function syncScoresFromServer(options = {}) {
+    const account = currentAccount();
+    if (!account) return false;
+    try {
+      const data = await authRequest('/api/scores');
+      let serverScores = Array.isArray(data.scores) ? data.scores : [];
+      const serverIds = new Set(serverScores.map(s => s.id));
+      const localOwned = state.projects.filter(p => p.ownerEmail === account.email && p.sourceType !== 'sample');
+      for (const project of localOwned.filter(p => !serverIds.has(p.id))) {
+        try {
+          const saved = await authRequest('/api/scores', { method: 'POST', body: project });
+          serverScores = dedupeProjects([saved.score, ...serverScores]);
+        } catch (err) { console.warn('legacy project upload failed', err); }
+      }
+      const allServerIds = new Set(serverScores.map(s => s.id));
+      const leftovers = localOwned.filter(p => !allServerIds.has(p.id));
+      const others = state.projects.filter(p => p.ownerEmail && p.ownerEmail !== account.email && p.sourceType !== 'sample');
+      state.projects = dedupeProjects([SAMPLE_PROJECT, ...serverScores, ...leftovers, ...others]);
+      saveState();
+      if (['/app', '/library', '/my-scores'].includes(routeParts().path)) renderRoute();
+      return true;
+    } catch (err) {
+      if (!options.silent) toast('谱库同步失败：' + apiErrorMessage(err), 'error');
+      return false;
+    }
+  }
+  async function syncProjectToServer(project) {
+    try {
+      const data = await authRequest('/api/scores', { method: 'POST', body: project });
+      const index = state.projects.findIndex(p => p.id === project.id);
+      if (index >= 0 && data.score) { state.projects[index] = data.score; saveState(); }
+      return true;
+    } catch (err) {
+      const index = state.projects.findIndex(p => p.id === project.id);
+      if (index >= 0) { state.projects[index].syncPending = true; saveState(); }
+      return false;
+    }
+  }
+  function openDeleteProjectModal(id) {
+    const project = visibleProjects(currentAccount()).find(p => p.id === id);
+    if (!project) return;
+    openModal(`<div class="modal-head"><div><span class="eyebrow">REMOVE SCORE</span><h2>从谱库删除？</h2></div></div>
+      <p class="modal-copy">「${esc(project.title)}」会从你的账号谱库移除；磁盘上的生成文件和草稿不会被删除。</p>
+      <div class="modal-actions"><button class="btn ghost danger" type="button" data-action="confirm-delete-project" data-id="${esc(id)}">确认删除</button><button class="btn" type="button" data-action="close-modal">保留</button></div>`, true);
+  }
+  async function deleteProject(id) {
+    const project = state.projects.find(p => p.id === id);
+    if (!project) return;
+    closeModal();
+    try {
+      try {
+        await authRequest('/api/scores/' + encodeURIComponent(id), { method: 'DELETE' });
+      } catch (err) {
+        if (err.status !== 404) throw err;
+      }
+      state.projects = state.projects.filter(p => p.id !== id);
+      saveState(); renderRoute();
+      toast('已从谱库删除 · ' + project.title);
+    } catch (err) {
+      toast('删除失败：' + apiErrorMessage(err), 'error');
+    }
+  }
+
+  /* ---------- audio draft + waveform ---------- */
+  function computePeaks(buffer, bars = 144) {
+    const out = [];
+    const data = buffer.getChannelData(0);
+    const step = Math.max(1, Math.floor(data.length / bars));
+    for (let b = 0; b < bars; b++) {
+      let peak = 0;
+      const start = b * step, end = Math.min(data.length, start + step);
+      for (let i = start; i < end; i += Math.max(1, Math.floor(step / 48))) peak = Math.max(peak, Math.abs(data[i]));
+      out.push(peak);
+    }
+    return out;
+  }
+  function encodeWavBlob(buffer) {
+    const channels = Math.min(2, buffer.numberOfChannels || 1);
+    const frames = buffer.length;
+    const sampleRate = buffer.sampleRate;
+    const dataSize = frames * channels * 2;
+    const bytes = new ArrayBuffer(44 + dataSize);
+    const view = new DataView(bytes);
+    const writeText = (offset, text) => { for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i)); };
+    writeText(0, 'RIFF'); view.setUint32(4, 36 + dataSize, true); writeText(8, 'WAVE');
+    writeText(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+    view.setUint16(22, channels, true); view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * channels * 2, true); view.setUint16(32, channels * 2, true);
+    view.setUint16(34, 16, true); writeText(36, 'data'); view.setUint32(40, dataSize, true);
+    const channelData = [];
+    for (let c = 0; c < channels; c++) channelData.push(buffer.getChannelData(c));
+    let offset = 44;
+    for (let i = 0; i < frames; i++) {
+      for (let c = 0; c < channels; c++) {
+        let sample = channelData[c][i];
+        sample = Math.max(-1, Math.min(1, Number.isFinite(sample) ? sample : 0));
+        view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+        offset += 2;
+      }
+    }
+    return new Blob([bytes], { type: 'audio/wav' });
+  }
+  async function analyzeAudio(file) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return { durationSec: null, sampleRate: null, channels: null, peaks: null, wavBlob: null, decodeError: '浏览器不支持 AudioContext' };
+    const ctx = new AC();
+    try {
+      const bytes = await file.arrayBuffer();
+      const buffer = await ctx.decodeAudioData(bytes);
+      return { durationSec: buffer.duration, sampleRate: buffer.sampleRate, channels: buffer.numberOfChannels, peaks: computePeaks(buffer), wavBlob: encodeWavBlob(buffer), decodeError: null };
+    } catch (err) {
+      return { durationSec: null, sampleRate: null, channels: null, peaks: null, wavBlob: null, decodeError: '浏览器无法解码预览' };
+    } finally { try { await ctx.close(); } catch (err) { /* ignore */ } }
+  }
+  async function handleFile(file) {
+    if (!file) return;
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    const isAudio = (file.type || '').startsWith('audio/') || AUDIO_EXTENSIONS.includes(ext);
+    if (!isAudio) { toast('请选择音频文件（MP3 / WAV / FLAC / M4A…）。', 'error'); return; }
+    if (file.size > 250 * 1024 * 1024) { toast('文件超过 250 MB。请先截取一段更短的音频。', 'error'); return; }
+    toast('正在读取音频与波形…');
+    const info = await analyzeAudio(file);
+    if (draft && draft.url) URL.revokeObjectURL(draft.url);
+    draft = { file, name: file.name, title: titleFromName(file.name), size: file.size, ext: (ext || 'AUDIO').toUpperCase(), url: URL.createObjectURL(file), ownerEmail: currentAccount()?.email || null, ...info };
+    sessionStorage.removeItem('sonora.draftCleared');
+    renderRoute();
+  }
+  function drawWaveform(canvas, peaks) {
+    if (!canvas) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(280, canvas.clientWidth), h = Math.max(70, canvas.clientHeight || 104);
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    if (!peaks || !peaks.length) {
+      ctx.strokeStyle = 'rgba(124,154,191,.22)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+      return;
+    }
+    const gap = 2, barW = Math.max(1.2, (w - gap * (peaks.length - 1)) / peaks.length);
+    const grad = ctx.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0, '#3b9f96'); grad.addColorStop(.52, '#63ead3'); grad.addColorStop(.85, '#ffd166'); grad.addColorStop(1, '#ffad70');
+    ctx.fillStyle = grad;
+    for (let i = 0; i < peaks.length; i++) {
+      const v = Math.max(.025, Math.min(1, peaks[i]));
+      const bh = Math.max(2, v * (h - 10));
+      const x = i * (barW + gap);
+      ctx.globalAlpha = .55 + .4 * v;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, (h - bh) / 2, barW, bh, Math.min(barW / 2, 2));
+      else ctx.rect(x, (h - bh) / 2, barW, bh);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  const RECENT_NOTE_GLYPHS = ['♪', '♫', '♩', '♬', '♭', '♯', '𝄞'];
+  const RECENT_NOTE_TONES = ['#ffe2a0', '#7ff3df', '#b9a5ff', '#ffa9cb', '#8dcbff'];
+
+  function stopRecentNoteRain() {
+    if (recentNoteRainTimer) { clearInterval(recentNoteRainTimer); recentNoteRainTimer = null; }
+  }
+
+  function addRecentNotes(count = 1) {
+    const layer = $('#recentNoteFountain');
+    if (!layer || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    for (let i = 0; i < count; i += 1) {
+      const note = document.createElement('span');
+      note.className = 'flying-note';
+      note.setAttribute('aria-hidden', 'true');
+      note.textContent = RECENT_NOTE_GLYPHS[Math.floor(Math.random() * RECENT_NOTE_GLYPHS.length)];
+      // The notes drift upward in a wide, slow fountain from the play button.
+      const theta = -Math.PI * (0.11 + Math.random() * 0.78);
+      const radius = 132 + Math.random() * 210;
+      const duration = 3.6 + Math.random() * 3.1;
+      const delay = Math.random() * 0.8;
+      note.style.setProperty('--dx', (Math.cos(theta) * radius * 1.18).toFixed(1) + 'px');
+      note.style.setProperty('--dy', (Math.sin(theta) * radius).toFixed(1) + 'px');
+      note.style.setProperty('--rot', (-35 + Math.random() * 70).toFixed(0) + 'deg');
+      note.style.setProperty('--scale', (0.85 + Math.random() * 0.55).toFixed(2));
+      note.style.setProperty('--size', (17 + Math.random() * 25).toFixed(0) + 'px');
+      note.style.setProperty('--dur', duration.toFixed(2) + 's');
+      note.style.setProperty('--delay', delay.toFixed(2) + 's');
+      note.style.setProperty('--tone', RECENT_NOTE_TONES[Math.floor(Math.random() * RECENT_NOTE_TONES.length)]);
+      note.addEventListener('animationend', () => note.remove(), { once: true });
+      layer.appendChild(note);
+    }
+  }
+
+  function startRecentNoteRain() {
+    stopRecentNoteRain();
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    recentNoteRainTimer = setInterval(() => {
+      const audio = $('#recentAudio');
+      if (!audio || audio.paused || !$('#recentNoteFountain')) { stopRecentNoteRain(); return; }
+      addRecentNotes(3);
+    }, 1450);
+  }
+
+  function updateRecentPreviewProgress(audio) {
+    if (!audio || audio !== $('#recentAudio')) return;
+    const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 251.565;
+    const current = Math.min(duration, Number.isFinite(audio.currentTime) ? audio.currentTime : 0);
+    const clock = $('#recentCurrentTime'), total = $('#recentDuration'), fill = $('#recentProgressFill');
+    if (clock) clock.textContent = formatSeconds(current, 0);
+    if (total) total.textContent = formatSeconds(duration, 0);
+    if (fill) fill.style.width = (current / duration * 100).toFixed(2) + '%';
+  }
+
+  function setRecentPreviewUi(playing, audio = null) {
+    const player = $('#recentPlayer'), button = $('#recentPlayBtn');
+    if (!player || !button) return;
+    player.classList.toggle('is-playing', !!playing);
+    button.innerHTML = icon(playing ? 'pause' : 'play');
+    button.setAttribute('aria-pressed', playing ? 'true' : 'false');
+    button.setAttribute('aria-label', playing ? '暂停 One night 试听' : '播放 One night 试听');
+    const caption = $('#recentPlayCaption');
+    if (caption) caption.textContent = playing ? '正在演奏 · 再点一下暂停'
+      : (audio && audio.currentTime > 0.05 ? '从刚才停下的地方继续' : '轻点播放，让音符慢慢飞出来');
+  }
+
+  function initRecentPreview() {
+    const audio = $('#recentAudio');
+    if (!audio) return;
+    audio.addEventListener('play', () => {
+      setRecentPreviewUi(true, audio);
+      addRecentNotes(22);
+      startRecentNoteRain();
+    });
+    audio.addEventListener('pause', () => {
+      setRecentPreviewUi(false, audio);
+      stopRecentNoteRain();
+    });
+    audio.addEventListener('ended', () => {
+      audio.currentTime = 0;
+      setRecentPreviewUi(false, audio);
+      stopRecentNoteRain();
+      updateRecentPreviewProgress(audio);
+    });
+    audio.addEventListener('timeupdate', () => updateRecentPreviewProgress(audio));
+    audio.addEventListener('loadedmetadata', () => updateRecentPreviewProgress(audio));
+    audio.addEventListener('error', () => {
+      if (!audio.isConnected) return;
+      const player = $('#recentPlayer'), button = $('#recentPlayBtn'), caption = $('#recentPlayCaption');
+      if (player) player.classList.add('is-audio-missing');
+      if (button) {
+        button.disabled = true;
+        button.setAttribute('aria-disabled', 'true');
+        button.setAttribute('aria-label', '示例音频未加载，可在 web/assets 放入 One night 试听文件');
+      }
+      if (caption) caption.textContent = '示例音频未加载 · 可由 web/assets/one-night-preview.mp3 补上';
+    });
+    updateRecentPreviewProgress(audio);
+  }
+
+  async function toggleRecentPreview() {
+    const audio = $('#recentAudio');
+    if (!audio) return;
+    if (audio.error) return;
+    if (audio.paused) {
+      try { await audio.play(); }
+      catch (err) { toast('试听音频暂时无法播放，请检查浏览器音频权限。', 'error'); }
+    } else {
+      audio.pause();
+    }
+  }
+
+  function initDashboard() {
+    initRecentPreview();
+    if (draft) {
+      const canvas = $('#waveCanvas');
+      requestAnimationFrame(() => drawWaveform(canvas, draft.peaks));
+    }
+    const zone = $('#dropzone');
+    if (!zone) return;
+    if (!draft) {
+      zone.addEventListener('click', e => { if (!e.target.closest('button')) { const inp = $('#fileInput'); if (inp) inp.click(); } });
+      zone.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === zone) { e.preventDefault(); const inp = $('#fileInput'); if (inp) inp.click(); } });
+    }
+    let dragDepth = 0;
+    zone.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; zone.classList.add('dragging'); });
+    zone.addEventListener('dragover', e => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; });
+    zone.addEventListener('dragleave', e => { if (--dragDepth <= 0) { dragDepth = 0; zone.classList.remove('dragging'); } });
+    zone.addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; zone.classList.remove('dragging'); const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (file) handleFile(file); });
+  }
+
+  function openDb() {
+    if (!('indexedDB' in window)) return Promise.reject(new Error('IndexedDB 不可用'));
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open('sonora-audio', 1);
+      req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('drafts')) req.result.createObjectStore('drafts', { keyPath: 'id' }); };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('IndexedDB 打开失败'));
+    });
+    return dbPromise;
+  }
+  async function idbPut(record) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('drafts', 'readwrite');
+      tx.objectStore('drafts').put(record);
+      tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error || new Error('草稿保存失败'));
+    });
+  }
+  async function idbGet(id) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('drafts', 'readonly');
+      const req = tx.objectStore('drafts').get(id);
+      req.onsuccess = () => resolve(req.result || null); req.onerror = () => reject(req.error || new Error('草稿读取失败'));
+    });
+  }
+  async function idbDelete(id) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('drafts', 'readwrite'); tx.objectStore('drafts').delete(id);
+      tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error || new Error('草稿删除失败'));
+    });
+  }
+  async function saveCurrentDraft(silent = false) {
+    if (!draft) return false;
+    const account = currentAccount(); if (!account) return false;
+    try {
+      const id = draft.id || ('draft-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6));
+      const rec = {
+        id, ownerEmail: account.email, name: draft.name, title: draft.title || titleFromName(draft.name), size: draft.size, ext: draft.ext,
+        durationSec: draft.durationSec, sampleRate: draft.sampleRate, channels: draft.channels,
+        peaks: draft.peaks || null, decodeError: draft.decodeError || null,
+        createdAt: new Date().toISOString(), blob: draft.file
+      };
+      await idbPut(rec);
+      const meta = { id, ownerEmail: account.email, name: draft.name, title: rec.title, size: draft.size, ext: draft.ext,
+        durationSec: draft.durationSec, sampleRate: draft.sampleRate, channels: draft.channels,
+        createdAt: rec.createdAt };
+      state.drafts = [meta, ...state.drafts.filter(d => d.id !== id)]; saveState();
+      draft.id = id; draft.saved = true;
+      if (!silent) { toast('已保存到草稿，可在谱库继续'); renderRoute(); }
+      return true;
+    } catch (err) { if (!silent) toast('保存草稿失败：' + err.message, 'error'); return false; }
+  }
+  async function resumeDraft(id) {
+    try {
+      const rec = await idbGet(id);
+      if (!rec || !rec.blob) { toast('找不到这份草稿的音频文件，请重新导入。', 'error'); return; }
+      if (draft && draft.url) URL.revokeObjectURL(draft.url);
+      if (rec.ownerEmail && rec.ownerEmail !== currentAccount()?.email) { toast('这不是当前账号的草稿。', 'error'); return; }
+      draft = { id: rec.id, file: rec.blob, ownerEmail: rec.ownerEmail, name: rec.name, title: rec.title || titleFromName(rec.name), size: rec.size, ext: rec.ext,
+        url: URL.createObjectURL(rec.blob), durationSec: rec.durationSec, sampleRate: rec.sampleRate,
+        channels: rec.channels, peaks: rec.peaks || null, wavBlob: null, decodeError: rec.decodeError || null };
+      toast('已载入草稿：' + rec.name);
+      if (routeParts().path === '/app') renderRoute(); else go('/app');
+    } catch (err) { toast('读取草稿失败：' + err.message, 'error'); }
+  }
+  async function deleteDraft(id) {
+    try {
+      await idbDelete(id);
+      state.drafts = state.drafts.filter(d => d.id !== id); saveState();
+      if (draft && draft.id === id) { if (draft.url) URL.revokeObjectURL(draft.url); draft = null; }
+      toast('草稿已删除'); renderRoute();
+    } catch (err) { toast('删除草稿失败：' + err.message, 'error'); }
+  }
+
+  /* ---------- API connection ---------- */
+  function readConnectForm(form) {
+    const data = new FormData(form);
+    return {
+      provider: String(data.get('connProvider') || 'local-bridge'),
+      baseUrl: String(data.get('baseUrl') || '').trim().replace(/\/+$/, ''),
+      apiKey: String(data.get('apiKey') || ''),
+      model: String(data.get('model') || '').trim()
+    };
+  }
+  function validateConnectionInput(c) {
+    let url;
+    try { url = new URL(c.baseUrl); } catch (err) { throw new Error('Base URL 格式不正确，例如 http://127.0.0.1:8765。'); }
+    if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Base URL 只支持 http:// 或 https://。');
+    if (!c.model) throw new Error('请填写模型 ID。');
+    return url.toString().replace(/\/+$/, '');
+  }
+  async function testConnection(form) {
+    if (connectionBusy) return;
+    const result = $('#connResult');
+    const c = readConnectForm(form);
+    let base;
+    try { base = validateConnectionInput(c); } catch (err) { result.className = 'result err'; result.textContent = err.message; return; }
+    connectionBusy = true;
+    result.className = 'result'; result.textContent = '正在握手…';
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 6500);
+    try {
+      const headers = { Accept: 'application/json' };
+      if (c.apiKey) headers.Authorization = 'Bearer ' + c.apiKey;
+      const res = await fetch(base + '/api/v1/health', { method: 'GET', headers, credentials: 'include', signal: ctrl.signal });
+      let body = null;
+      try { body = await res.json(); } catch (err) { /* non-json response */ }
+      if (!res.ok) throw new Error(`服务返回 HTTP ${res.status}`);
+      if (!body || body.ok !== true) throw new Error('健康检查未返回 ok=true');
+      const serviceModels = Array.isArray(body.models) ? body.models : [];
+      const ids = serviceModels.map(m => typeof m === 'string' ? m : m.id).filter(Boolean);
+      if (ids.length && !ids.includes(c.model)) throw new Error('服务未提供这个模型：' + c.model);
+      state.connection = { provider: c.provider, baseUrl: base, model: c.model, status: 'connected',
+        lastTestedAt: new Date().toISOString(), serviceName: body.serviceName || body.name || '', availableModels: ids };
+      sessionStorage.setItem(API_KEY, c.apiKey); saveState();
+      toast('连接成功 · ' + c.model); renderRoute();
+    } catch (err) {
+      const msg = err.name === 'AbortError' ? '连接超时（6.5 秒）。本地服务启动了吗？' : (err.message || '连接失败');
+      state.connection = { provider: c.provider, baseUrl: base, model: c.model, status: 'error', error: msg, lastTestedAt: new Date().toISOString() };
+      sessionStorage.setItem(API_KEY, c.apiKey); saveState(); renderRoute();
+      const after = $('#connResult'); if (after) { after.className = 'result err'; after.textContent = msg; }
+    } finally { clearTimeout(timer); connectionBusy = false; }
+  }
+  function saveConnectionDraft(form) {
+    const c = readConnectForm(form);
+    let base;
+    try { base = validateConnectionInput(c); } catch (err) { const r = $('#connResult'); r.className = 'result err'; r.textContent = err.message; return; }
+    state.connection = { provider: c.provider, baseUrl: base, model: c.model, status: 'saved', lastTestedAt: null };
+    sessionStorage.setItem(API_KEY, c.apiKey); saveState(); renderRoute(); toast('配置已保存，尚未测试连接');
+  }
+  function disconnectApi() {
+    if (state.activeJob && ['preparing', 'queued', 'processing'].includes(state.activeJob.status)) {
+      toast('转谱任务还在进行，完成后再断开连接。', 'error'); return;
+    }
+    state.connection = null; sessionStorage.removeItem(API_KEY); saveState(); renderRoute(); toast('已断开模型连接');
+  }
+  function discardDraftMemory() {
+    if (draft && draft.url) URL.revokeObjectURL(draft.url);
+    draft = null;
+  }
+  function jobBaseUrl(job = state.activeJob) {
+    return String(job?.baseUrl || state.connection?.baseUrl || '').replace(/\/+$/, '');
+  }
+  function jobRequestHeaders() {
+    const headers = { Accept: 'application/json' };
+    const key = sessionStorage.getItem(API_KEY) || '';
+    if (key) headers.Authorization = 'Bearer ' + key;
+    return headers;
+  }
+  function apiErrorMessage(error) {
+    if (!error) return '未知错误';
+    const message = String(error.message || error);
+    if (/Failed to fetch|NetworkError|Load failed/i.test(message)) {
+      return '无法连接转谱服务。请确认本地桥接已启动（默认 http://127.0.0.1:8765）。';
+    }
+    return message;
+  }
+  function stopJobPolling() {
+    if (jobPollTimer) clearTimeout(jobPollTimer);
+    jobPollTimer = null;
+    jobPollingId = null;
+    jobPollFailures = 0;
+  }
+  function jobStepIndex(percent) {
+    return percent >= 100 ? 4 : percent >= 86 ? 3 : percent >= 62 ? 2 : percent >= 8 ? 1 : 0;
+  }
+  function paintActiveJob() {
+    const job = state.activeJob;
+    const view = $('#jobView');
+    if (!job || !view) return;
+    if (job.ownerEmail && job.ownerEmail !== currentAccount()?.email) return;
+    const percent = Math.max(0, Math.min(100, Math.round(Number(job.progress) || 0)));
+    const bar = $('#jobBar');
+    if (bar) bar.style.width = percent + '%';
+    const percentEl = $('#jobPercent');
+    if (percentEl) percentEl.textContent = percent + '%';
+    const stageEl = $('#jobStageLabel');
+    if (stageEl) stageEl.textContent = job.stageLabel || '正在处理…';
+    const codeEl = $('#jobStageCode');
+    if (codeEl) codeEl.textContent = job.stage || 'processing';
+    const track = $('.job-progress-track', view);
+    if (track) track.setAttribute('aria-valuenow', String(percent));
+    const doneIndex = jobStepIndex(percent);
+    $$('#jobSteps li', view).forEach((li, i) => { li.className = i < doneIndex ? 'done' : i === doneIndex ? 'active' : ''; });
+    const tag = $('.job-top > .tag', view);
+    if (tag) tag.textContent = job.status === 'queued' ? '排队中' : job.status === 'preparing' ? '准备中' : '转谱中';
+    const headerNote = $('#headerNoteText');
+    if (headerNote) headerNote.textContent = `转谱${job.status === 'queued' ? '排队中' : '进行中'} · ${percent}%`;
+  }
+  async function finishJob(data) {
+    const job = state.activeJob;
+    const res = data && data.result;
+    if (!job || !res || !job.ownerEmail) return;
+    const account = state.accounts.find(a => a.email === job.ownerEmail);
+    if (!account) return;
+    const project = {
+      id: res.scoreId, title: res.title, artist: res.artist || '我的录音',
+      durationSec: res.durationSec, noteCount: res.noteCount, measureCount: res.measureCount,
+      bpm: res.bpm, key: res.key, badge: job.transcriptionMode === 'general' ? '通用转谱' : '本机转谱', status: 'ready',
+      createdAt: new Date().toISOString().slice(0, 10), sourceType: 'upload',
+      ownerEmail: job.ownerEmail, link: res.playerUrl, midi: res.midiUrl, buildId: res.buildId,
+      transcriptionMode: job.transcriptionMode || 'piano',
+    };
+    state.projects = [project, ...state.projects.filter(p => p.id !== project.id)];
+    if (job.draftId) {
+      state.drafts = state.drafts.filter(d => d.id !== job.draftId);
+      if (draft && draft.id === job.draftId && currentAccount()?.email === job.ownerEmail) discardDraftMemory();
+      try { await idbDelete(job.draftId); } catch (err) { /* draft may already be gone */ }
+    }
+    stopJobPolling();
+    state.activeJob = null;
+    saveState();
+    const synced = await syncProjectToServer(project);
+    toast(synced ? '转谱完成 · ' + project.title : '转谱完成并已存本机 · 云端同步待重试', synced ? '' : 'error');
+    if (currentAccount()?.email === job.ownerEmail) go('/library');
+    else renderRoute();
+  }
+  function startJobPolling(jobId) {
+    if (!jobId || jobPollingId === jobId) return;
+    if (jobPollTimer) clearTimeout(jobPollTimer);
+    jobPollTimer = null;
+    jobPollingId = jobId;
+    jobPollFailures = 0;
+    const tick = async () => {
+      jobPollTimer = null;
+      const current = state.activeJob;
+      if (!current || current.jobId !== jobId || !['queued', 'processing'].includes(current.status)) {
+        if (jobPollingId === jobId) jobPollingId = null;
+        return;
+      }
+      try {
+        const res = await fetch(jobBaseUrl(current) + '/api/v1/jobs/' + encodeURIComponent(jobId), { headers: jobRequestHeaders(), credentials: 'include' });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data) {
+          const error = new Error(data?.error || `转谱服务返回 HTTP ${res.status}`);
+          error.status = res.status; throw error;
+        }
+        if (!state.activeJob || state.activeJob.jobId !== jobId) return;
+        jobPollFailures = 0;
+        Object.assign(state.activeJob, {
+          status: data.status || state.activeJob.status, progress: Number(data.progress) || 0,
+          stage: data.stage || state.activeJob.stage, stageLabel: data.stageLabel || state.activeJob.stageLabel,
+          scoreId: data.scoreId || state.activeJob.scoreId, title: data.title || state.activeJob.title,
+        });
+        saveState();
+        if (data.status === 'ready') { jobPollingId = null; await finishJob(data); return; }
+        if (data.status === 'cancelled') {
+          jobPollingId = null;
+          if (routeParts().path === '/app' && state.activeJob.ownerEmail === currentAccount()?.email) renderRoute();
+          toast('转谱已取消，草稿仍然保留。');
+          return;
+        }
+        if (data.status === 'error') {
+          state.activeJob.status = 'error'; state.activeJob.error = data.error || '转谱服务报告失败。';
+          state.activeJob.stage = 'error'; state.activeJob.stageLabel = '转谱失败';
+          saveState(); jobPollingId = null;
+          if (routeParts().path === '/app' && state.activeJob.ownerEmail === currentAccount()?.email) renderRoute();
+          toast('转谱没有完成：' + (state.activeJob.error || '未知错误'), 'error');
+          return;
+        }
+        paintActiveJob();
+        jobPollTimer = setTimeout(tick, 1200);
+      } catch (err) {
+        jobPollFailures += 1;
+        if (err.status === 401 || err.status === 404) {
+          if (state.activeJob && state.activeJob.jobId === jobId) {
+            state.activeJob.status = 'error'; state.activeJob.stage = 'error';
+            state.activeJob.stageLabel = err.status === 401 ? '登录已过期' : '任务记录不存在';
+            state.activeJob.error = err.status === 401 ? '登录会话已过期，请重新登录后再试。' : '服务重启或记录已被清除，找不到这次作业。草稿仍可再试一次。';
+            saveState();
+            if (routeParts().path === '/app') renderRoute();
+            toast(state.activeJob.error, 'error');
+          }
+          jobPollingId = null;
+          return;
+        }
+        if (jobPollFailures >= 6) {
+          if (state.activeJob && state.activeJob.jobId === jobId) {
+            state.activeJob.status = 'error'; state.activeJob.stage = 'error';
+            state.activeJob.stageLabel = '无法取得任务状态';
+            state.activeJob.error = '与转谱服务的连接中断：' + apiErrorMessage(err);
+            saveState();
+            if (routeParts().path === '/app') renderRoute();
+          }
+          jobPollingId = null;
+          return;
+        }
+        jobPollTimer = setTimeout(tick, 1800);
+      }
+    };
+    tick();
+  }
+  async function startTranscription() {
+    if (!draft) { toast('先导入一段音频。', 'error'); return; }
+    if (state.activeJob && ['preparing', 'queued', 'processing'].includes(state.activeJob.status)) {
+      toast(state.activeJob.ownerEmail === currentAccount()?.email ? '已有一个转谱任务正在进行，等它完成后再开始下一个。' : '另一个账号的转谱还在进行，请等它结束。', 'error');
+      return;
+    }
+    const conn = state.connection;
+    const account = currentAccount();
+    if (!conn || conn.status !== 'connected' || !account) {
+      if (account && !draft.id) await saveCurrentDraft(true);
+      toast('还没有连接模型。先前往模型连接，音频已保存为草稿。', 'error');
+      go('/connect'); return;
+    }
+    if (!draft.id) await saveCurrentDraft(true);
+    if (!draft) { toast('草稿已失效，请重新导入音频。', 'error'); return; }
+    const title = ((draft.title || '').trim() || titleFromName(draft.name)).slice(0, 80);
+    state.activeJob = {
+      jobId: null, scoreId: null, ownerEmail: account.email, draftId: draft.id || null,
+      title, filename: draft.name, model: conn.model, baseUrl: conn.baseUrl,
+      transcriptionMode: selectedTranscriptionMode(),
+      status: 'preparing', progress: 0, stage: 'preparing',
+      stageLabel: '正在准备音频并上传…', startedAt: new Date().toISOString(), error: null,
+    };
+    saveState(); renderRoute();
+    try {
+      let blob = draft.wavBlob || null;
+      if (!blob) {
+        toast('正在把音频整理成上传格式…');
+        const info = await analyzeAudio(draft.file);
+        if (info.wavBlob) { draft.wavBlob = info.wavBlob; blob = info.wavBlob; }
+      }
+      if (!state.activeJob || state.activeJob.ownerEmail !== account.email) return;
+      state.activeJob.stage = 'upload'; state.activeJob.progress = 4;
+      state.activeJob.stageLabel = '正在上传音频并交给转谱服务';
+      saveState(); paintActiveJob();
+      const form = new FormData();
+      if (blob) form.append('audio', blob, (title || 'upload') + '.wav');
+      else form.append('audio', draft.file, draft.name);
+      form.append('originalFilename', draft.name);
+      form.append('title', title);
+      form.append('model', conn.model);
+      form.append('transcriptionMode', state.activeJob.transcriptionMode || selectedTranscriptionMode());
+      const res = await fetch(jobBaseUrl() + '/api/v1/jobs', { method: 'POST', headers: jobRequestHeaders(), credentials: 'include', body: form });
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body || !body.ok) {
+        const error = new Error(body?.error || `转谱服务返回 HTTP ${res.status}`);
+        error.status = res.status; throw error;
+      }
+      if (!state.activeJob || state.activeJob.ownerEmail !== account.email) return;
+      Object.assign(state.activeJob, {
+        jobId: body.jobId, scoreId: body.scoreId, status: body.status || 'queued',
+        progress: Number(body.progress) || 0, stage: body.stage || 'queued',
+        stageLabel: body.stageLabel || '已排队，等待转谱槽位',
+        transcriptionMode: body.transcriptionMode || state.activeJob.transcriptionMode || 'piano',
+      });
+      saveState(); renderRoute(); startJobPolling(body.jobId);
+    } catch (err) {
+      if (state.activeJob && state.activeJob.ownerEmail === account.email) {
+        state.activeJob.status = 'error'; state.activeJob.stage = 'error';
+        state.activeJob.stageLabel = err.status === 401 ? '登录已过期' : '上传或提交失败';
+        state.activeJob.error = err.status === 401 ? '登录会话已过期，请重新登录后再试。' : apiErrorMessage(err);
+        saveState(); renderRoute();
+      }
+      toast('提交转谱失败：' + apiErrorMessage(err), 'error');
+    }
+  }
+  async function retryTranscription() {
+    const old = state.activeJob;
+    const draftId = old && old.draftId;
+    stopJobPolling();
+    state.activeJob = null; saveState();
+    if (!draft && draftId) await resumeDraft(draftId);
+    else renderRoute();
+    if (!draft) { toast('找不到这份草稿，请重新导入音频。', 'error'); return; }
+    await startTranscription();
+  }
+  function openCancelJobModal() {
+    const job = state.activeJob;
+    if (!job || !job.jobId || !['queued', 'processing'].includes(job.status)) {
+      toast('当前没有可取消的转谱任务。'); return;
+    }
+    openModal(`<div class="modal-head"><div><span class="eyebrow">CANCEL JOB</span><h2>取消这次转谱？</h2></div></div>
+      <p class="modal-copy">任务「${esc(job.title || '未命名')}」会停止。正在运行的模型进程会被中止；音频草稿不会删除，之后可以重新“开始转谱”。</p>
+      <div class="modal-actions"><button class="btn ghost danger" type="button" data-action="confirm-cancel-job">确认取消</button><button class="btn" type="button" data-action="close-modal">继续等待</button></div>`, true);
+  }
+  async function cancelActiveJob() {
+    const job = state.activeJob;
+    if (!job || !job.jobId) return;
+    closeModal();
+    try {
+      const response = await fetch(jobBaseUrl(job) + '/api/v1/jobs/' + encodeURIComponent(job.jobId) + '/cancel', {
+        method: 'POST', headers: jobRequestHeaders(), credentials: 'include'
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data || !data.ok) throw new Error(data?.error || `转谱服务返回 HTTP ${response.status}`);
+      if (!state.activeJob || state.activeJob.jobId !== job.jobId) return;
+      Object.assign(state.activeJob, {
+        status: data.status || state.activeJob.status,
+        stage: data.stage || state.activeJob.stage,
+        stageLabel: data.stageLabel || state.activeJob.stageLabel
+      });
+      saveState();
+      if (state.activeJob.status === 'cancelled') {
+        stopJobPolling(); renderRoute(); toast('转谱已取消');
+      } else {
+        if (state.activeJob.ownerEmail === currentAccount()?.email) paintActiveJob();
+        toast('正在取消转谱…');
+      }
+    } catch (err) {
+      toast('取消失败：' + apiErrorMessage(err), 'error');
+    }
+  }
+
+  /* ---------- global interactions ---------- */
+  document.addEventListener('click', event => {
+    const actionEl = event.target.closest('[data-action]');
+    if (actionEl) {
+      const action = actionEl.dataset.action;
+      if (action === 'toggle-nav') {
+        const inner = $('#navInner'); if (!inner) return;
+        const open = inner.classList.toggle('open'); actionEl.setAttribute('aria-expanded', String(open)); return;
+      }
+      if (action === 'toggle-account-menu') {
+        event.preventDefault(); event.stopPropagation();
+        const menu = $('#accountMenu'); if (!menu) return;
+        const willOpen = menu.hidden;
+        if (willOpen) { closeAccountMenu(); menu.hidden = false; $('#navAccount')?.classList.add('open'); actionEl.setAttribute('aria-expanded', 'true'); }
+        else closeAccountMenu();
+        return;
+      }
+      if (action === 'toggle-preview') { toggleRecentPreview(); return; }
+      if (action === 'open-profile') { openProfileModal(); return; }
+      if (action === 'open-switch') { openSwitchModal(); return; }
+      if (action === 'switch-account') { switchAccount(actionEl.dataset.email || ''); return; }
+      if (action === 'add-account') { endServerSession('/register', ''); return; }
+      if (action === 'logout') { logout(); return; }
+      if (action === 'logout-to-login') { endServerSession('/login', '请输入要切换的账号与密码'); return; }
+      if (action === 'close-modal') { closeModal(); return; }
+      if (action === 'fill-demo') {
+        const email = $('#authEmail'), pass = $('#authPassword');
+        if (email) email.value = 'demo@sonora.app'; if (pass) pass.value = 'demo1234';
+        const btn = $('#authForm button[type=submit]'); if (btn) btn.focus();
+        toast('演示账号已填入');
+        return;
+      }
+      if (action === 'toggle-password') {
+        const input = document.getElementById(actionEl.dataset.target || '');
+        if (!input) return; const show = input.type === 'password'; input.type = show ? 'text' : 'password';
+        actionEl.textContent = show ? '隐藏' : '显示'; actionEl.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+        return;
+      }
+      if (action === 'choose-file') { const inp = $('#fileInput'); if (inp) inp.click(); return; }
+      if (action === 'clear-draft') {
+        if (draft && draft.url) URL.revokeObjectURL(draft.url); draft = null; renderRoute(); toast('已移除音频'); return;
+      }
+      if (action === 'save-draft') { saveCurrentDraft(); return; }
+      if (action === 'start-transcribe') { startTranscription(); return; }
+      if (action === 'retry-transcribe') { retryTranscription(); return; }
+      if (action === 'cancel-job') { openCancelJobModal(); return; }
+      if (action === 'confirm-cancel-job') { cancelActiveJob(); return; }
+      if (action === 'dismiss-job') { stopJobPolling(); state.activeJob = null; saveState(); renderRoute(); toast('已收起任务，草稿仍然保留'); return; }
+      if (action === 'resume-draft') { resumeDraft(actionEl.dataset.id || ''); return; }
+      if (action === 'delete-draft') { deleteDraft(actionEl.dataset.id || ''); return; }
+      if (action === 'delete-project') { openDeleteProjectModal(actionEl.dataset.id || ''); return; }
+      if (action === 'confirm-delete-project') { deleteProject(actionEl.dataset.id || ''); return; }
+      if (action === 'save-connection') { const f = $('#connectForm'); if (f) saveConnectionDraft(f); return; }
+      if (action === 'disconnect') { disconnectApi(); return; }
+    }
+    if (event.target.classList && event.target.classList.contains('modal-backdrop')) { closeModal(); return; }
+    if (!event.target.closest('#navAccount')) closeAccountMenu();
+    if (!event.target.closest('.site-nav')) { const inner = $('#navInner'); if (inner) { inner.classList.remove('open'); const t = $('.nav-toggle'); if (t) t.setAttribute('aria-expanded', 'false'); } }
+  });
+
+  document.addEventListener('submit', event => {
+    if (event.target.id === 'authForm') { event.preventDefault(); handleAuthSubmit(event.target); }
+    else if (event.target.id === 'connectForm') { event.preventDefault(); testConnection(event.target); }
+  });
+  document.addEventListener('input', event => {
+    if (event.target.id === 'jobTitleInput' && draft) draft.title = event.target.value.slice(0, 80);
+  });
+  document.addEventListener('change', event => {
+    if (event.target.id === 'fileInput') { const f = event.target.files && event.target.files[0]; if (f) handleFile(f); event.target.value = ''; }
+    if (event.target.name === 'connProvider') {
+      const p = PROVIDERS[event.target.value]; if (!p) return;
+      const base = $('#connBase'), model = $('#connModel');
+      if (base && p.baseUrl) base.value = p.baseUrl;
+      if (model && p.model) model.value = p.model;
+      $$('.provider-option').forEach(o => o.classList.toggle('selected', o.querySelector('input')?.checked));
+    }
+    if (event.target.name === 'transcriptionModeInput') {
+      state.transcriptionMode = event.target.value === 'general' ? 'general' : 'piano';
+      saveState();
+      if (routeParts().path === '/app') {
+        renderRoute();
+        requestAnimationFrame(() => {
+          const picked = document.querySelector(`input[name="transcriptionModeInput"][value="${state.transcriptionMode}"]`);
+          if (picked) picked.focus({ preventScroll: true });
+        });
+      }
+    }
+  });
+  function scheduleHeroFlip(deck) {
+    if (heroHoverTimer) clearTimeout(heroHoverTimer);
+    heroHoverTimer = setTimeout(() => {
+      heroHoverTimer = null;
+      if (deck.isConnected && deck.matches(':hover')) deck.classList.add('is-flipped');
+    }, HERO_HOVER_INTENT_MS);
+  }
+  document.addEventListener('pointerover', event => {
+    if (event.pointerType === 'touch') return;
+    const deck = event.target.closest && event.target.closest('.hero-deck');
+    if (!deck) return;
+    if (event.relatedTarget && deck.contains(event.relatedTarget)) return;
+    clearTimeout(heroLeaveTimer); heroLeaveTimer = null;
+    if (deck.classList.contains('is-flipped')) return;
+    heroHoverOrigin = { x: event.clientX, y: event.clientY };
+    scheduleHeroFlip(deck);
+  });
+  document.addEventListener('pointermove', event => {
+    if (event.pointerType === 'touch' || !heroHoverTimer || !heroHoverOrigin) return;
+    const deck = event.target.closest && event.target.closest('.hero-deck');
+    if (!deck || deck.classList.contains('is-flipped')) return;
+    const dx = event.clientX - heroHoverOrigin.x, dy = event.clientY - heroHoverOrigin.y;
+    if (dx * dx + dy * dy >= HERO_HOVER_DRIFT_PX * HERO_HOVER_DRIFT_PX) {
+      heroHoverOrigin = { x: event.clientX, y: event.clientY };
+      scheduleHeroFlip(deck);
+    }
+  });
+  document.addEventListener('pointerout', event => {
+    if (event.pointerType === 'touch') return;
+    const deck = event.target.closest && event.target.closest('.hero-deck');
+    if (!deck) return;
+    if (event.relatedTarget && deck.contains(event.relatedTarget)) return;
+    if (heroHoverTimer) { clearTimeout(heroHoverTimer); heroHoverTimer = null; }
+    heroHoverOrigin = null;
+    clearTimeout(heroLeaveTimer);
+    heroLeaveTimer = setTimeout(() => {
+      heroLeaveTimer = null;
+      if (deck.isConnected && !deck.matches(':hover')) deck.classList.remove('is-flipped');
+    }, 180);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { if ($('#modalRoot').innerHTML) closeModal(); else closeAccountMenu(); return; }
+    if (event.key === 'Tab') {
+      const dialog = $('#modalRoot .modal'); if (!dialog) return;
+      const items = Array.from(dialog.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'));
+      if (!items.length) { event.preventDefault(); return; }
+      const first = items[0], last = items[items.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        event.preventDefault(); last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        event.preventDefault(); first.focus();
+      }
+    }
+    if ((event.key === 'Enter' || event.key === ' ') && event.target.classList && event.target.classList.contains('dropzone') && !draft) { event.preventDefault(); const inp = $('#fileInput'); if (inp) inp.click(); }
+  });
+  window.addEventListener('hashchange', renderRoute);
+
+  /* ---------- small ambient dust canvas ---------- */
+  function initAmbient() {
+    const canvas = $('#fxCanvas'); if (!canvas) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { canvas.hidden = true; return; }
+    const ctx = canvas.getContext('2d');
+    let w = 0, h = 0, dpr = 1, particles = [];
+    const colors = ['99,234,211', '255,209,102', '154,140,255', '124,187,255'];
+    function resize() {
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      w = window.innerWidth; h = window.innerHeight;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      particles = Array.from({ length: Math.min(54, Math.max(22, Math.round(w / 26))) }, () => ({
+        x: Math.random() * w, y: Math.random() * h, r: Math.random() * 1.4 + .35,
+        vx: (Math.random() - .5) * .09, vy: -Math.random() * .12 - .02,
+        a: Math.random() * .45 + .12, c: colors[Math.floor(Math.random() * colors.length)]
+      }));
+    }
+    window.addEventListener('resize', resize); resize();
+    let last = 0;
+    function tick(ts) {
+      if (ts - last > 40) {
+        last = ts; ctx.clearRect(0, 0, w, h);
+        for (const p of particles) {
+          p.x += p.vx; p.y += p.vy;
+          if (p.y < -8) { p.y = h + 5; p.x = Math.random() * w; }
+          if (p.x < -8) p.x = w + 5; else if (p.x > w + 8) p.x = -5;
+          ctx.fillStyle = `rgba(${p.c},${p.a})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  initAmbient();
+  bootApp();
+})();

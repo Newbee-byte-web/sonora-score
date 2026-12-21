@@ -1,0 +1,29 @@
+# Local environment and Python caches
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.DS_Store
+Thumbs.db
+
+# Local-only runtime data: databases, job records, uploads and generated files
+logs/*
+!logs/README.md
+*.sqlite3
+曲目/*
+!曲目/README.md
+dist/*
+!dist/README.md
+
+# Copyrighted / machine-specific source assets — do not commit
+web/assets/one-night-preview.mp3
+eval/gold/
+eval/audio/
+models/
+models_cache/
+*.pth
+*.pt
+*.ckpt
+*.onnx
+*.tflite

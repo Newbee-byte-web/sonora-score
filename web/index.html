@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#060a14">
+  <meta name="description" content="Sonora 声谱 —— 把钢琴录音变成可听的乐谱、可跟弹的卷帘和可以带走的 MIDI。">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' http://127.0.0.1:* http://localhost:* https:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>Sonora 声谱 · 让练习有迹可循</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23070d1a'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%235fe8cf' stroke-width='3'/%3E%3Cpath d='M20 34v-5m6 10V25m6 12V23m6 15V23m6 13V27' stroke='%23ffd166' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#view">跳到主要内容</a>
+  <div class="ambient" aria-hidden="true">
+    <span class="aura aura-a"></span>
+    <span class="aura aura-b"></span>
+    <span class="aura aura-c"></span>
+    <span class="staff-lines"></span>
+  </div>
+  <canvas id="fxCanvas" aria-hidden="true"></canvas>
+  <div id="navRoot"></div>
+  <main id="view" tabindex="-1"></main>
+  <div id="modalRoot"></div>
+  <div id="toastRoot" class="toast-root" role="status" aria-live="polite"></div>
+  <noscript><div class="noscript">Sonora 需要启用 JavaScript。请启用后刷新页面。</div></noscript>
+  <script src="app.js"></script>
+</body>
+</html>

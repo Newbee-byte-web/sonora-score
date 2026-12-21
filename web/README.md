@@ -1,0 +1,170 @@
+# Sonora 声谱 · 独立网页（M6–M9 本地版）
+
+Sonora 的独立入口：**落地页 / 真实账号 / 音频导入与草稿 / 模型连接 / 真实转谱作业 / 谱库同步 / 单文件跟弹页**。
+
+一个本地服务即可运行：浏览器 → `web/bridge_server.py`（静态文件 + SQLite 账号/谱库 + 转谱 API）→
+Transkun + Beat This! → 量化谱面 → 卷帘 / 五线谱 / 简谱 → 保存进该账号谱库 → 打开跟弹页。
+页面不依赖外部网络、字体或构建工具。路线见 [PLAN.md](PLAN.md)，接口见 [API_CONTRACT.md](API_CONTRACT.md)。
+
+> 当前是**本机使用版**，没有公网部署，没有 HTTPS 终止、邮件验证、找回密码或 OAuth；不要把服务直接暴露到公网。
+
+## 首页板块精修（2026-12-20）
+
+- 顶部导航整体略放大：高度 74→82px，品牌/导航字号与头像同步上调，桌面与 390px 仍无横溢。
+- 首页 Hero 改成**悬停意图（hover intent）触发**的 **3D 翻转卡**：正面是 One night 跟弹页，背面是“一束声音，三种读法”的结果面
+  （1513 NOTES / 83 MEASURES / 480 PPQ / MIDI READY）。**不自动循环**；鼠标要在卡片上停留约 0.45s 且移动不超过 16px 才翻，
+  移动会重置计时，快速扫过不触发；移出后约 0.18s 翻回正面，翻转过渡 0.95s。触屏不翻；悬浮标签带旋转漂浮，
+  `prefers-reduced-motion` 下不翻转并关闭动画。
+- 头像菜单新增 **“我的谱子”**（带本人生成数量；访客菜单也有，登录后自动回跳）。新路由 `#/my-scores`
+  只显示当前用户生成并保存的谱子，不含样例与草稿；带计数条、空态引导、打开跟弹页/MIDI/删除。
+- 验收：`web/home_section_test.py` **40/40 PASS**（隔离服务）；`web/smoke_test.py` 回归 **83/83 PASS**。
+  详情与截图见 `logs/web/HOME_SECTION_VALIDATION.md`。
+
+## 工作台板块精修（2026-12-21）
+
+- **三块顶部卡片对齐**：导入音频主面板与右侧 `MODEL LINK` / `YOUR SOUND` 整列的上下沿对齐；右侧两卡等高等宽；
+  主面板、侧栏卡片用 stretch 布局填充，错误/取消任务卡片变高时侧栏同样拉齐。1440 与 390 无横溢。
+- **「最近的谱面」重排**：左卡改为 One night 试听播放器（大圆形播放键、进度条、时间、5 段均衡条）；
+  点击真实播放 `web/assets/one-night-preview.mp3`（原 clean01 的 `00_source.mp3` 副本，SHA 未变），
+  同时缓慢喷出 20+ 个随机颜色/大小/方向的 `.flying-note` 音符（3.6–6.7s，随后轻量持续喷出）；暂停/离开路由会 stop 音频、
+  清理定时器；`prefers-reduced-motion` 只播放音频、不生成音符。右卡只显示当前账号**最新生成**的谱面（按日期最新在前），
+  无生成谱时显示空态；样例不再作为普通近期卡片重复出现。
+- **转谱模式**（工作台「选择转谱模式」）：默认 `piano` = Transkun 2 + Beat This!；
+  `general` = torchaudio HDEMUCS（去鼓）→ Basic Pitch 0.4 ONNX（乐器件无关）→ 现有 Beat This! / 量化 / 卷帘 / 五线谱 / MIDI / 跟弹页。
+  若 HDEMUCS 判定的鼓能量占比 <0.5%，`general` 直接用原音频（避免给独奏乐器引入分离染色）；否则用 `30_general_mix.wav`
+  （bass+other+vocals，去鼓）识别。通用模式无踏板（`pedal: []`），结果写 `durationMode:"general-raw"` 与 `result.general` 诊断。
+  它是**实验性的钢琴缩谱初稿**：人声/吉他/弦乐等的音高可以进谱，复杂编曲的鼓谱不输出，节奏/声部不保证逐音正确。
+  真实小号 5.33s 曾暴露 Beat This! 不规则拍位 `1,1,1,1,2,3,4,5` 使 `build_structure.py` 在 72% 中止；
+  现在回退近似 4/4 并在 `timeSignatureSource` 明确标注 approximate，小号作业完成 12 音/4 小节。
+- **修复转谱失败根因**：mido 默认用 Latin-1 写 MIDI `track_name` 元数据，中文曲名在 92%「MIDI 导出」抛
+  `UnicodeEncodeError`。`tools/export_midi.py` 现在仅在需要时改用 `MidiFile.charset='utf-8'` 重试；ASCII/Latin-1 曲名导出字节不变。
+  旧失败曲目（`风吹心散   梦恋`）的 `44_score_export.mid` 与 `dist/jobs/web_20261220_115104_467a.html` 已重新生成验证。
+- 依赖：`basic-pitch==0.4.0`（`--no-deps`，仅 ONNX 后端，不装 TensorFlow）、`onnxruntime==1.32.0`、`librosa==1.0.1`、
+  `resampy==0.4.3`、`scikit-learn==1.10.0`；`torchaudio` 2.4.1 的 HDEMUCS 权重首次使用会下载约 319 MB 到 torchaudio 缓存。
+- 验收：`web/workbench_section_test.py` **57/57 PASS**（隔离 8877 + 真实通用模式 UI 作业，含中文标题、播放/暂停/音符/移动端/reduced-motion）；
+  `web/smoke_test.py` **83/83**、`web/home_section_test.py` **40/40**、`web/bridge_smoke_test.py` **26/26**（钢琴模式真实 15s），
+  `tools/check_midi_export.py` **24/24**（新增中文标题回归）、`web/transcription_general_test.py` **6/6**（不规则拍位回退/模式校验）。
+  详见 `logs/web/WORKBENCH_SECTION_VALIDATION.md`。
+
+## 启动（一个进程）
+
+推荐双击桌面上的 **“Sonora 声谱”快捷方式**，或项目根目录的 **`StartSonora.cmd`**（`StartSonora.ps1` 会先检查 8765 是否已运行：已运行就只打开页面；缺 `.venv`/端口被占会给出提示）。旧的 `启动Sonora.cmd` 仍保留。也可以在项目根目录：
+
+```powershell
+$env:PYTHONUTF8='1'
+.\.venv\Scripts\python.exe web\bridge_server.py --open
+```
+
+浏览器会打开 **http://127.0.0.1:8765/web/**（`--open` 可省略，再手动打开这个地址）。
+按 `Ctrl+C` 或关闭终端即可停止；当前任务会被中止，排队任务留到下次启动。
+
+可选参数：
+
+```powershell
+# 换端口 / 换数据库（隔离测试时有用）
+.\.venv\Scripts\python.exe web\bridge_server.py --port 8877 --db logs\web\test_smoke.sqlite3
+# 只开 API、不托管静态页面（兼容旧桥接用法）
+.\.venv\Scripts\python.exe web\bridge_server.py --no-static
+# 可选 API 密钥（前端在“模型连接 → 访问密钥”里填同一个值）
+.\.venv\Scripts\python.exe web\bridge_server.py --token <key>
+```
+
+旧的“静态 4321 + 桥接 8765”仍可用（已保留本地跨源与 CSP 兼容）：静态页通过
+`http://127.0.0.1:4321/web/` 打开，账号请求会发往同地的 8765 服务。根目录的一键启动不再需要两个终端。
+
+**演示账号**：`demo@sonora.app` / `demo1234`（林夏，u_lin）、`mira@sonora.app` / `mira1234`（Mira，u_mira）。
+登录页可“一键填入”。注册账号写入本机 SQLite；账号与验证码之类的外部服务不存在。
+
+## 已经走通的真实路径
+
+1. 落地页 → 头像菜单 → 登录 / 创建账号；受保护页面自动回跳登录，登录后回到原目的地。
+2. **真实账号**：`/api/auth/register|login|me|logout`；浏览器只拿 `HttpOnly; SameSite=Lax; Path=/` 的 `sonora_session` Cookie（30 天），不把口令或会话 token 写进 localStorage。
+   切换账号会先退出旧会话，再到登录页输入目标邮箱密码；不会无密码切换。
+3. **谱库同步**：已完成转谱存入该账号的服务器谱表；换浏览器/清浏览器存储后再登录仍能取回。登录时也会把旧版留在浏览器里的本人完成谱补传到服务器。
+4. **导入音频**：点击/回车/拖放。接受 MP3 / WAV / FLAC / M4A / AAC / OGG / OGA / Opus / WMA / AIFF / AIF / AMR / WebM / MP4，上传上限 250 MB（服务 HTTP 上限 320 MB）。
+   浏览器 WebAudio 能解码时显示时长、采样率、声道、波形与试听；提交前整理为 WAV。不能解码时保留原文件，服务用 `soundfile` 尝试。
+5. **草稿**：原始 Blob 进 IndexedDB，元数据进 localStorage；可改**谱名**，标题随草稿保存/恢复、也随上传表单发送。刷新后在谱库“继续转谱”。
+6. **模型连接**：默认 `Sonora 本地转谱服务` / `http://127.0.0.1:8765` / `transkun-2+beat-this`。测试连接发真实 `GET /api/v1/health`；密钥只在当前标签页 `sessionStorage['sonora.apiKey']`。
+7. **转谱**：`POST /api/v1/jobs`（需登录账号 Cookie）→ 真实阶段：准备 → Transkun → Beat This! → 结构/量化 → 卷帘 → 五线谱 → MIDI → 页面。进度面板刷新后续跟同一 `jobId`。
+   - **取消**：正在跑或已排队的任务都能从面板“取消转谱 → 确认取消”；正在跑的模型子进程会被中止，不发布 player/MIDI，草稿保留。
+   - **失败**：显示可读原因 + “再试一次 / 收起并保留草稿”。401/404 有单独提示（登录过期或作业记录丢失）。
+   - **完成**：新谱同步进服务器谱库，原始草稿移除；可打开跟弹页、下载 MIDI；谱库卡片可“删除”（只删账号谱库记录，不删磁盘产物）。
+8. **新谱产物**只放 `dist/jobs/<scoreId>.html` / `.mid` 与 `曲目/web_*`；**绝不修改 clean01 / 正式 dist 页 / docs 副本**。
+   新歌卷帘仍用用户选定的 **C：Transkun 原始时长 + CC64 踏板延音**；五线谱/简谱用 PPQ 480 量化谱。
+
+## 服务端与边界
+
+- **`web/bridge_server.py`**：Python 标准库 `ThreadingHTTPServer`；静态 `/web/` `/dist/` 白名单；`/api/auth/*`、`/api/scores`、`/api/v1/*`；一个后台 worker 顺序执行 CPU 任务。
+- **`web/auth_service.py`**：stdlib `sqlite3`。口令 PBKDF2-HMAC-SHA256（310,000 次 + 16 字节随机盐）；session token 256 位随机，仅存 SHA-256 摘要；30 天过期；按邮箱 5 次失败 / 5 分钟内存限流；`scores` 按 `(user_id, id)` 隔离，服务端强制 `ownerEmail` 为当前会话用户。链接只允许相对路径或 http(s)，拒 `javascript:`。
+- **鉴权边界**：jobs 与 scores 的读写需要登录会话；不能读取/取消/删除别的账号的记录（按 owner id 过滤）。可选 `--token` 作为额外 API 层；登录会话也可通过它。
+- **Cookie/跨源**：`credentials: include`；CORS 只回显同源、本机回环同端口与旧静态 4321 来源，其他来源 `Origin` 的写请求 403。`SONORA_ALLOWED_ORIGINS`（逗号分隔）可追加明确的来源。
+- **安全响应**：`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer`、`X-Frame-Options: DENY`、API `Cache-Control: no-store`；`web/index.html` 有约束脚本/连接的 CSP meta（无 `unsafe-eval`）。
+- **作业恢复**：作业状态落盘 `logs/web/jobs/<jobId>.json`，无 `result` 的列表接口不返回结果细节。
+  - 启动时：`queued` 且原上传还在 → 重新排队（`resumedAfterRestart=true`）；`processing` → 标为 `error`（中断，需从草稿再试）；`ready/error/cancelled` 保留。
+  - 正常 `Ctrl+C` 停止：当前子进程被中止，排队任务保留在磁盘等下回启动。
+  - 取消：queued 立即 `cancelled`；processing 置取消标志并终止子进程，得到 `cancelled`、`result=null`，临时上传清掉，草稿保留。
+- **上限**：上传 320 MB / 15 分钟音频 / 单 worker；每账号最多同时 3 个排队/转谱中任务，整机 12 个（超额 POST → 400 可读原因）。CPU 上 15 秒 WAV 最近实测 22.36 秒（本机负载不同，本轮此前 58.17 / 122 秒），30 秒样例约 96.5 秒。一次只跑一个任务。
+- **没做的**：公网部署与 HTTPS、邮件验证/找回密码、OAuth、管理员后台、账号导出/注销、多实例共享同一 jobs 目录的锁。SQLite 数据本身未加密；适合受信的个人本机环境。新谱是模型初稿，不宣称准确率，也没做人工逐音校对。
+
+## 文件
+
+| 文件 | 作用 |
+|---|---|
+| [index.html](index.html) | 页面骨架 + CSP meta；无 inline script |
+| [styles.css](styles.css) | 设计系统、响应式、reduced-motion、焦点与新增控件 |
+| [app.js](app.js) | hash 路由、账号、音频解码、草稿/标题、API 连接、转谱模式、作业轮询/取消、谱库同步/删除、首页翻转卡、工作台试听播放器与“我的谱子” |
+| [auth_service.py](auth_service.py) | SQLite 账号、PBKDF2、哈希会话、按用户谱库、限流与输入校验 |
+| [bridge_server.py](bridge_server.py) | 同源静态 + 账号/谱库 API + 转谱 API + job 恢复/取消/优雅停止 |
+| [transcribe_job.py](transcribe_job.py) | 真实转谱流水线与新曲目产物（不覆盖 clean01 / 正式页） |
+| [smoke_test.py](smoke_test.py) | 浏览器 UI 全流程（模拟转谱 API，真实账号/核验/同步/删除）；最近 **83/83** |
+| [home_section_test.py](home_section_test.py) | 首页板块验收：导航放大、悬停意图 3D 翻转、头像“我的谱子”空态/同步/删除/移动/reduced-motion；**40/40** |
+| [workbench_section_test.py](workbench_section_test.py) | 工作台验收：三块对齐、试听播放与飞音符、最新生成谱、模式切换、真实通用作业（中文标题）、390/reduced-motion；**57/57** |
+| [transcription_general_test.py](transcription_general_test.py) | 通用转谱鲁棒性：短片段不规则 Beat This! 拍位→近似4/4回退、正常拍位路径、未知模式拒绝；**6/6** |
+| [bridge_smoke_test.py](bridge_smoke_test.py) | 真实浏览器→账号→桥接→Transkun→新 player 端到端；最近 **26/26** |
+| [auth_smoke_test.py](auth_smoke_test.py) | SQLite/API 安全与多用户隔离、Hash 落库、限流；最近 **34/34** |
+| [cancel_smoke_test.py](cancel_smoke_test.py) | 真实排队/运行中取消、跨账号拒绝、清理；最近 **16/16** |
+| [ui_cancel_test.py](ui_cancel_test.py) | 浏览器点击取消→确认→取消态的 UI 验收；最近 **8/8** |
+| [job_manager_test.py](job_manager_test.py) | 重启恢复/队列重排/中断标记/优雅停止保留队列的快速单测；最近 **12/12** |
+| [PLAN.md](PLAN.md) / [API_CONTRACT.md](API_CONTRACT.md) | 里程碑与接口约定 |
+| [assets/sample-roll.png](assets/sample-roll.png) | 首页跟弹页真实截图 |
+| [../启动Sonora.cmd](../启动Sonora.cmd) | 双击启动并打开 `http://127.0.0.1:8765/web/` |
+| [../StartSonora.cmd](../StartSonora.cmd) / [../StartSonora.ps1](../StartSonora.ps1) | 新版启动器：重复启动检测、缺环境/端口占用提示；支持 `-Port`、`-NoOpen` |
+
+## 验收
+
+先启动服务（默认 8765），然后在项目根目录：
+
+```powershell
+$env:PYTHONUTF8='1'
+node --check web\app.js
+.\.venv\Scripts\python.exe -m py_compile web\auth_service.py web\bridge_server.py web\transcribe_job.py
+
+.\.venv\Scripts\python.exe web\job_manager_test.py      # 秒级，不需要服务
+.\.venv\Scripts\python.exe web\smoke_test.py            # ~1 分钟；真实账号，转谱 API 用 Playwright 路由模拟
+.\.venv\Scripts\python.exe web\home_section_test.py     # ~15 秒；首页/头像“我的谱子”板块（用隔离服务时设 SONORA_BASE）
+.\.venv\Scripts\python.exe web\bridge_smoke_test.py     # ~2 分钟；真实 CPU 模型，15s 音频
+.\.venv\Scripts\python.exe web\auth_smoke_test.py --db logs\web\sonora.sqlite3
+.\.venv\Scripts\python.exe web\cancel_smoke_test.py    # ~10–20s；真实排队/运行中取消
+.\.venv\Scripts\python.exe web\ui_cancel_test.py       # ~15–60s；真实 UI 取消
+```
+
+- 隔离建议：另起 `--port 8877 --db logs\web\test_smoke.sqlite3`，测试时设 `SONORA_BASE=http://127.0.0.1:8877/web/`；
+  `auth_smoke_test.py` 用 `--base http://127.0.0.1:8877 --db logs\web\test_smoke.sqlite3`，其余用 `--base`/环境。
+- Playwright 脚本设置 `bypass_csp=True` 只为让测试的 `page.evaluate` 能运行；正常浏览器仍强制 CSP。
+  已另用不带 bypass 的 Chrome 验证页面在 CSP 下正常启动、无 CSP violation。
+- 测试都用全新的浏览器 context，不动用户的真实浏览器 profile；`job_manager_test.py` 用临时目录和 stub，不跑模型、不动 clean01。
+- 最近验收日志：`logs/web/smoke_test.txt`、`bridge_smoke_test.txt`、`auth_smoke_test.txt`、`cancel_smoke_test.txt`、`ui_cancel_test.txt`、`job_manager_test.txt`、`home_section_test.txt`。
+  截图 `logs/web/01-landing.png` … `20-ui-job-cancelled.png`；`17`/`18`/`19` 是真实 15s 转谱结果，`20` 是真实取消后的 UI；
+  `22`/`23` 是首页翻转正反面，`24` 是头像“我的谱子”菜单，`29`/`30`/`31` 是手机“我的谱子”/桌面空态/桌面有谱。
+- 汇总：`logs/web/FINAL_M6_M9_VALIDATION.md`（M6–M9 后端/转谱）、`logs/web/HOME_SECTION_VALIDATION.md`（首页板块精修）、
+  `logs/web/WORKBENCH_SECTION_VALIDATION.md`（工作台板块精修）。
+- 受保护产物（正式 `dist/跟弹学习页_v2.html`、`dist/跟弹学习页_v2.mid`、`docs/index.html` 与 `.mid`、`曲目/clean01` 的 roll/export/logs）在真实端到端测试后再次核验 SHA 未变；测试日志里有记录。
+
+## 已知边界与后续
+
+- 这是**本地个人版**：账号没有邮箱验证、密码找回、OAuth、二次验证；不要当公网生产认证系统用。若要上线，至少需要 HTTPS、正式域名/Cookie `Secure`、真实限流与备份运维。
+- 会话 Cookie 在本地 HTTP 下无 `Secure`（HTTPS 反向代理传 `X-Forwarded-Proto: https` 时会自动加）；密码哈希/会话哈希在 SQLite；数据未加密。
+- 一个本地实例一次一个 CPU 任务；多个实例共享同一 `logs/web/jobs` 没有文件锁，不建议同时启动。
+- 浏览器解码与波形依赖 WebAudio；上传转码前的格式仍要受 `soundfile` 支持。钢琴模式针对独奏钢琴；通用模式是实验性的钢琴缩谱初稿，
+  不输出鼓谱，复杂编曲的准确率无保证。两种模式输出都是自动初稿。
+- 可做的下一步（不属于本次）：人工校对/修订谱面、导出 MusicXML/PDF、更多账户安全设置、后台队列与云端部署。

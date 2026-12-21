@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""P3 staff view: score code -> MusicXML (music21) -> SVG pages (Verovio).
+
+Usage:
+    .venv\\Scripts\\python.exe tools\\build_staff.py --id clean01
+
+Reads  曲目/<id>/60_score_code.json (+ 41_structure.json for the key)
+Writes 曲目/<id>/43_score_hands.musicxml
+       曲目/<id>/60_staff_pages.json   (list of SVG strings for the page)
+
+This is the P3 v1 staff view.  The quantized score is stored with
+music21 at exact tick/480 quarter lengths, then engraved by Verovio.
+For readability the two staves are split by pitch at MIDI 60 (C4): this is
+a DISPLAY split only, not a hand assignment (hand stays "").  No VexFlow
+runtime is needed in the final page.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import tempfile
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _verovio_resource_path() -> Path:
+    """Verovio on Windows fails to load its fonts from the Chinese project path.
+
+    Copy the packaged font/data folder to an ASCII temporary path and point
+    the toolkit there explicitly.  (This is only a build-time detail.)
+    """
+    import verovio
+
+    src = Path(verovio.__file__).resolve().parent / "data"
+    dst = Path(tempfile.gettempdir()) / "dsh_verovio_data_v641"
+    if not (dst / "Bravura.xml").exists():
+        shutil.copytree(src, dst, dirs_exist_ok=True)
+    return dst
+
+
+def build_musicxml(score_doc: dict, structure: dict, out_path: Path) -> dict:
+    from music21 import clef
+    from music21 import key as m21key
+    from music21 import metadata, meter, note, stream, tempo
+    from music21.layout import StaffGroup
+
+    top = stream.Part()
+    bottom = stream.Part()
+    top.id = "P1"
+    bottom.id = "P2"
+    top.insert(0, clef.TrebleClef())
+    bottom.insert(0, clef.BassClef())
+    pickup_ticks = int(score_doc.get("pickupTicks") or 0)
+    if pickup_ticks:
+        pickup_ts = meter.TimeSignature(
+            f"{pickup_ticks // score_doc['div']}/{score_doc['timeSigNum'][1]}")
+        full_ts = meter.TimeSignature(score_doc["timeSig"])
+        top.insert(0, pickup_ts)
+        bottom.insert(0, pickup_ts)
+        top.insert(pickup_ticks / float(score_doc["div"]), full_ts)
+        bottom.insert(pickup_ticks / float(score_doc["div"]), full_ts)
+    else:
+        top.insert(0, meter.TimeSignature(score_doc["timeSig"]))
+    top.insert(0, tempo.MetronomeMark(number=float(score_doc["bpm"])))
+    try:
+        top.insert(0, m21key.Key(structure["key"]["tonic"], structure["key"]["mode"]))
+        bottom.insert(0, m21key.Key(structure["key"]["tonic"], structure["key"]["mode"]))
+    except Exception as exc:
+        print(f"  [warn] could not add key signature: {exc}")
+
+    tick = 0
+    n_top = n_bottom = 0
+    for dt, midi, dur, vel, hand in score_doc["code"]:
+        tick += int(dt)
+        n = note.Note(int(midi))
+        n.quarterLength = int(dur) / float(score_doc["div"])
+        try:
+            n.volume.velocity = int(vel)
+        except Exception:
+            pass
+        if int(midi) >= 60:
+            top.insert(tick / float(score_doc["div"]), n)
+            n_top += 1
+        else:
+            bottom.insert(tick / float(score_doc["div"]), n)
+            n_bottom += 1
+
+    # makeNotation isolates overlapping notes into voices, splits at barlines
+    # with ties, and fills rests.  makeMeasures/makeRests alone would lose the
+    # polyphonic note relationships when MusicXML is written.
+    for part in (top, bottom):
+        part.makeNotation(inPlace=True)
+    # makeNotation can regenerate ids; set stable ones again before writing.
+    top.id = "P1"
+    bottom.id = "P2"
+
+    n_measures = len(top.getElementsByClass("Measure"))
+    # makeNotation drops trailing measures that contain only silence.  The
+    # full-track grid deliberately has a final padding bar; add it back so
+    # the staff has the same measure count as 60_score_code.
+    if n_measures < score_doc["measureCount"]:
+        for part in (top, bottom):
+            while len(part.getElementsByClass("Measure")) < score_doc["measureCount"]:
+                extra = stream.Measure(number=len(part.getElementsByClass("Measure")) + 1)
+                extra.append(note.Rest(quarterLength=score_doc["timeSigNum"][0] * 4.0 /
+                                       score_doc["timeSigNum"][1]))
+                part.append(extra)
+        n_measures = len(top.getElementsByClass("Measure"))
+    if n_measures != score_doc["measureCount"] or n_top + n_bottom != score_doc["noteCount"]:
+        raise SystemExit(f"staff layout count mismatch: measures {n_measures}, notes {n_top}+{n_bottom}")
+    if len(bottom.getElementsByClass("Measure")) != n_measures:
+        raise SystemExit("top/bottom staves have different measure counts")
+
+    score = stream.Score()
+    score.insert(0, metadata.Metadata(title=score_doc.get("title", ""),
+                                      composer=score_doc.get("artist", "")))
+    score.insert(0, top)
+    score.insert(0, bottom)
+    staff_group = StaffGroup([top, bottom])
+    staff_group.symbol = "brace"
+    score.insert(0, staff_group)
+    score.write("musicxml", fp=str(out_path))
+    # music21 10.5.2 ignores Part.id and writes random 32-hex part ids. Replace
+    # them in order with P1/P2 so the MusicXML is byte-stable across runs.
+    xml_text = out_path.read_text(encoding="utf-8")
+    part_ids = re.findall(r'<score-part id="([^"]+)"', xml_text)
+    if len(part_ids) == 2:
+        for i, old in enumerate(part_ids, 1):
+            xml_text = xml_text.replace(f'id="{old}"', f'id="P{i}"')
+        out_path.write_text(xml_text, encoding="utf-8")
+    return {"treble": n_top, "bass": n_bottom, "displaySplitPitch": 60}
+
+
+def render_svg_pages(musicxml_path: Path, page_count_out: dict) -> list[str]:
+    import verovio
+
+    tk = verovio.toolkit(False)
+    if not tk.setResourcePath(str(_verovio_resource_path())):
+        raise SystemExit("could not initialise Verovio resources")
+    # A fixed xmlIdSeed is required for reproducible SVG ids/bytes.
+    tk.setOptions({"inputFrom": "musicxml", "xmlIdSeed": 20261218})
+    ok = tk.loadData(musicxml_path.read_text(encoding="utf-8"))
+    if not ok:
+        raise SystemExit(f"Verovio could not load {musicxml_path}")
+    tk.setOptions({
+        "pageWidth": 2100,
+        "scale": 55,
+        "adjustPageHeight": True,
+        "pageMarginTop": 30,
+        "pageMarginBottom": 30,
+        "pageMarginLeft": 40,
+        "pageMarginRight": 40,
+        "svgViewBox": True,
+    })
+    tk.redoLayout()
+    n = int(tk.getPageCount())
+    page_count_out["pages"] = n
+    return [tk.renderToSVG(i) for i in range(1, n + 1)]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Build staff SVG pages from score code.")
+    parser.add_argument("--id", default="clean01")
+    args = parser.parse_args()
+    folder = ROOT / "曲目" / args.id
+    score_doc = json.loads((folder / "60_score_code.json").read_text(encoding="utf-8"))
+    structure = json.loads((folder / "41_structure.json").read_text(encoding="utf-8"))
+
+    xml_path = folder / "43_score_hands.musicxml"
+    split_info = build_musicxml(score_doc, structure, xml_path)
+    info: dict = {}
+    pages = render_svg_pages(xml_path, info)
+    out = {
+        "schemaVersion": "2.1",
+        "id": args.id,
+        "source": "43_score_hands.musicxml",
+        "renderer": "Verovio 6.4.1 (build-time; MusicXML from music21 10.5.2)",
+        "pageCount": info["pages"],
+        "pages": pages,
+        "displaySplitPitch": split_info["displaySplitPitch"],
+        "displaySplitNote": "Display-only treble/bass split at MIDI 60 (C4); hand is still unknown (empty string).",
+        "notesOnTop": split_info["treble"],
+        "notesOnBottom": split_info["bass"],
+    }
+    (folder / "60_staff_pages.json").write_text(
+        json.dumps(out, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"{args.id}: wrote {xml_path.name} ({xml_path.stat().st_size} bytes)")
+    print(f"  display split at MIDI 60: top {split_info['treble']} notes, bottom {split_info['bass']} notes (not hand)")
+    print(f"  rendered {info['pages']} SVG page(s), total {sum(len(p) for p in pages)} chars -> 60_staff_pages.json")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
