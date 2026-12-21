@@ -751,6 +751,9 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
             if match:
                 user = self._require_user()
                 if not user:
+                    # This endpoint has a JSON body. Do not reuse the
+                    # connection when rejecting before consuming it.
+                    self.close_connection = True
                     return
                 try:
                     data = self._read_json_body(64 * 1024)

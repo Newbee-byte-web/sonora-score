@@ -31,7 +31,7 @@ Sonora 是一个在本机运行的深色音乐转谱工作台：注册账号、�
 
 需要 **Windows 11、Python 3.12** 和能联网的终端（首次安装依赖/下载模型权重时需要网络）。本仓库不包含 `.venv`、模型权重和你的音频/账号数据。
 
-1. 在 GitHub 仓库点 **Code → Download ZIP**，或从 [Releases](https://github.com/Newbee-byte-web/sonora-score/releases/latest) 下载 `sonora-score-v1.2.0.zip`，解压到例如 `D:\Sonora`。
+1. 在 GitHub 仓库点 **Code → Download ZIP**，或从 [Releases](https://github.com/Newbee-byte-web/sonora-score/releases/latest) 下载 `sonora-score-v1.2.1.zip`，解压到例如 `D:\Sonora`。
 2. 在解压目录的 PowerShell 里建立环境：
 
 ```powershell
