@@ -19,6 +19,7 @@ Sonora 是一个在本机运行的深色音乐转谱工作台：注册账号、�
   - **钢琴独奏**：Transkun 2 + Beat This!，保留踏板延音和钢琴细节，默认模式。
   - **多乐器 / 混合音乐（实验）**：HDEMUCS 先去鼓，再用 Basic Pitch ONNX 做乐器无关的音高识别，最后走同一套节拍、量化、五线谱、MIDI 和跟弹页流程。
 - **转谱引擎页**：两种引擎各自显示真实的依赖/权重就绪状态、缺什么组件；测试连接后还能看 450.5 MB 模型缓存、重新检测、查看最近一条本地转谱日志。连接 ID 与转谱模式分开说明。
+- **一键安装 + 环境体检**：双击 **`安装Sonora.cmd`** 自动检查 Python 3.12、创建 `.venv`、安装 CPU 依赖、检测模型缓存和端口，然后启动并打开中文 **环境体检** 页面。缺哪个组件、为什么缺、怎么修（重跑安装器 / 首次自动下载权重）会逐项说明；桌面与手机都能看。之后每次双击 `StartSonora.cmd` 即可。
 - **转谱报告**：通用任务完成后可在谱库卡/最新完成卡查看“转谱报告”：模式、实际引擎、所选音频、是否触发去鼓、鼓能量占比与 0.5% 阈值、总耗时/各阶段耗时、音符/小节/速度/调性；**拍号规律的会直接说明，拍位不规则/回退近似 4/4 会显示醒目 warning**。报告固定提醒“钢琴缩谱初稿、不含鼓谱、复杂编曲可能失真”，并带“用钢琴模式再转一次”。
 - **更明确的失败提示**：失败卡显示具体标题、原始原因与“下一步”建议（例如没有有音高声部→缩小片段/换钢琴模式；HDEMUCS 缺权重→看引擎页/日志），并提供再试一次、可选改用钢琴模式再试、查看最近转谱日志、收起保留草稿。报告里的“用钢琴模式再转一次”复用服务器上已处理的 `00_audio.wav` 另开新钢琴任务，不改原谱/原报告。
 - **结果三视图**：下落卷帘、五线谱、简谱；带当前小节/当前音提示、可播放、可下载谱面 MIDI。
@@ -29,32 +30,18 @@ Sonora 是一个在本机运行的深色音乐转谱工作台：注册账号、�
 
 ## 快速开始（Windows）
 
-需要 **Windows 11、Python 3.12** 和能联网的终端（首次安装依赖/下载模型权重时需要网络）。本仓库不包含 `.venv`、模型权重和你的音频/账号数据。
+需要 **Windows 11** 和能联网的电脑（下载依赖/模型权重时需要网络）。安装器会找 **Python 3.12**：如果没装，它会给出下载地址并打开 python.org；安装时记得勾选 **Add python.exe to PATH**。本仓库不包含 `.venv`、模型权重和你的音频/账号数据。
 
-1. 在 GitHub 仓库点 **Code → Download ZIP**，或从 [Releases](https://github.com/Newbee-byte-web/sonora-score/releases/latest) 下载 `sonora-score-v1.2.1.zip`，解压到例如 `D:\Sonora`。
-2. 在解压目录的 PowerShell 里建立环境：
+1. 在 GitHub 仓库点 **Code → Download ZIP**，或从 [Releases](https://github.com/Newbee-byte-web/sonora-score/releases/latest) 下载 `sonora-score-v1.3.0.zip`，解压到例如 `D:\Sonora`。
+2. 双击解压目录里的 **`安装Sonora.cmd`**。窗口会依次显示：检查 Python 与端口 → 创建 `.venv` → 安装 CPU 版 PyTorch/torchaudio + 固定依赖 → 检测模型缓存 → 启动并打开页面。**无需手动敲 pip 命令**。
+   - 端口 8765 被其他程序占用时自动选邻近空闲端口；Sonora 已在运行时会直接打开。坏掉的 `.venv` 会改名备份后重建。
+   - 只想体检不改环境：`powershell -ExecutionPolicy Bypass -File .\InstallSonora.ps1 -CheckOnly -NoOpen`。
+3. 首次启动会创建本地数据库和演示账号：**`demo@sonora.app` / `demo1234`**（也可以点登录页的“一键填入”）。
+4. 浏览器打开 **环境体检** 页面：绿色“环境就绪”即可回工作台；黄色/红色会逐项列出缺什么和怎么修。缺少的 Beat This!/HDEMUCS 权重是正常的，首次转谱时自动下载。随后在登录页登录 → 右上角 **转谱引擎** → **测试连接**，确认两模式就绪 → 回 **工作台**。
+5. 选择转谱模式 → 导入你有权使用的音频 → 改谱名 → **开始转谱**。完成后在“谱库”里打开跟弹页、下载 MIDI，或点 **转谱报告** 看清模型估计与边界；通用报告可一键“用钢琴模式再转一次”。
+6. 之后每次启动直接双击 **`StartSonora.cmd`** 即可（它只负责启动，不再安装）。保持终端窗口打开；Ctrl+C 或关闭窗口即可停止服务。
 
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install torch==2.4.1+cpu torchaudio==2.4.1+cpu --index-url https://download.pytorch.org/whl/cpu
-.\.venv\Scripts\python.exe -m pip install --no-deps -r requirements.lock.txt
-```
-
-   如果 pip 提示缓存哈希不符，在对应命令加 `--no-cache-dir` 重试即可。`pip check` 报缺少 `ncls` 属预期（它只在训练路径使用）。
-
-3. 双击 **`StartSonora.cmd`**。它会启动本地服务并打开 <http://127.0.0.1:8765/web/>。  
-   也可以手动运行：
-
-```powershell
-.\.venv\Scripts\python.exe web\bridge_server.py --open
-```
-
-4. 首次启动会创建本地数据库和演示账号：**`demo@sonora.app` / `demo1234`**（也可以点登录页的“一键填入”）。
-5. 登录 → 右上角 **转谱引擎** → 点 **测试连接**（默认地址就是本机 `http://127.0.0.1:8765`）→ 看两张引擎卡是否 **已就绪**（可展开查看检查项与缓存）→ 回 **工作台**。
-6. 选择转谱模式 → 导入你有权使用的音频 → 改谱名 → **开始转谱**。完成后在“谱库”里打开跟弹页、下载 MIDI，或点 **转谱报告** 看清模型估计与边界；通用报告可一键“用钢琴模式再转一次”。
-
-> 第一次跑真实转谱时，Beat This! / HDEMUCS 可能会下载模型权重；通用模式还要先做一次鼓点分离，CPU 上比钢琴模式慢。保持终端窗口打开，Ctrl+C 或关闭窗口即可停止服务。
+> 第一次安装 CPU 依赖可能下载数百 MB；首次转谱时 Beat This! / HDEMUCS 可能再下载模型权重（约 77 MB / 319 MB）。通用模式还要先做鼓点分离，CPU 上比钢琴模式慢。
 
 ### 关于仓库里的演示素材
 
@@ -89,6 +76,7 @@ Copy-Item '你的\One night.mp3' 'web\assets\one-night-preview.mp3'
 - `web/workbench_section_test.py` **82/82**（真实通用模式 UI 作业、报告、节拍告警、piano rerun、中文标题、音频播放、移动端）
 - `web/engine_section_test.py` **49/49**（真实双模式就绪、缺组件、缓存、日志边界、重新检测和作业前置拦截）
 - `web/transcription_report_test.py` **26/26**（失败分类/拍位分类、rerun API 校验、失败卡建议与真实结构回退报告 UI）
+- `web/environment_check_test.py` **48/48**（环境体检 ready/blocked/attention/错误态、API/无路径/版本、PowerShell CheckOnly、中文 cmd wrapper、requirements BOM 回归）
 - `web/smoke_test.py` **83/83**、`web/home_section_test.py` **50/50**（含滚轮翻转/悬停不翻/reduced-motion）
 - `web/bridge_smoke_test.py` **26/26**（真实钢琴模式 15s 端到端）
 - `tools/check_midi_export.py` **24/24**、`web/transcription_general_test.py` **6/6**
@@ -106,6 +94,7 @@ assets/piano/        Salamander Grand Piano 采样（CC-BY 3.0）
 60_page/             单文件跟弹页的 HTML 模板
 docs/                GitHub Pages 介绍页与截图
 requirements*.txt    已锁定的依赖
+安装Sonora.cmd/.ps1  首次一键安装：Python/.venv/CPU 依赖/缓存/端口 → 自动启动并打开环境体检
 StartSonora.cmd/.ps1 一键启动本地服务
 ```
 

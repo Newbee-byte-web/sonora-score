@@ -1,4 +1,4 @@
-# Sonora 本机服务 API 约定 v0.5（已实现本地版）
+# Sonora 本机服务 API 约定 v0.6（已实现本地版）
 
 > 实现：`web/bridge_server.py` + `web/auth_service.py` + `web/transcribe_job.py`。
 > 默认 `http://127.0.0.1:8765`，只监听回环地址；**本机个人版，不是公网生产 API**。
@@ -41,7 +41,7 @@ HTTP 200：
 {
   "ok": true,
   "serviceName": "sonora-local-bridge",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "engineReady": true,
   "models": [
     { "id": "transkun-2+beat-this", "name": "Transkun 2 + Beat This!",
@@ -79,7 +79,7 @@ HTTP 200：
               "maxActiveJobsPerUser": 3, "maxActiveJobsTotal": 12 },
   "features": ["accounts", "scores_sync", "audio_upload", "background_jobs",
                "job_cancel", "job_resume", "player_page", "midi_export",
-               "general_transcription"],
+               "general_transcription", "environment_checkup"],
   "activeJobs": 0,
   "authRequiredForJobs": true
 }
@@ -111,6 +111,47 @@ HTTP 200（从当前账号最近一条**有日志文件**的任务读取尾部�
 - 没登录 → 401；当前账号没有任务日志 → 404 `{"ok":false,"error":"还没有可查看的转谱日志。…"}`。
 - 仅使用作业记录里由服务端生成的 `logFile`，并限制在 `logs/web/jobs/` 下；`tail` 以 UTF-8 replace 解码。前端通过模态框以文本转义显示，不执行日志里的 HTML。
 - 这是本机诊断入口，不是完整的日志管理/归档 API；其他账号返回 404，不泄露任务名或路径。
+
+### 1.2 环境体检（v0.6 新增，只读）
+
+```http
+GET /api/v1/checkup
+Accept: application/json
+Authorization: Bearer <api key>   ; 仅在服务设置 token 时需要（或带登录 Cookie）
+```
+
+- 与 health 一样免登录（若服务设了 `--token` 仍受 Bearer/Cookie 校验）；不写入、不启动推理、不下载权重。成功 HTTP 200，`version:"0.6.0"`，`ok:true`，`schemaVersion:1`，`generatedAt` 为服务端本地时间。
+- 核心字段：
+
+```json
+{
+  "ok": true, "schemaVersion": 1, "version": "0.6.0", "serviceName": "sonora-local-bridge",
+  "summary": { "status": "ready", "title": "环境就绪，可以开始转谱", "detail": "…",
+               "blocking": 0, "warnings": 0, "readyModes": 2, "totalModes": 2 },
+  "environment": { "pythonVersion": "3.12.7", "pythonCompatible": true, "pythonRequirement": "3.12.x",
+                   "projectVenv": true, "venvActive": true, "platform": "Windows", "machine": "AMD64",
+                   "cpuCount": 32, "diskFreeBytes": 1378000000000,
+                   "installerFiles": { "cmd": true, "powershell": true } },
+  "checks": [
+    { "id": "python", "label": "Python 版本", "status": "ok", "summary": "Python 3.12.7",
+      "detail": "Sonora 需要 Python 3.12.x。", "fix": null },
+    { "id": "venv", "label": "项目虚拟环境", "status": "ok", "summary": ".venv 正在使用", "fix": null },
+    { "id": "disk", "label": "可用磁盘空间", "status": "ok", "summary": "1234.5 GB", "fix": null },
+    { "id": "server", "label": "本地服务端口", "status": "ok", "summary": "127.0.0.1:8765 正在响应", "fix": null }
+  ],
+  "modes": [{ "id": "general", "name": "多乐器 / 混合音乐（实验）", "ready": false,
+              "requirements": [{ "kind": "package", "id": "onnxruntime", "label": "ONNX Runtime",
+                                 "ready": false, "fix": "关闭正在运行的 Sonora 服务窗口，双击 … 安装Sonora.cmd …" }] }],
+  "cache": { "label": "本地模型权重缓存", "totalBytes": 472394818, "cachedCount": 4, "totalCount": 4,
+             "items": [{ "id": "hdemucs_weights", "label": "HDEMUCS 去鼓权重", "present": true, "bytes": 334697255 }] },
+  "recommendations": ["直接回到工作台开始转谱；…"],
+  "note": "只读检查：不会启动推理、下载模型权重或修改文件。"
+}
+```
+
+- `summary.status`：`ready`（环境就绪）｜`attention`（可以继续，但有提醒；如仅缺首次自动下载的权重）｜`blocked`（缺依赖/不兼容，需要修复）。`blocking/warnings` 分别给出阻断项/提醒数，`readyModes/totalModes` 是两模式就绪统计。
+- `environment` 不含绝对路径、用户名、邮箱或 token；`checks[].status` 为 `ok|warn|error`，非 ok 项和缺失的 `modes[].requirements[]` 都带中文 `fix`。缺失 weights 时按 id 区分：`beat_this_weights`/`hdemucs_weights` 可首次自动下载（提醒），`transkun_weights`/`basic_pitch_weights` 属于需修复安装（阻断）。`cache.cachedCount/totalCount` 只清点4类权重。
+- 前端路由 `#/checkup`（导航“环境体检”，访客可看）自动/手动调用同源此接口；“重新体检”重新 GET。接口错误/旧版本返回非 JSON/404 时页面显示可读错误和重试入口。公开服务 `version:0.6.0`；此前0.5客户端可不识别 `environment_checkup` feature 而忽略。
 
 ## 2. 账号 API（v0.3 新增，已实现）
 

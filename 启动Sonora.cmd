@@ -5,7 +5,8 @@ cd /d "%~dp0"
 title Sonora 声谱 - 本地服务
 if not exist ".venv\Scripts\python.exe" (
   echo 找不到 .venv\Scripts\python.exe。
-  echo 请在项目根目录先准备已有依赖的 python 虚拟环境（见 requirements.txt）。
+  echo 首次使用请关闭本窗口，双击项目根目录的 安装Sonora.cmd。
+  echo 它会检查 Python 3.12、创建 .venv、安装 CPU 依赖并自动启动。
   pause
   exit /b 1
 )

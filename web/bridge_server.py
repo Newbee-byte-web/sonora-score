@@ -38,6 +38,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from auth_service import AuthError, AuthService, SESSION_TTL_SECONDS
+import environment_check
 import engine_status
 import transcribe_job
 
@@ -47,7 +48,7 @@ JOBS_DIR = ROOT / "logs" / "web" / "jobs"
 UPLOAD_DIR = ROOT / "logs" / "web" / "uploads"
 DB_PATH = ROOT / "logs" / "web" / "sonora.sqlite3"
 SERVICE_NAME = "sonora-local-bridge"
-SERVICE_VERSION = "0.5.0"
+SERVICE_VERSION = "0.6.0"
 MODEL_ID = "transkun-2+beat-this"
 MAX_UPLOAD_BYTES = 320 * 1024 * 1024
 MAX_AUDIO_SECONDS = transcribe_job.MAX_DURATION_SECONDS
@@ -342,7 +343,7 @@ def _configured_extra_origins() -> set[str]:
 def make_handler(manager: JobManager, token: str, auth: AuthService, static_root: Path = ROOT,
                  static_enabled: bool = True):
     class Handler(BaseHTTPRequestHandler):
-        server_version = "SonoraApp/0.5"
+        server_version = "SonoraApp/0.6"
         protocol_version = "HTTP/1.1"
 
         def log_message(self, fmt, *args):
@@ -554,11 +555,23 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
                                "maxActiveJobsTotal": MAX_ACTIVE_JOBS_TOTAL},
                     "features": ["accounts", "scores_sync", "audio_upload", "background_jobs",
                                  "job_cancel", "job_resume", "player_page", "midi_export",
-                                 "general_transcription"],
+                                 "general_transcription", "environment_checkup"],
                     "activeJobs": manager.active_count(),
                     "authRequiredForJobs": True,
                 }
                 self._json(200, payload)
+                return
+
+            if path == "/api/v1/checkup":
+                try:
+                    snapshot = environment_check.build_environment_checkup(
+                        port=getattr(self.server, "server_port", None))
+                    snapshot["serviceName"] = SERVICE_NAME
+                    snapshot["version"] = SERVICE_VERSION
+                    self._json(200, snapshot)
+                except Exception as exc:
+                    traceback.print_exc()
+                    self._error(500, f"环境体检失败：{exc}")
                 return
 
             if path == "/api/v1/models":
@@ -865,11 +878,11 @@ def main() -> int:
     static_note = "static /web/ + /dist/" if not args.no_static else "API only"
     server = ThreadingHTTPServer((args.host, args.port), handler)
     server.daemon_threads = True
+    display_host = "127.0.0.1" if args.host in ("0.0.0.0", "::", "") else args.host
     print(f"Sonora app server: http://{args.host}:{args.port}/web/  ({static_note})", flush=True)
     print(f"accounts: sqlite {args.db} • jobs: {MODEL_ID} on CPU, one worker • limits {MAX_UPLOAD_BYTES} B / {MAX_AUDIO_SECONDS:.0f}s", flush=True)
-    print("Open http://127.0.0.1:8765/web/ · demo@sonora.app / demo1234", flush=True)
+    print(f"Open http://{display_host}:{args.port}/web/ · demo@sonora.app / demo1234", flush=True)
     if args.open:
-        display_host = "127.0.0.1" if args.host in ("0.0.0.0", "::", "") else args.host
         threading.Timer(0.7, lambda: webbrowser.open(f"http://{display_host}:{args.port}/web/")).start()
     try:
         server.serve_forever()

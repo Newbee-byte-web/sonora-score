@@ -1,5 +1,6 @@
 # Local environment and Python caches
 .venv/
+.venv.broken-*/
 __pycache__/
 *.pyc
 *.pyo

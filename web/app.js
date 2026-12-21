@@ -41,7 +41,8 @@
     outer: '<path d="M14 4h6v6M20 4 11 13M10 5H5v14h14v-5"/>',
     key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9 2 2-2 2 2 2-2 2-2-2-2 2"/>',
     refresh: '<path d="M20 5v5h-5M4 19v-5h5"/><path d="M6.1 8.7A7 7 0 0 1 19 9M17.9 15.3A7 7 0 0 1 5 15"/>',
-    fileText: '<path d="M6 3h8l4 4v14H6zM14 3v5h5M9 13h6M9 17h6"/>'
+    fileText: '<path d="M6 3h8l4 4v14H6zM14 3v5h5M9 13h6M9 17h6"/>',
+    shield: '<path d="M12 3 4.5 6v6c0 4.2 3.1 7.2 7.5 9 4.4-1.8 7.5-4.8 7.5-9V6L12 3Z"/><path d="m8.5 12 2.4 2.4 4.5-4.8"/>'
   };
 
   function icon(name, cls = 'icon') {
@@ -145,6 +146,9 @@
   let heroWheelResetTimer = null;
   let heroWheelLocked = false;
   let reportRerunBusy = false;
+  let checkupSnapshot = null;
+  let checkupLoading = false;
+  let checkupError = '';
   let recentNoteRainTimer = null;
   const HERO_WHEEL_FLIP_THRESHOLD = 48;
   const HERO_WHEEL_RESET_MS = 260;
@@ -390,7 +394,7 @@
     }
     root.hidden = false;
     const user = currentAccount();
-    const links = [['/', '首页', 'home'], ['/app', '工作台', 'wave'], ['/library', '谱库', 'library'], ['/connect', '转谱引擎', 'link']];
+    const links = [['/', '首页', 'home'], ['/app', '工作台', 'wave'], ['/library', '谱库', 'library'], ['/connect', '转谱引擎', 'link'], ['/checkup', '环境体检', 'shield']];
     const linkHtml = links.map(([href, label, ico]) => {
       const active = path === href || (href === '/library' && path === '/my-scores');
       const current = path === href ? 'aria-current="page"' : active ? 'aria-current="location"' : '';
@@ -856,6 +860,125 @@
     </section>`;
   }
 
+  function checkupContentHtml() {
+    if (checkupError) {
+      return `<section class="checkup-error panel" role="alert">
+        <span class="checkup-error-glyph">${icon('info')}</span>
+        <div><span class="eyebrow">CHECKUP UNAVAILABLE</span><h2>这次体检没有完成</h2><p>${esc(checkupError)}</p>
+          <p class="checkup-error-hint">请确认本地 Sonora 服务仍在运行，再点“重新体检”；如果服务版本较旧，请关闭服务后重新运行 <code>安装Sonora.cmd</code>。</p></div>
+      </section>`;
+    }
+    if (!checkupSnapshot) {
+      return `<section class="checkup-loading panel" aria-live="polite">
+        <span class="checkup-loading-glyph" aria-hidden="true">${icon('refresh')}</span>
+        <div><span class="eyebrow">CHECKING LOCALLY</span><strong>正在体检…</strong>
+          <p>只读检查 Python 版本、.venv、CPU 依赖、模型缓存与本地服务，不会启动推理。</p></div>
+      </section>`;
+    }
+    const data = checkupSnapshot;
+    const summary = data.summary && typeof data.summary === 'object' ? data.summary : {};
+    const status = ['ready', 'attention', 'blocked'].includes(summary.status) ? summary.status : 'attention';
+    const statusLabel = { ready: '检查通过', attention: '有提醒', blocked: '需要修复' }[status];
+    const checks = Array.isArray(data.checks) ? data.checks : [];
+    const modes = Array.isArray(data.modes) ? data.modes : [];
+    const recommendations = Array.isArray(data.recommendations) ? data.recommendations.filter(Boolean) : [];
+    const cache = data.cache && typeof data.cache === 'object' ? data.cache : {};
+    const cacheItems = Array.isArray(cache.items) ? cache.items : [];
+    const cachedCount = Number.isFinite(Number(cache.cachedCount)) ? Number(cache.cachedCount) : cacheItems.filter(item => item.present).length;
+    const cacheCount = Number.isFinite(Number(cache.totalCount)) ? Number(cache.totalCount) : cacheItems.length;
+    const env = data.environment && typeof data.environment === 'object' ? data.environment : {};
+    const readyModes = Number.isFinite(Number(summary.readyModes)) ? Number(summary.readyModes) : modes.filter(mode => mode.ready).length;
+    const totalModes = Number.isFinite(Number(summary.totalModes)) ? Number(summary.totalModes) : modes.length;
+    const warnings = Number.isFinite(Number(summary.warnings)) ? Number(summary.warnings) : 0;
+    const modeCards = modes.map(mode => {
+      const ready = mode.ready === true;
+      const requirements = Array.isArray(mode.requirements) ? mode.requirements : [];
+      const passed = requirements.filter(req => req.ready === true).length;
+      const missingCount = Math.max(0, requirements.length - passed);
+      const rows = requirements.map(req => {
+        const ok = req.ready === true;
+        const fix = !ok && req.fix ? `<em><b>怎么修</b>${esc(req.fix)}</em>` : '';
+        const size = ok && req.kind === 'weight' && Number.isFinite(Number(req.bytes))
+          ? `<small>${esc(formatBytes(req.bytes))}</small>` : '';
+        return `<li class="${ok ? 'is-ok' : 'is-missing'}">${icon(ok ? 'check' : 'close')}<span class="checkup-req-copy"><b>${esc(req.label || req.id || '组件')}</b>${size}${fix}</span><span class="checkup-req-state">${ok ? '就绪' : '缺失'}</span></li>`;
+      }).join('');
+      const details = requirements.length
+        ? `<details class="checkup-requirements"${ready ? '' : ' open'}><summary><span>检查项</span><b>${passed}/${requirements.length}</b></summary><ul>${rows}</ul></details>`
+        : '<p class="checkup-empty">服务没有返回这个模式的检查项。</p>';
+      return `<article class="checkup-mode checkup-mode-${esc(mode.id || 'mode')} ${ready ? 'is-ok' : 'is-missing'}" data-checkup-mode="${esc(mode.id || '')}">
+        <div class="checkup-mode-head"><div><span class="eyebrow">${mode.id === 'piano' ? 'PIANO SOLO' : mode.id === 'general' ? 'GENERAL MUSIC' : 'TRANSCRIPTION MODE'}</span><h3>${esc(mode.name || mode.id || '转谱模式')}</h3></div>
+          <span class="checkup-mode-state">${ready ? '已就绪' : '缺 ' + missingCount + ' 项'}</span></div>
+        <p class="checkup-mode-engine">${esc(mode.engine || '')}</p>
+        ${details}
+      </article>`;
+    }).join('');
+    const baseChecks = checks.map(check => {
+      const st = check.status === 'ok' ? 'ok' : check.status === 'error' ? 'error' : 'warn';
+      const stateWord = st === 'ok' ? '通过' : st === 'warn' ? '提醒' : '需修复';
+      return `<article class="checkup-check is-${st}" data-check-id="${esc(check.id || '')}">
+        <span class="checkup-check-glyph">${icon(st === 'ok' ? 'check' : st === 'warn' ? 'info' : 'close')}</span>
+        <div class="checkup-check-body"><div class="checkup-check-top"><span class="checkup-check-label">${esc(check.label || '')}</span><span class="checkup-check-state">${stateWord}</span></div>
+          <strong>${esc(check.summary || '')}</strong><p>${esc(check.detail || '')}</p>
+          ${check.fix ? `<p class="checkup-fix"><b>怎么修</b>${esc(check.fix)}</p>` : ''}</div>
+      </article>`;
+    }).join('');
+    const cacheRows = cacheItems.map(item => `<li class="${item.present ? 'ok' : 'missing'}"><span class="cache-dot" aria-hidden="true"></span><span class="cache-name">${esc(item.label || item.id || '权重')}<small>${esc(item.location || '')}</small></span><b>${item.present ? esc(formatBytes(item.bytes)) : '未缓存'}</b></li>`).join('');
+    const envBits = [env.platform, env.machine, env.cpuCount ? env.cpuCount + ' 核 CPU' : '', env.pythonVersion ? 'Python ' + env.pythonVersion : ''].filter(Boolean).join(' · ');
+    return `<div class="checkup-result" data-checkup-status="${esc(status)}">
+      <section class="checkup-summary is-${status}" aria-labelledby="checkupSummaryTitle">
+        <span class="checkup-summary-glyph">${icon(status === 'ready' ? 'check' : status === 'blocked' ? 'close' : 'info')}</span>
+        <div class="checkup-summary-copy"><span class="eyebrow">HEALTH REPORT · ${esc(statusLabel)}</span><h2 id="checkupSummaryTitle">${esc(summary.title || '体检结果')}</h2><p>${esc(summary.detail || '')}</p></div>
+        <div class="checkup-summary-metrics">
+          <div><strong>${readyModes}<small>/${totalModes}</small></strong><span>模式就绪</span></div>
+          <div><strong>${cachedCount}<small>/${cacheCount}</small></strong><span>权重缓存</span></div>
+          <div><strong>${warnings}</strong><span>条提醒</span></div>
+        </div>
+      </section>
+      ${recommendations.length ? `<section class="checkup-next panel" aria-labelledby="checkupNextTitle"><div class="checkup-next-head"><span class="eyebrow">WHAT TO DO NEXT</span><h2 id="checkupNextTitle">${status === 'ready' ? '现在可以开始' : '按下面做，再重新体检'}</h2></div><ol class="checkup-next-list">${recommendations.map(item => `<li>${esc(item)}</li>`).join('')}</ol></section>` : ''}
+      <section class="checkup-section" aria-labelledby="checkupBaseTitle"><div class="section-bar"><h2 id="checkupBaseTitle">基础环境</h2><span>${esc(envBits || '仅显示检查结果')}</span></div><div class="checkup-check-grid">${baseChecks || '<p class="checkup-empty">没有返回基础检查项。</p>'}</div></section>
+      <section class="checkup-section" aria-labelledby="checkupModesTitle"><div class="section-bar"><h2 id="checkupModesTitle">转谱模式与缺失项</h2><span>按模式列出全部要求 · 缺失项附“怎么修”</span></div><div class="checkup-mode-grid">${modeCards || '<p class="checkup-empty">没有返回转谱模式。</p>'}</div></section>
+      <section class="checkup-cache panel" aria-labelledby="checkupCacheTitle"><div class="checkup-cache-head"><div><span class="eyebrow">MODEL CACHE</span><h2 id="checkupCacheTitle">模型缓存</h2><p>${esc(cache.label || '本地模型权重缓存')} · 只读清点，不下载权重。缺失的自动权重会在首次转谱时下载。</p></div><strong>${esc(formatBytes(cache.totalBytes))}</strong></div>${cacheRows ? `<ul class="engine-cache-list">${cacheRows}</ul>` : '<p class="checkup-empty">服务没有返回模型缓存清单。</p>'}</section>
+      <div class="checkup-actions"><button class="btn primary" type="button" data-action="refresh-checkup">${icon('refresh')}重新体检</button><a class="btn" href="#/app">回工作台 ${icon('arrow')}</a><a class="btn ghost" href="#/connect">转谱引擎</a></div>
+    </div>`;
+  }
+
+  function checkupHtml() {
+    return `<div class="app-view route-in"><div class="app-main container">
+      <header class="app-header checkup-header reveal"><div><span class="eyebrow">ENVIRONMENT CHECKUP · 环境体检</span><h1>先体检，<br>再开弹。</h1><p>用中文说明当前环境缺什么、应该怎么修。只读检查 Python、依赖、模型缓存和本地端口，不会启动推理，也不会自动下载模型。</p></div><div class="checkup-head-actions"><button class="btn primary" type="button" data-action="refresh-checkup">${icon('shield')}重新体检</button><a class="btn ghost" href="#/connect">转谱引擎 ${icon('arrow')}</a></div></header>
+      <div id="checkupContent" aria-live="polite">${checkupContentHtml()}</div>
+      <p class="checkup-footnote">一键修复：先关闭正在运行的 Sonora 服务窗口，再双击项目根目录的 <code>安装Sonora.cmd</code>。它会检查 Python 3.12、创建或修复 <code>.venv</code>、安装 CPU 依赖并检测模型缓存与端口，完成后自动启动并打开本页。</p>
+    </div></div>`;
+  }
+
+  async function runCheckup() {
+    if (checkupLoading) return;
+    checkupLoading = true;
+    checkupError = '';
+    const button = $('[data-action="refresh-checkup"]');
+    if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
+    const mount = $('#checkupContent');
+    if (mount && !checkupSnapshot) mount.innerHTML = checkupContentHtml();
+    try {
+      const response = await fetch('/api/v1/checkup', { headers: { Accept: 'application/json' }, credentials: 'include', cache: 'no-store' });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data || data.ok !== true) {
+        throw new Error(data?.error || (response.status === 404 ? '本地服务没有环境体检接口，可能是旧版本；请关闭后运行 安装Sonora.cmd。' : `服务返回 HTTP ${response.status}`));
+      }
+      checkupSnapshot = data;
+    } catch (err) {
+      checkupSnapshot = null;
+      checkupError = err && err.message ? err.message : '无法读取体检结果。';
+    }
+    checkupLoading = false;
+    if (button) { button.disabled = false; button.removeAttribute('aria-busy'); }
+    if (document.body.dataset.route === '/checkup') {
+      const currentMount = $('#checkupContent');
+      if (currentMount) currentMount.innerHTML = checkupContentHtml();
+      const again = $('[data-action="refresh-checkup"]');
+      if (again) { again.disabled = false; again.removeAttribute('aria-busy'); }
+    }
+  }
+
   function connectHtml() {
     const c = state.connection || {};
     const provider = c.provider || 'local-bridge';
@@ -874,8 +997,8 @@
       </section>
       <div class="connect-layout">
         <section class="panel connect-intro reveal d1"><span class="tag ${provider === 'local-bridge' ? 'good' : ''}">${def.badge}</span><h2 style="margin-top:16px">连接步骤</h2><p>先把模型服务跑起来，再让 Sonora 找到它。</p><div class="provider-stack" role="radiogroup" aria-label="转谱服务类型">${radios}</div>
-          <ol class="guide-list"><li>另开一个终端，在项目根目录运行 <code>.venv\\Scripts\\python.exe web\\bridge_server.py</code>（默认 <code>http://127.0.0.1:8765</code>）。任何实现同一协议的 API 也可以。</li><li>在右侧填写服务地址、访问密钥（如需要）和模型 ID。</li><li>点击“测试连接”。成功后，回到工作台导入音频并点击“开始转谱”，等待真实进度并保存进谱库。</li></ol>
-          <div class="notice">本地服务默认地址：<code>http://127.0.0.1:8765</code><br>健康检查：<code>GET /api/v1/health</code> · 作业创建：<code>POST /api/v1/jobs</code><br><a class="text-link" href="API_CONTRACT.md" target="_blank" rel="noopener">查看接口约定</a></div>
+          <ol class="guide-list"><li>首次使用请双击项目根目录的 <code>安装Sonora.cmd</code>：检查 Python 3.12、创建 <code>.venv</code>、安装 CPU 依赖、检测模型缓存和端口，并自动启动。之后用 <code>StartSonora.cmd</code> 启动即可。</li><li>在右侧填写服务地址（默认 <code>http://127.0.0.1:8765</code>）、访问密钥（如需要）和模型 ID。</li><li>点击“测试连接”。成功后，回到工作台导入音频并点击“开始转谱”，等待真实进度并保存进谱库。</li></ol>
+          <div class="notice">本地服务默认地址：<code>http://127.0.0.1:8765</code><br>健康检查：<code>GET /api/v1/health</code> · 作业创建：<code>POST /api/v1/jobs</code><br><a class="text-link" href="#/checkup">不确定缺少什么？去做一次环境体检 →</a> · <a class="text-link" href="API_CONTRACT.md" target="_blank" rel="noopener">查看接口约定</a></div>
         </section>
         <section class="panel connect-form-panel reveal d2"><span class="eyebrow">CONNECTION</span><h2 style="margin-top:10px">连接配置</h2><p>填写服务信息并测试。密钥只放在当前标签页会话，不会写进账号或 localStorage。</p>
           <form id="connectForm" class="form-stack" novalidate>
@@ -926,12 +1049,14 @@
     else if (path === '/library') { html = libraryHtml(account); title = '谱库 · Sonora 声谱'; }
     else if (path === '/my-scores') { html = myScoresHtml(account); title = '我的谱子 · Sonora 声谱'; }
     else if (path === '/connect') { html = connectHtml(); title = '转谱引擎 · Sonora 声谱'; }
+    else if (path === '/checkup') { checkupSnapshot = null; checkupError = ''; html = checkupHtml(); title = '环境体检 · Sonora 声谱'; }
     else html = notFoundHtml();
     view.innerHTML = html;
     document.title = title;
     document.body.dataset.route = path;
     window.scrollTo(0, 0);
     if (path === '/app') initDashboard();
+    if (path === '/checkup') runCheckup();
     if (account && state.activeJob?.jobId && ['queued', 'processing'].includes(state.activeJob.status)) {
       startJobPolling(state.activeJob.jobId);
     }
@@ -1949,6 +2074,7 @@
       if (action === 'retry-with-piano') { retryWithPiano(); return; }
       if (action === 'rerun-with-piano') { rerunWithPiano(actionEl.dataset.id || ''); return; }
       if (action === 'open-report') { openTranscriptionReport(actionEl.dataset.id || ''); return; }
+      if (action === 'refresh-checkup') { runCheckup(); return; }
       if (action === 'cancel-job') { openCancelJobModal(); return; }
       if (action === 'confirm-cancel-job') { cancelActiveJob(); return; }
       if (action === 'dismiss-job') { stopJobPolling(); state.activeJob = null; saveState(); renderRoute(); toast('已收起任务，草稿仍然保留'); return; }

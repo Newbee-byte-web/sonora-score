@@ -42,7 +42,8 @@ if ($listener) {
 
 if (-not (Test-Path -LiteralPath $python)) {
   Write-Host "找不到 .venv\Scripts\python.exe" -ForegroundColor Red
-  Write-Host "请确认项目依赖的 .venv 存在（见 web\README.md）。"
+  Write-Host '首次使用：关闭本窗口，双击项目根目录的 安装Sonora.cmd。'
+  Write-Host '它会检查 Python 3.12、创建 .venv、安装 CPU 依赖并自动启动。'
   Read-Host '按回车关闭窗口'
   exit 1
 }

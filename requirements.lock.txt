@@ -85,4 +85,4 @@ urllib3==2.8.1
 verovio==6.4.1
 webcolors==25.10.0
 Werkzeug==3.1.9
-﻿absl-py==2.5.1
+absl-py==2.5.1

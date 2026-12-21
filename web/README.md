@@ -8,13 +8,26 @@ Transkun + Beat This! → 量化谱面 → 卷帘 / 五线谱 / 简谱 → 保�
 
 > 当前是**本机使用版**，没有公网部署，没有 HTTPS 终止、邮件验证、找回密码或 OAuth；不要把服务直接暴露到公网。
 
+## 迭代 3（2026-12-21 晚）：一键安装 + 中文环境体检
+
+- **一键安装**：项目根目录新增 **`安装Sonora.cmd`**（调用带 BOM 的 `InstallSonora.ps1`，兼容 Windows PowerShell 5.1）。流程：检查 Python 3.12（找不到会说明并打开 python.org）→ 创建/修复 `.venv`（损坏旧环境改名 `.venv.broken-*` 备份）→ 安装 CPU 版 `torch==2.4.1+cpu` / `torchaudio==2.4.1+cpu` → `pip install --no-deps -r requirements.lock.txt` → 只读检测模型缓存与端口 → 自动启动并打开 `#/checkup`。如果 Sonora 已在运行，安装器直接打开页面；默认端口被其他程序占用时自动改选邻近空闲端口；`-CheckOnly -NoOpen -NoPause` 只体检不改环境，`-Port` 可选端口。
+- **安装器真实阻断修复**：`requirements.lock.txt` 第 88 行开头有隐藏 U+FEFF（`absl-py==2.5.1`），会让 `pip install --no-deps -r` 报 `Invalid requirement`，在第三步中断。已移除 BOM 并新增回归断言。另修复服务控制台 “Open” 提示写死 8765 的问题，现在显示真实端口。
+- **环境体检页** 路由 `#/checkup`，导航第五项 **环境体检**（公开，访客也可看），只读调用同源 `GET /api/v1/checkup`：
+  - 顶部中文状态 `ready`（环境就绪，可以开始转谱）/ `attention`（可以继续，但还有提醒）/ `blocked`（还缺运行组件，先按提示修复），并显示模式就绪数、权重缓存数/大小、提醒数。
+  - 基础环境：Python 版本（要求3.12.x）、项目 `.venv`、可用磁盘、本地服务端口；每项中文状态、详情与“怎么修”。
+  - 两种转谱模式分别列出全部 `requirements`（包与权重）；缺失项自动展开，逐条附 **“怎么修”**：缺依赖→关闭服务后跑 `安装Sonora.cmd`；缺 Beat This!/HDEMUCS 权重→首次使用自动下载约77/319 MB；缺 Transkun/Basic Pitch 包内权重→修复安装。
+  - 模型缓存清单、下一步建议、页脚的一键安装说明，以及双处“重新体检”按钮（每次都会重新请求 API）。
+  - 只读：不启动推理、不下载权重、不修改文件；API 失败/旧服务返回可读错误而非白屏。桌面 1440、手机 390、320、900 等宽度无横溢。
+- **`GET /api/v1/checkup`**（v0.6 新增，免登录；仍受可选 Bearer 限制）返回 `summary`、`environment`（版本/venv/平台/CPU/磁盘/安装器存在；无绝对路径）、`checks[]`、`modes[].requirements[].fix`、`cache`、`recommendations`、`note`。服务版本 **0.6.0**（`SonoraApp/0.6`），health 的 `features` 加 `environment_checkup`。纯逻辑在 `web/environment_check.py`，CLI `python web\environment_check.py --json`。
+- 验收：新增 `web/environment_check_test.py` **48/48 PASS**（真 API/无路径/版本、ready页、刷新请求、390、模拟缺 ONNX+HDEMUCS 的 blocked UI与fix、attention-only、503错误、`InstallSonora.ps1 -CheckOnly`、`安装Sonora.cmd` wrapper、已运行幂等、requirements BOM）；回归 `engine_section_test.py` **49/49**、`home_section_test.py` **50/50**、`transcription_report_test.py` **26/26**、`workbench_section_test.py` **82/82**、`smoke_test.py` **83/83**、`job_manager_test.py` **12/12**、`transcription_general_test.py` **6/6**。另实际运行 `安装Sonora.cmd -Port 8899 -NoOpen -NoPause`：五步走完并启动0.6.0，health/checkup=ready 2/2、4/4，随后停止测试实例（该路径已有`.venv`与torch，未重新下载大包）。截图 `logs/web/60-environment-checkup-desktop.png`、`61-environment-checkup-missing.png`、`62-environment-checkup-mobile.png`，报告 `logs/web/ITERATION3_INSTALL_CHECKUP_VALIDATION.md`。
+
 ## 迭代 2（2026-12-21 晚）：首页滚轮翻转 + 通用转谱报告 / 失败指引
 
 - **首页 Hero 翻转触发改为滚轮**：鼠标停在 `.hero-deck` 上时，向下滚轮翻到“一束声音，三种读法”的结果面，向上滚轮翻回正面；悬停本身不再翻。使用累计阈值 48 与 480ms 锁定，防止触控板小抖动/连续翻面；**只有会改变当前朝向的滚轮才 `preventDefault`**，显示背面后继续同向滚动会正常滚页面。移出卡片不会自动翻回；`prefers-reduced-motion` 下不旋转，而是瞬时切换正/反面可见性。首页文案增加了“鼠标停在卡片上，滚动滚轮翻到结果面”的提示。`home_section_test.py` 更新并扩到 **50/50**。
 - **通用转谱报告**：成功结果新增结构化 `result.report`（schemaVersion 1）：模式/引擎、实际选择的音频（`00_audio.wav` 或去鼓的 `30_general_mix.wav`）、是否去鼓、鼓能量占比与阈值、源能量估计、总耗时/各阶段耗时、音符/小节、BPM/调性、`rhythm`（`regular` / `irregular_fallback_4_4` / `approximate_meter`、原始 `timeSignatureSource`、观测/推断/弱起拍数、友好 warnings）及固定限制。`finishJob` 把 report 随谱项目存到服务器；谱库卡与首页最新完成卡都有 **“转谱报告”** 按钮。
 - **报告弹窗**（可访问、自动聚焦报告标题而非底部按钮）：顶部固定提醒“实验模式：输出的是钢琴缩谱初稿，不包含鼓谱”；把拍位/回退 4/4 警告放在数据事实之前；显示 10 项关键事实、可展开的阶段耗时/HDEMUCS 源能量/原始拍号说明。通用报告含 **“用钢琴模式再转一次”**；桌面 1440 与手机 390 均验证。
 - **更明确的失败提示**：`transcribe_job.explain_job_failure()` 把异常映射为 `failure{code,title,hint,stage,suggestedMode}`，保留原始 `error`。常见分别：没有有音高声部→换清晰短片段/钢琴模式；HDEMUCS 失败→检查通用模式权重与日志；音频太短/太长/无法读取；MIDI 导出/结构/量化等。`jobPanelHtml` 显示具体标题、原始信息、下一步建议；“再试一次”、可选“改用钢琴模式再试”（切换模式后复用草稿）、“查看最近转谱日志”、“收起任务，保留草稿”。前端提交/轮询的 401/404/断连也写入结构化 failure。
-- **用钢琴模式再转一次**：新 `POST /api/v1/jobs/{jobId}/rerun {transcriptionMode:"piano"}`；服务端只允许本人已完成任务，复用 `曲目/<scoreId>/00_audio.wav`（无则 `00_source.*`）创建**新 task/新 score**，保留原任务/报告。前端在报告里点它→回到工作台，activeJob 为 piano，显示 `Transkun 识别钢琴` 的进度并照常轮询/取消。接口版本 **0.5.0**，`server_version=SonoraApp/0.5`。
+- **用钢琴模式再转一次**：新 `POST /api/v1/jobs/{jobId}/rerun {transcriptionMode:"piano"}`；服务端只允许本人已完成任务，复用 `曲目/<scoreId>/00_audio.wav`（无则 `00_source.*`）创建**新 task/新 score**，保留原任务/报告。前端在报告里点它→回到工作台，activeJob 为 piano，显示 `Transkun 识别钢琴` 的进度并照常轮询/取消。当时接口版本 **0.5.0**，`server_version=SonoraApp/0.5`（迭代3后为0.6.0/0.6）。
 - 验收：`web/workbench_section_test.py` **82/82**（真实 general 作业产出报告、弹窗 10 facts/节拍 warnings、真实 piano rerun 并取消）、`web/home_section_test.py` **50/50**、新增 `web/transcription_report_test.py` **26/26**（分类单元 + API 校验 + 失败指引 UI + 真实 41_structure 的拍位回退告警 UI）、`web/engine_section_test.py` **49/49**、`web/smoke_test.py` **83/83**、`web/job_manager_test.py` **12/12**、`web/transcription_general_test.py` **6/6**。截图 `logs/web/53-general-transcription-report.png`、`55-general-transcription-report-mobile.png`、`56-general-failure-guidance.png`、`54-piano-rerun-from-report.png`、`57-general-rhythm-fallback-report.png`。详见 `logs/web/ITERATION2_REPORT_AND_WHEEL_VALIDATION.md`。
 
 ## 转谱引擎页（2026-12-21 下午，迭代 1）
@@ -24,7 +37,7 @@ Transkun + Beat This! → 量化谱面 → 卷帘 / 五线谱 / 简谱 → 保�
 - “测试连接”仍只发一个真实健康检查；成功后逐模式显示 **已就绪 / 缺少组件 / 待检测**，结果写进 `state.connection.modes`。按钮在已连接后变为“重新检测”，状态显示服务版本、上次检测时间和 **450.5 MB / 4 个权重文件**（本机实测）。
 - 下方“模型缓存与本地诊断”列出 Transkun 2、Beat This!、HDEMUCS、Basic Pitch ONNX 各自的大小和位置标签（不回传本机绝对路径）；“查看最近转谱日志”通过需登录的 `GET /api/v1/engine/log` 打开当前账号最近一条有日志任务的尾部 16 KB。
 - 安全/边界：日志接口按当前账号过滤，别的账号仍返回 404；`startTranscription` 若发现当前工作台模式 `ready:false`，会在发 `POST /api/v1/jobs` 之前阻止并说明缺的组件，保留草稿并引导到转谱引擎页。`transcriptionMode` 仍是工作台的选择；`model` 固定 ID `transkun-2+beat-this` 作为整个本地服务的连接 ID，两个模式共用。
-- 模型连接页的旧文案“只用 Transkun / 账号后端尚未接入”已移除；`PROVIDERS`、服务 `/api/v1/models` 和页面提示统一说明现在是双模式服务。接口版本 **0.5.0**，`server_version=SonoraApp/0.5`。
+- 模型连接页的旧文案“只用 Transkun / 账号后端尚未接入”已移除；`PROVIDERS`、服务 `/api/v1/models` 和页面提示统一说明现在是双模式服务。当时接口版本 **0.5.0**，`server_version=SonoraApp/0.5`（迭代3后为0.6.0/0.6）。
 - 验收：新增 `web/engine_section_test.py` **49/49 PASS**（隔离 8877）：真实 health 两模式就绪 + 空缓存缺组件、零外露绝对路径、未登录日志 401、新账号日志 404、未检测→已就绪、重新检测、模式标记跟随、日志弹窗、390 单列、缺组件状态与作业前置拦截。回归 `smoke_test.py` **83/83**、`home_section_test.py` **50/50**、`workbench_section_test.py` **82/82**、`job_manager_test.py` **12/12**。
   截图：`logs/web/49-engine-section-before-test.png`、`50-engine-section-ready.png`、`51-engine-section-mobile.png`；详见 `logs/web/ITERATION1_ENGINE_ROOM_VALIDATION.md`。
 
@@ -67,7 +80,9 @@ Transkun + Beat This! → 量化谱面 → 卷帘 / 五线谱 / 简谱 → 保�
 
 ## 启动（一个进程）
 
-推荐双击桌面上的 **“Sonora 声谱”快捷方式**，或项目根目录的 **`StartSonora.cmd`**（`StartSonora.ps1` 会先检查 8765 是否已运行：已运行就只打开页面；缺 `.venv`/端口被占会给出提示）。旧的 `启动Sonora.cmd` 仍保留。也可以在项目根目录：
+**首次使用**：双击项目根目录的 **`安装Sonora.cmd`**。它会检查 Python 3.12、创建 `.venv`、安装 CPU 依赖、检测模型缓存和端口，并自动启动浏览器打开环境体检页；如没有 Python 会说明去哪下载。只检查不改环境：`安装Sonora.cmd -CheckOnly -NoOpen -NoPause`。
+
+**以后每次**推荐双击桌面上的 **“Sonora 声谱”快捷方式**，或项目根目录的 **`StartSonora.cmd`**（`StartSonora.ps1` 会先检查 8765 是否已运行：已运行就只打开页面；缺 `.venv` 会提示先运行安装器；端口被占会给出提示）。旧的 `启动Sonora.cmd` 仍保留，但首次使用也应先运行 `安装Sonora.cmd`。也可以在项目根目录：
 
 ```powershell
 $env:PYTHONUTF8='1'
@@ -84,7 +99,7 @@ $env:PYTHONUTF8='1'
 .\.venv\Scripts\python.exe web\bridge_server.py --port 8877 --db logs\web\test_smoke.sqlite3
 # 只开 API、不托管静态页面（兼容旧桥接用法）
 .\.venv\Scripts\python.exe web\bridge_server.py --no-static
-# 可选 API 密钥（前端在“模型连接 → 访问密钥”里填同一个值）
+# 可选 API 密钥（前端在“转谱引擎 → 访问密钥”里填同一个值）
 .\.venv\Scripts\python.exe web\bridge_server.py --token <key>
 ```
 
@@ -131,16 +146,18 @@ $env:PYTHONUTF8='1'
 |---|---|
 | [index.html](index.html) | 页面骨架 + CSP meta；无 inline script |
 | [styles.css](styles.css) | 设计系统、响应式、reduced-motion、焦点与新增控件 |
-| [app.js](app.js) | hash 路由、账号、音频解码、草稿/标题、API 连接、转谱模式、作业轮询/取消、谱库同步/删除、首页翻转卡、工作台试听播放器与“我的谱子” |
+| [app.js](app.js) | hash 路由、账号、音频解码、草稿/标题、API 连接、转谱模式、作业轮询/取消、谱库同步/删除、首页翻转卡、工作台试听播放器、“我的谱子”、转谱报告与环境体检页 |
 | [auth_service.py](auth_service.py) | SQLite 账号、PBKDF2、哈希会话、按用户谱库、限流与输入校验 |
-| [bridge_server.py](bridge_server.py) | 同源静态 + 账号/谱库 API + 转谱 API + job 恢复/取消/优雅停止 |
+| [bridge_server.py](bridge_server.py) | 同源静态 + 账号/谱库 API + 转谱 API + job 恢复/取消/优雅停止 + `/api/v1/checkup`（0.6.0） |
 | [engine_status.py](engine_status.py) | 不导入模型的就绪探测：已安装包 + Transkun/Beat This!/HDEMUCS/Basic Pitch 权重文件；输出每模式 `ready/missing/requirements` 与缓存字节数 |
+| [environment_check.py](environment_check.py) | 只读环境体检：Python/.venv/磁盘/端口 + 每模式缺失项中文“怎么修”、模型缓存与下一步建议；CLI `--json`/文本 |
 | [transcribe_job.py](transcribe_job.py) | 真实转谱流水线与新曲目产物（不覆盖 clean01 / 正式页） |
 | [smoke_test.py](smoke_test.py) | 浏览器 UI 全流程（模拟转谱 API，真实账号/核验/同步/删除）；最近 **83/83** |
 | [home_section_test.py](home_section_test.py) | 首页板块验收：滚轮翻转（阈值/锁定/页面滚动/悬停不触发）、reduced-motion 瞬时换面、“我的谱子”空态/同步/删除/移动；**50/50** |
 | [workbench_section_test.py](workbench_section_test.py) | 工作台验收：三块对齐、试听播放与飞音符、最新生成谱、真实通用作业（中文标题）、结构化报告/告警/节拍、piano rerun、390/reduced-motion；**82/82** |
 | [engine_section_test.py](engine_section_test.py) | 转谱引擎页验收：真实 health 就绪、空缓存缺权重、缓存占用、未登录/无日志边界、详情/重新检测、日志弹窗、模式拦截、390；**49/49** |
 | [transcription_report_test.py](transcription_report_test.py) | 迭代2报告与失败验收：失败分类/拍位回退单元、rerun API 校验、失败卡标题/建议/钢琴后备 UI、真实结构拍位回退告警渲染；**26/26** |
+| [environment_check_test.py](environment_check_test.py) | 迭代3一键安装/环境体检验收：API/ready/blocked/attention/错误态页面、390、PowerShell CheckOnly、中文 cmd wrapper、幂等、requirements BOM；**48/48** |
 | [transcription_general_test.py](transcription_general_test.py) | 通用转谱鲁棒性：短片段不规则 Beat This! 拍位→近似4/4回退、正常拍位路径、未知模式拒绝；**6/6** |
 | [bridge_smoke_test.py](bridge_smoke_test.py) | 真实浏览器→账号→桥接→Transkun→新 player 端到端；最近 **26/26** |
 | [auth_smoke_test.py](auth_smoke_test.py) | SQLite/API 安全与多用户隔离、Hash 落库、限流；最近 **34/34** |
@@ -151,6 +168,7 @@ $env:PYTHONUTF8='1'
 | [assets/sample-roll.png](assets/sample-roll.png) | 首页跟弹页真实截图 |
 | [../启动Sonora.cmd](../启动Sonora.cmd) | 双击启动并打开 `http://127.0.0.1:8765/web/` |
 | [../StartSonora.cmd](../StartSonora.cmd) / [../StartSonora.ps1](../StartSonora.ps1) | 新版启动器：重复启动检测、缺环境/端口占用提示；支持 `-Port`、`-NoOpen` |
+| [../安装Sonora.cmd](../安装Sonora.cmd) / [../InstallSonora.ps1](../InstallSonora.ps1) | 迭代3 一键安装器：Python 3.12 检查、.venv、CPU 依赖、缓存/端口检测、自动启动并打开环境体检；支持 `-CheckOnly`、`-Port`、`-NoOpen` |
 
 ## 验收
 
@@ -166,6 +184,7 @@ node --check web\app.js
 .\.venv\Scripts\python.exe web\home_section_test.py     # ~15 秒；首页/头像“我的谱子”板块（用隔离服务时设 SONORA_BASE）
 .\.venv\Scripts\python.exe web\engine_section_test.py   # 转谱引擎就绪/缓存/日志；需要服务
 .\.venv\Scripts\python.exe web\transcription_report_test.py     # 报告/失败分类/rerun API/失败提示 UI
+.\.venv\Scripts\python.exe web\environment_check_test.py        # 环境体检页/API + 安装器只读验收
 .\.venv\Scripts\python.exe web\workbench_section_test.py         # ~1–3 分钟；真实通用作业 + 报告 + piano rerun
 .\.venv\Scripts\python.exe web\bridge_smoke_test.py     # ~2 分钟；真实 CPU 模型，15s 音频
 .\.venv\Scripts\python.exe web\auth_smoke_test.py --db logs\web\sonora.sqlite3
@@ -183,7 +202,7 @@ node --check web\app.js
   `22`/`23` 是首页翻转正反面，`24` 是头像“我的谱子”菜单，`29`/`30`/`31` 是手机“我的谱子”/桌面空态/桌面有谱。
 - 汇总：`logs/web/FINAL_M6_M9_VALIDATION.md`（M6–M9 后端/转谱）、`logs/web/HOME_SECTION_VALIDATION.md`（首页板块精修）、
   `logs/web/WORKBENCH_SECTION_VALIDATION.md`（工作台板块精修）、`logs/web/ITERATION1_ENGINE_ROOM_VALIDATION.md`、
-  `logs/web/ITERATION2_REPORT_AND_WHEEL_VALIDATION.md`（本轮）。
+  `logs/web/ITERATION2_REPORT_AND_WHEEL_VALIDATION.md`、`logs/web/ITERATION3_INSTALL_CHECKUP_VALIDATION.md`（本轮）。
 - 受保护产物（正式 `dist/跟弹学习页_v2.html`、`dist/跟弹学习页_v2.mid`、`docs/index.html` 与 `.mid`、`曲目/clean01` 的 roll/export/logs）在真实端到端测试后再次核验 SHA 未变；测试日志里有记录。
 
 ## 已知边界与后续

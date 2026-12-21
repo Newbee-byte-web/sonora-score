@@ -76,7 +76,9 @@ def main() -> int:
         page.wait_for_timeout(350)
         check("Sonora" in page.title() and "声谱" in page.title(), "landing title contains Sonora / 声谱")
         check("把每一段旋律" in page.locator("h1").inner_text(), "landing hero headline is present")
-        check(page.locator(".site-nav .nav-link").count() == 4, "landing top nav has 4 links")
+        check(page.locator(".site-nav .nav-link").count() == 5 and
+              page.locator(".site-nav .nav-link[href='#/checkup']").count() == 1,
+              "landing top nav has 5 links including 环境体检")
         check(page.locator(".site-nav .avatar-btn").count() == 1, "landing top nav has avatar control")
         check(page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "landing has no horizontal overflow at 1440")
         snap(page, "01-landing.png")

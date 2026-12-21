@@ -205,6 +205,12 @@ node --check web\app.js
   用服务器上 `00_audio.wav` 开新钢琴任务（不修改原谱）。服务版本 **0.5.0**。验收 workbench **82/82**、home **50/50**、
   transcription_report **26/26**、engine **49/49**、smoke **83/83**、job_manager **12/12**、transcription_general **6/6**；
   报告 `logs/web/ITERATION2_REPORT_AND_WHEEL_VALIDATION.md`，截图 53–57。
+- **2026-12-21 晚迭代 3（已完成）：一键安装 + 中文环境体检**。新增 `安装Sonora.cmd` / `InstallSonora.ps1`：Python 3.12 检查、`.venv` 创建/修复、
+  CPU torch/torchaudio → `requirements.lock.txt` 固定依赖、缓存/端口检测、自动启动打开；修复 lock 文件内隐藏 BOM。新增 `#/checkup` 与
+  `GET /api/v1/checkup`（服务 **0.6.0**）：ready/attention/blocked 中文摘要、基础环境、按模式缺失项与“怎么修”、模型缓存、下一步建议。
+  验收 `environment_check_test.py` **48/48**、engine **49/49**、home **50/50**、transcription_report **26/26**、workbench **82/82**、smoke **83/83**、
+  job_manager **12/12**、transcription_general **6/6**；真实 `安装Sonora.cmd -Port 8899 -NoOpen` 成功启动并体检 ready。报告
+  `logs/web/ITERATION3_INSTALL_CHECKUP_VALIDATION.md`，截图 60–62。
 
 ## 下一步（可选，不属于本轮）
 
