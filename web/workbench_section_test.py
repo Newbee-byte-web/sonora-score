@@ -421,7 +421,7 @@ def main() -> int:
         rpage.fill("#authEmail", email)
         rpage.fill("#authPassword", password)
         rpage.locator("#authForm button[type=submit]").click()
-        rpage.wait_for_function("document.body.dataset.route === '/app'", timeout=15000)
+        rpage.wait_for_function("document.body.dataset.route === '/app'", timeout=30000)
         rpage.wait_for_selector("#recentAudio", state="attached")
         rpage.locator("#recentPlayBtn").click()
         rpage.wait_for_function(

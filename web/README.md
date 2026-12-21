@@ -8,6 +8,14 @@ Transkun + Beat This! → 量化谱面 → 卷帘 / 五线谱 / 简谱 → 保�
 
 > 当前是**本机使用版**，没有公网部署，没有 HTTPS 终止、邮件验证、找回密码或 OAuth；不要把服务直接暴露到公网。
 
+## 迭代 4（2026-12-21 晚）：练琴体验——变速、倒计时、节拍器、A-B 循环、就近续播
+
+- **练琴设置面板**（`60_page/跟弹学习页_v2.html`）：顶部播放控制下方新增一块三栏面板。速度滑条 **30–100%**、5% 步进，上方五个可点速度点 **30/50/70/85/100%**；只改播放速度，不改音高。WebAudio 调度、倒计时后的走时与节拍器使用同一速度换算，播放中改速会从当前歌曲时间重排而非回零。滑条可拖到 35% 这类中间值，显示当前百分比。
+- **3-2-1 倒计时**默认开启（可关）：大号居中遮罩显示 3→2→1→开始，期间时间不走，开始/继续都先倒数；倒计时中再按播放可取消并保留原续播点。A-B 回跳不会重新倒计时。**节拍器**可选、默认关：按本谱 `beatTimes` 轻响、`beatPositions===1` 重音；开关会重新调度。**A-B 循环**：按当前位置设 A 点/B 点或清除；须先设 A，B 至少晚于 A 0.2 秒，否则显示中文提示；到 B 回 A 继续并显示循环次数，音频/节拍器只调度到 B，清除后立即恢复全程。**暂停续播**：暂停时在所选练习模式内找 ±1.25 秒内最近的实际音符起音并提示，继续时从该起音开始；初次播放仍从 0，拖动进度条按用户所选位置。
+- **左右手模式（准确度优先，不猜）**：审查发现当前转谱的演奏 MIDI 单轨单通道、`20_perf_primary.json` 无手别字段、`60_score_code.json` 的 `split:null`/`handNote` 声明未知/`code` 手别全空，`eval/gold` 也没有手别金标，因此不能确认左右手，不采用音高阈值等猜测。新模板明确显示“练习模式 双手/左手/右手”、并说明“手别未知 / 不会按音高猜测”，左/右按钮锁定。底层只对**全部音符都有 L/R（无缺口）**的谱面解锁：单手模式会过滤卷帘、键盘、声音调度、活跃计数与续播锚点；部分标注仍锁定。合成全量/部分手别副本已验证 1/5/6 活跃计数、11/84 音分别调度、左手续播锚点 2283ms 而非右手 1226ms；该合成只用于测试，不是识别模型。五线谱/简谱保留完整参考。
+- **验收**：新增 `tools/practice_page_test.py` **84/84 PASS**（真实UI倒计时与取消、暂停续播、100%=1.00x/50%=0.51x/35%中间档、无回零重排、节拍器21拍/11重音、A-B重复与清除、1440/820/390/320无横溢、手别门禁与合成单手过滤）。`tools/browser_smoke.py` 现兼容新旧模板（`--id` 可测本地副本）：新模板 clean01 副本 **105/105**、未改的旧正式页 **105/105**。`web/workbench_section_test.py` **82/82 PASS**（隔离 8877 新库，真实 general 任务完成并输出新版页面）。`node --check` / `py_compile` PASS。截图 `logs/web/66-practice-desktop.png` … `73-practice-real-general.png`；报告 `logs/web/ITERATION4_PRACTICE_VALIDATION.md`。
+- **边界**：本轮纯模板/测试/文档，不改服务接口，仍 **0.6.0**；受保护正式成品 `dist/跟弹学习页_v2.html`/`docs/index.html` 原字节保持不动，旧谱页不会被改写，**新转谱/重跑的页面**使用新模板。本地新模板演示页为 `dist/练琴体验演示_v1.4.html`（从 clean01 数据副本构建，仅本地）。
+
 ## 迭代 3（2026-12-21 晚）：一键安装 + 中文环境体检
 
 - **一键安装**：项目根目录新增 **`安装Sonora.cmd`**（调用带 BOM 的 `InstallSonora.ps1`，兼容 Windows PowerShell 5.1）。流程：检查 Python 3.12（找不到会说明并打开 python.org）→ 创建/修复 `.venv`（损坏旧环境改名 `.venv.broken-*` 备份）→ 安装 CPU 版 `torch==2.4.1+cpu` / `torchaudio==2.4.1+cpu` → `pip install --no-deps -r requirements.lock.txt` → 只读检测模型缓存与端口 → 自动启动并打开 `#/checkup`。如果 Sonora 已在运行，安装器直接打开页面；默认端口被其他程序占用时自动改选邻近空闲端口；`-CheckOnly -NoOpen -NoPause` 只体检不改环境，`-Port` 可选端口。
@@ -158,6 +166,8 @@ $env:PYTHONUTF8='1'
 | [engine_section_test.py](engine_section_test.py) | 转谱引擎页验收：真实 health 就绪、空缓存缺权重、缓存占用、未登录/无日志边界、详情/重新检测、日志弹窗、模式拦截、390；**49/49** |
 | [transcription_report_test.py](transcription_report_test.py) | 迭代2报告与失败验收：失败分类/拍位回退单元、rerun API 校验、失败卡标题/建议/钢琴后备 UI、真实结构拍位回退告警渲染；**26/26** |
 | [environment_check_test.py](environment_check_test.py) | 迭代3一键安装/环境体检验收：API/ready/blocked/attention/错误态页面、390、PowerShell CheckOnly、中文 cmd wrapper、幂等、requirements BOM；**48/48** |
+| [../tools/practice_page_test.py](../tools/practice_page_test.py) | 迭代4练琴页验收：真实UI速度/倒计时/节拍器/A-B/暂停续播、响应式、全量与部分手别门禁；**84/84** |
+| [../60_page/跟弹学习页_v2.html](../60_page/跟弹学习页_v2.html) | 单文件跟弹页模板（迭代4新增练琴设置、倒计时遮罩与练习模式手别门禁） |
 | [transcription_general_test.py](transcription_general_test.py) | 通用转谱鲁棒性：短片段不规则 Beat This! 拍位→近似4/4回退、正常拍位路径、未知模式拒绝；**6/6** |
 | [bridge_smoke_test.py](bridge_smoke_test.py) | 真实浏览器→账号→桥接→Transkun→新 player 端到端；最近 **26/26** |
 | [auth_smoke_test.py](auth_smoke_test.py) | SQLite/API 安全与多用户隔离、Hash 落库、限流；最近 **34/34** |
@@ -202,7 +212,8 @@ node --check web\app.js
   `22`/`23` 是首页翻转正反面，`24` 是头像“我的谱子”菜单，`29`/`30`/`31` 是手机“我的谱子”/桌面空态/桌面有谱。
 - 汇总：`logs/web/FINAL_M6_M9_VALIDATION.md`（M6–M9 后端/转谱）、`logs/web/HOME_SECTION_VALIDATION.md`（首页板块精修）、
   `logs/web/WORKBENCH_SECTION_VALIDATION.md`（工作台板块精修）、`logs/web/ITERATION1_ENGINE_ROOM_VALIDATION.md`、
-  `logs/web/ITERATION2_REPORT_AND_WHEEL_VALIDATION.md`、`logs/web/ITERATION3_INSTALL_CHECKUP_VALIDATION.md`（本轮）。
+  `logs/web/ITERATION2_REPORT_AND_WHEEL_VALIDATION.md`、`logs/web/ITERATION3_INSTALL_CHECKUP_VALIDATION.md`、
+  `logs/web/ITERATION4_PRACTICE_VALIDATION.md`（本轮）。
 - 受保护产物（正式 `dist/跟弹学习页_v2.html`、`dist/跟弹学习页_v2.mid`、`docs/index.html` 与 `.mid`、`曲目/clean01` 的 roll/export/logs）在真实端到端测试后再次核验 SHA 未变；测试日志里有记录。
 
 ## 已知边界与后续

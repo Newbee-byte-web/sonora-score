@@ -70,6 +70,8 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--html", type=Path, default=DEFAULT_HTML)
     parser.add_argument("--screenshot", type=Path, default=DEFAULT_SHOT)
+    parser.add_argument("--id", default="clean01",
+                        help="score folder under 曲目/ used for expected payload values")
     args = parser.parse_args()
 
     try:
@@ -78,7 +80,7 @@ def main() -> int:
         print("playwright is not installed; pip install playwright")
         return 2
 
-    folder = args.html.parent.parent / "曲目" / "clean01"
+    folder = args.html.parent.parent / "曲目" / args.id
     score_path = folder / "60_score_code.json"
     score_doc = json.loads(score_path.read_text(encoding="utf-8"))
     staff_doc = json.loads((folder / "60_staff_pages.json").read_text(encoding="utf-8"))
@@ -178,8 +180,13 @@ def main() -> int:
               "play button labels the grand piano instrument")
         check(page.locator("body").get_attribute("data-piano-sample-count") == "30",
               "all 30 grand piano samples decoded")
-        check(page.locator("#handsGroup").is_hidden(),
-              "hand filter group hidden without hand data")
+        if page.locator("#speedRange").count():
+            check(page.locator("#handsGroup").is_visible() and
+                  "手别未知" in page.locator("#handsNote").inner_text(),
+                  "practice deck discloses unknown hand data instead of guessing")
+        else:
+            check(page.locator("#handsGroup").is_hidden(),
+                  "hand filter group hidden without hand data")
         check(page.locator("[data-hand='L']").is_disabled(), "L hand button disabled without hand data")
         check(page.locator("[data-hand='R']").is_disabled(), "R hand button disabled without hand data")
         check(page.locator("#roll").evaluate("c => c.width > 0 && c.height > 0"), "roll canvas has pixels")
@@ -231,7 +238,12 @@ def main() -> int:
 
         time0 = parse_clock(page.locator("#time").inner_text())
         page.locator("#playBtn").click()
-        page.wait_for_timeout(800)
+        if page.locator("#countdownToggle").count():
+            page.wait_for_function(
+                "document.getElementById('playBtn').textContent.includes('暂停') && "
+                "Number(document.body.dataset.timeMs) > 350", timeout=6500)
+        else:
+            page.wait_for_timeout(800)
         time1 = parse_clock(page.locator("#time").inner_text())
         check(time1 > time0 + 0.2, f"play advances time ({time0:.2f} -> {time1:.2f})")
         check(page.locator("#playBtn").get_attribute("aria-pressed") == "true", "play button in playing state")
@@ -364,13 +376,11 @@ def main() -> int:
         sm = re.search(r'<script id="song-data" type="application/json">(.*?)</script>', raw_html, re.S)
         if sm:
             song = json.loads(sm.group(1))
-            active_idx = [i for i, n in enumerate(song["notes"])
-                          if n["onMs"] <= 30000 < n["offMs"]]
-            if active_idx:
-                # Tag every sounding note at this instant, otherwise a filter
-                # to L would rightly drop the other (hand-unknown) sounding notes.
-                for i in active_idx:
-                    song["notes"][i]["hand"] = "L"
+            if song["notes"]:
+                # Tag every note so both the legacy any-hand gate and the new
+                # complete-map gate see a consistent, fully labelled score.
+                for note in song["notes"]:
+                    note["hand"] = "L"
                 compact = json.dumps(song, ensure_ascii=False, separators=(",", ":"))
                 compact = compact.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
                 temp_html = args.html.parent / "_p5_hand_filter_probe.html"

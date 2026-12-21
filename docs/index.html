@@ -31,7 +31,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="pulse"></span> LOCAL-FIRST MUSIC TRANSCRIPTION STUDIO</p>
         <h1>把一段音乐，<br><span class="grad">变成能跟弹的谱。</span></h1>
-        <p class="lede">Sonora 声谱是一套在本机运行的音乐转谱工作台。导入一段音频，等模型把声音写成谱面，再用下落卷帘、五线谱和简谱跟弹练习。</p>
+        <p class="lede">Sonora 声谱是一套在本机运行的音乐转谱工作台。导入一段音频，等模型把声音写成谱面，再用下落卷帘、五线谱和简谱跟弹练习：能变速、倒计时、开节拍器，也能 A-B 循环。</p>
         <div class="actions">
           <a class="btn primary" href="https://github.com/Newbee-byte-web/sonora-score/releases/latest">下载发布包 <span>↓</span></a>
           <a class="btn ghost" href="https://github.com/Newbee-byte-web/sonora-score">查看源码 <span>↗</span></a>
@@ -43,6 +43,7 @@
           <li>MIDI 导出</li>
           <li>首页滚轮翻卡</li>
           <li>一键安装 · 环境体检</li>
+          <li>变速 · A-B 循环</li>
         </ul>
       </div>
       <div class="hero-art">
@@ -71,7 +72,7 @@
       <div class="feature-grid">
         <article class="feature"><span class="f-icon">◉</span><h3>真实转谱流水线</h3><p>Transkun / Basic Pitch → Beat This! 节拍 → PPQ 480 量化 → 五线谱 → MIDI → 单文件跟弹页。引擎页报告双模式就绪与缓存；完成谱还带结构化转谱报告，拍号近似/拍位回退会明确 warning。</p><span class="f-tag">END-TO-END</span></article>
         <article class="feature"><span class="f-icon">⌁</span><h3>两种音乐模式</h3><p>钢琴独奏用 Transkun；人声、吉他、弦乐、小号或混合乐队可以试实验性的“多乐器 / 混合音乐”模式。连接 ID 与模式分开说明。</p><span class="f-tag">PIANO + GENERAL</span></article>
-        <article class="feature"><span class="f-icon">▤</span><h3>三种读谱视图</h3><p>下落卷帘、五线谱、简谱同步播放；支持暂停、定位、当前小节提示，可以下载谱面 MIDI。</p><span class="f-tag">ROLL · STAFF · JIANPU</span></article>
+        <article class="feature"><span class="f-icon">▤</span><h3>跟弹也要练得顺</h3><p>三种读谱视图同步播放。新跟弹页有 30–100% 变速、3-2-1 倒计时、可选节拍器、A-B 循环与暂停后就近续播；下载谱面 MIDI。左右手模式只在有完整可信手别时解锁，不会按音高猜。</p><span class="f-tag">PRACTICE DECK</span></article>
         <article class="feature"><span class="f-icon">◈</span><h3>一键安装，也会体检</h3><p>双击 <code>安装Sonora.cmd</code>：检查 Python、装 CPU 依赖、检测缓存与端口并自动打开；环境体检用中文说清缺什么、怎么修。本地账号、草稿与失败重试仍不离开本机。</p><span class="f-tag">ONE-CLICK SETUP</span></article>
       </div>
     </section>
@@ -100,10 +101,10 @@
     <section id="start" class="wrap section">
       <div class="section-head compact"><div><p class="eyebrow">GET STARTED</p><h2>四步，开弹。</h2></div><p>下载 → 双击安装 → 环境体检 → 导入你的音频。</p></div>
       <div class="steps">
-        <article class="step"><span class="step-n">01</span><h3>下载并解压</h3><p>从 <a href="https://github.com/Newbee-byte-web/sonora-score/releases/latest">Releases</a> 取 <code>sonora-score-v1.3.0.zip</code>，解压到例如 <code>D:\Sonora</code>。</p></article>
+        <article class="step"><span class="step-n">01</span><h3>下载并解压</h3><p>从 <a href="https://github.com/Newbee-byte-web/sonora-score/releases/latest">Releases</a> 取 <code>sonora-score-v1.4.0.zip</code>，解压到例如 <code>D:\Sonora</code>。</p></article>
         <article class="step"><span class="step-n">02</span><h3>双击安装</h3><p>需要 Windows 11 与 Python 3.12（没装安装器会给出下载地址）。双击 <code>安装Sonora.cmd</code>：自动检查 Python、创建 <code>.venv</code>、装 CPU 依赖，再检测模型缓存与端口。</p></article>
         <article class="step"><span class="step-n">03</span><h3>自动启动 + 环境体检</h3><p>安装器自动启动本地服务并打开 <code>127.0.0.1:8765/web/#/checkup</code>。绿色即可用；黄色/红色会逐项说明缺什么、怎么修。以后启动只要双击 <code>StartSonora.cmd</code>。</p></article>
-        <article class="step"><span class="step-n">04</span><h3>登录 → 转谱 → 开弹</h3><p>用 <code>demo@sonora.app</code> / <code>demo1234</code> 登录，在“转谱引擎”点“测试连接”，回工作台上传你有权使用的音频；完成后查看转谱报告，再打开跟弹页。</p></article>
+        <article class="step"><span class="step-n">04</span><h3>登录 → 转谱 → 开弹</h3><p>用 <code>demo@sonora.app</code> / <code>demo1234</code> 登录，在“转谱引擎”点“测试连接”，回工作台上传你有权使用的音频；完成后查看转谱报告，再打开新跟弹页调速度、设 A-B 循环来练习。</p></article>
       </div>
       <div class="terminal">
         <div class="term-top"><span class="dots"><i></i><i></i><i></i></span><span>在解压后的目录 · 也可在 PowerShell 运行</span></div>

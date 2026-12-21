@@ -72,6 +72,44 @@ input[type=range] { width: 100%; accent-color: var(--accent); margin: 16px 0 8px
 .now-chip { color: #ffe066; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .subnote { border-left: 3px solid #46618a; padding: 2px 0 2px 12px; color: var(--muted); font-size: 13px; margin: 10px 0 0; }
 .piano-credit { color: #7183a2; font-size: 11px; margin-top: 6px; }
+.practice-box { margin-top: 14px; padding: 14px 15px 12px; border: 1px solid #2f4665; border-radius: 12px; background: linear-gradient(135deg, rgba(25,48,64,.64), rgba(16,25,43,.8)); }
+.practice-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 10px; }
+.practice-kicker { display: block; color: var(--accent); font-size: 9px; letter-spacing: .17em; margin-bottom: 1px; }
+.practice-head strong { font-size: 18px; letter-spacing: .01em; }
+.practice-help { color: #7f91af; font-size: 11px; text-align: right; line-height: 1.5; }
+.practice-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.05fr); gap: 10px; }
+.practice-block { min-width: 0; padding: 11px 12px 10px; border: 1px solid rgba(133,166,217,.16); border-radius: 11px; background: rgba(5,12,24,.28); }
+.practice-block-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+.practice-block-head label { color: var(--text); font-weight: 600; }
+.practice-block-head output { color: var(--hot); font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.speed-presets { display: flex; justify-content: space-between; gap: 4px; margin: 1px 0; }
+.speed-preset { position: relative; flex: 1 1 0; min-width: 0; border: 0; border-radius: 7px; background: transparent; color: #8fa2bf; padding: 13px 0 0; font-size: 11px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.speed-preset::before { content: ""; position: absolute; left: 50%; top: 1px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; border: 1px solid #6283a9; background: #142137; box-shadow: 0 0 0 2px rgba(12,17,27,.8); }
+.speed-preset:hover { background: rgba(91,226,198,.08); color: var(--text); }
+.speed-preset[aria-pressed="true"] { color: var(--accent); font-weight: 700; }
+.speed-preset[aria-pressed="true"]::before { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 8px rgba(91,226,198,.65), 0 0 0 2px rgba(12,17,27,.8); }
+#speedRange { margin: -1px 0 0; height: 24px; }
+.practice-note { color: #7387a5; font-size: 10.5px; line-height: 1.65; margin: 3px 0 0; }
+.practice-toggle { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; cursor: pointer; }
+.practice-toggle input[type="checkbox"] { width: 15px; height: 15px; margin: 3px 0 0; flex: 0 0 auto; accent-color: var(--accent); }
+.practice-toggle > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.practice-toggle b { font-size: 12px; font-weight: 600; }
+.practice-toggle small { color: #8195b2; font-size: 10.5px; line-height: 1.6; }
+.loop-block .practice-block-head { align-items: flex-start; }
+.loop-info { color: var(--hot); font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; line-height: 1.45; }
+.loop-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.loop-actions button { flex: 1 1 auto; padding: 6px 9px; font-size: 12px; border-radius: 8px; }
+#clearABBtn { color: #a8b8cf; background: transparent; }
+.resume-hint { min-height: 19px; color: #8da0be; font-size: 11px; line-height: 1.6; margin-top: 3px; }
+.resume-hint:not(:empty)::before { content: "↳ "; color: var(--accent); }
+.hands-note { color: #8396b3; font-size: 12px; line-height: 1.65; margin: 3px 2px 0; }
+.hands-note strong { color: #f1d692; }
+.countdown-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; pointer-events: none; background: rgba(5,10,20,.58); backdrop-filter: blur(3px); }
+.countdown-overlay[hidden] { display: none !important; }
+.countdown-card { display: flex; flex-direction: column; align-items: center; min-width: 220px; padding: 23px 34px 21px; border: 1px solid rgba(91,226,198,.48); border-radius: 24px; background: radial-gradient(circle at 50% 30%, rgba(91,226,198,.18), transparent 65%), #111c2f; box-shadow: 0 30px 100px rgba(0,0,0,.55); text-align: center; }
+.countdown-kicker { color: var(--accent); font-size: 11px; letter-spacing: .18em; text-transform: uppercase; }
+#countdownNumber { color: #f6ffe9; font-size: 96px; line-height: 1.01; font-weight: 800; text-shadow: 0 0 28px rgba(91,226,198,.45); font-variant-numeric: tabular-nums; }
+#countdownCaption { color: var(--muted); font-size: 12px; }
 code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
 pre#diag { display: none; overflow: auto; background: #080d17; border: 1px solid #31435f; border-radius: 10px; padding: 14px; color: #c9f7e7; font-size: 13px; line-height: 1.6; white-space: pre-wrap; }
 pre#diag.show { display: block; }
@@ -112,6 +150,18 @@ footer { color: #7183a2; font-size: 12px; padding: 8px 2px 0; }
   #keys { height: 104px; }
   .spacer { flex-basis: 100%; height: 0; }
 }
+@media (max-width: 960px) {
+  .practice-grid { grid-template-columns: 1fr 1fr; }
+  .loop-block { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) {
+  .practice-head { display: block; }
+  .practice-help { display: block; margin-top: 4px; text-align: left; }
+  .practice-grid { grid-template-columns: 1fr; }
+  .loop-block { grid-column: auto; }
+  .practice-block-head { flex-wrap: wrap; }
+  #countdownNumber { font-size: 82px; }
+}
 </style>
 </head>
 <body>
@@ -132,15 +182,45 @@ footer { color: #7183a2; font-size: 12px; padding: 8px 2px 0; }
         <div id="time" aria-live="off">00:00.0 / 00:00.0</div>
         <button id="midiBtn" type="button" title="下载当前谱面的标准 MIDI 文件（PPQ 480）">下载 MIDI</button>
         <div class="spacer"></div>
-        <div class="hands" id="handsGroup" role="group" aria-label="左右手筛选" hidden>
-          <span>左右手</span>
-          <button type="button" data-hand="all">全部</button>
+        <div class="hands" id="handsGroup" role="group" aria-label="左右手练习模式" aria-describedby="handsNote" hidden>
+          <span>练习模式</span>
+          <button type="button" data-hand="all">双手</button>
           <button type="button" data-hand="L" disabled>左手</button>
           <button type="button" data-hand="R" disabled>右手</button>
         </div>
       </div>
+      <div id="handsNote" class="hands-note" aria-live="polite"></div>
       <input id="seek" type="range" min="0" max="59300" step="10" value="0" aria-label="播放进度">
       <div class="piano-credit">大钢琴音色：Salamander Grand Piano · Alexander Holm · CC BY 3.0</div>
+      <div class="practice-box" id="practicePanel" aria-label="练琴设置">
+        <div class="practice-head"><div><span class="practice-kicker">PRACTICE DECK</span><strong>练琴设置</strong></div><span class="practice-help">变速滑条 · 3-2-1 倒计时 · 可选节拍器 · A-B 循环</span></div>
+        <div class="practice-grid">
+          <div class="practice-block speed-block">
+            <div class="practice-block-head"><label for="speedRange">练习速度</label><output id="speedValue" for="speedRange">100%</output></div>
+            <div class="speed-presets" id="speedPresets" role="group" aria-label="速度预设">
+              <button type="button" class="speed-preset" data-speed-preset="30" aria-pressed="false">30%</button>
+              <button type="button" class="speed-preset" data-speed-preset="50" aria-pressed="false">50%</button>
+              <button type="button" class="speed-preset" data-speed-preset="70" aria-pressed="false">70%</button>
+              <button type="button" class="speed-preset" data-speed-preset="85" aria-pressed="false">85%</button>
+              <button type="button" class="speed-preset" data-speed-preset="100" aria-pressed="true">100%</button>
+            </div>
+            <input id="speedRange" type="range" min="30" max="100" step="5" value="100" list="speedMarks" aria-label="练习速度，30% 到 100%">
+            <datalist id="speedMarks"><option value="30"></option><option value="50"></option><option value="70"></option><option value="85"></option><option value="100"></option></datalist>
+            <p class="practice-note">减速不改音高；音符与节拍器一起变慢。</p>
+          </div>
+          <div class="practice-block timing-block">
+            <div class="practice-block-head"><span>起步与节拍</span></div>
+            <label class="practice-toggle"><input id="countdownToggle" type="checkbox" checked><span><b>3-2-1 倒计时</b><small>每次开始或继续前留 3 秒准备</small></span></label>
+            <label class="practice-toggle"><input id="metronomeToggle" type="checkbox"><span><b>节拍器（可选）</b><small>按本谱拍点轻响，第一拍重音</small></span></label>
+          </div>
+          <div class="practice-block loop-block">
+            <div class="practice-block-head"><span>A-B 循环</span><span id="loopInfo" class="loop-info" role="status" aria-live="polite">A — · B —</span></div>
+            <div class="loop-actions"><button type="button" id="setABtn">设 A 点</button><button type="button" id="setBBtn">设 B 点</button><button type="button" id="clearABBtn">清除</button></div>
+            <p class="practice-note">在要重复的起点/终点设点；循环回到 A 时不重新倒计时。</p>
+          </div>
+        </div>
+        <div id="resumeHint" class="resume-hint" aria-live="polite"></div>
+      </div>
       <div class="viewtabs" role="tablist" aria-label="乐谱视图">
         <button type="button" class="viewtab" data-view="roll" role="tab" aria-selected="true" aria-controls="rollView">卷帘</button>
         <button type="button" class="viewtab" data-view="staff" role="tab" aria-selected="false" aria-controls="staffView">五线谱</button>
@@ -173,6 +253,10 @@ footer { color: #7183a2; font-size: 12px; padding: 8px 2px 0; }
       <pre id="diag"></pre>
     </section>
   </main>
+</div>
+
+<div id="countdownOverlay" class="countdown-overlay" role="status" aria-live="assertive" aria-atomic="true" hidden>
+  <div class="countdown-card"><span class="countdown-kicker">准备开始</span><strong id="countdownNumber">3</strong><span id="countdownCaption">倒计时后开始</span></div>
 </div>
 
 <script id="song-data" type="application/json">__SONG_JSON__</script>
@@ -219,7 +303,13 @@ footer { color: #7183a2; font-size: 12px; padding: 8px 2px 0; }
   $('windowInfo').textContent = '音域 ' + PITCH_MIN + '–' + PITCH_MAX;
   $('seek').max = String(data.durationMs);
 
-  var hasHands = notes.some(function (n) { return n.hand === 'L' || n.hand === 'R'; });
+  var handCoverage = 0;
+  for (var hi = 0; hi < notes.length; hi++) {
+    if (notes[hi].hand === 'L' || notes[hi].hand === 'R') handCoverage++;
+  }
+  // Only a complete L/R map may unlock one-hand practice. A partial or
+  // guessed split would silently drop notes, so it stays fully disabled.
+  var hasHands = notes.length > 0 && handCoverage === notes.length;
   var handFilter = 'all';
   function applyHandFilter() {
     var btns = document.querySelectorAll('[data-hand]');
@@ -228,17 +318,25 @@ footer { color: #7183a2; font-size: 12px; padding: 8px 2px 0; }
     }
     document.body.dataset.handFilter = handFilter;
   }
+  $('handsGroup').hidden = false;
+  Array.prototype.forEach.call(document.querySelectorAll('[data-hand]'), function (btn) {
+    if (btn.dataset.hand !== 'all') btn.disabled = !hasHands;
+  });
+  document.body.dataset.handCoverage = String(handCoverage);
+  document.body.dataset.handData = hasHands ? 'full' : (handCoverage ? 'partial' : 'missing');
   if (hasHands) {
-    $('handsGroup').hidden = false;
-    Array.prototype.forEach.call(document.querySelectorAll('[data-hand]'), function (btn) {
-      if (btn.dataset.hand !== 'all') btn.disabled = false;
-    });
+    $('handsNote').textContent = '手别数据完整：可在双手 / 左手 / 右手间切换；单手模式过滤卷帘、键盘、声音与续播定位，五线谱 / 简谱保留完整参考。';
+  } else {
+    $('handsNote').textContent = '手别未知：本谱没有完整可信的左右手标注，左手 / 右手练习暂不可用。不会按音高猜测；当前为双手练习。';
   }
   Array.prototype.forEach.call(document.querySelectorAll('[data-hand]'), function (btn) {
     btn.addEventListener('click', function () {
       if (btn.disabled) return;
+      if (handFilter === btn.dataset.hand) return;
       handFilter = btn.dataset.hand;
       applyHandFilter();
+      if (state.starting) cancelCountdown();
+      if (state.playing) rescheduleAtCurrent();
     });
   });
   applyHandFilter();
@@ -684,20 +782,31 @@ footer { color: #7183a2; font-size: 12px; padding: 8px 2px 0; }
   };
 
   var audioCtx = null, master = null, nodes = [];
-  var state = { playing: false, songTime: 0, ctxT0: 0, fromTime: 0 };
+  var state = {
+    playing: false, starting: false, songTime: 0, ctxT0: 0, fromTime: 0,
+    speed: 1, countdownEnabled: true, metronome: false,
+    loopA: null, loopB: null, loopCount: 0,
+    resumePending: false, resumeAnchor: null, countdownLeft: 0, countdownFrom: 0
+  };
   var resumeAfterSeek = false;
+  var countdownTimer = null;
   var playBtn = $('playBtn'), seek = $('seek'), timeEl = $('time');
+  var countdownOverlay = $('countdownOverlay'), countdownNumber = $('countdownNumber');
+  var speedRange = $('speedRange'), speedValue = $('speedValue');
+  var countdownToggle = $('countdownToggle'), metronomeToggle = $('metronomeToggle');
+  var loopInfo = $('loopInfo'), resumeHint = $('resumeHint');
   var pianoSampleData = null;
   try { pianoSampleData = JSON.parse($('piano-samples').textContent); } catch (e) {}
   var pianoBuffers = {}, pianoRoots = [], pianoState = 'loading';
 
   function setPlayLabel() {
-    if (state.playing) playBtn.textContent = '⏸ 暂停';
+    if (state.starting) playBtn.textContent = '取消倒计时';
+    else if (state.playing) playBtn.textContent = '⏸ 暂停';
     else if (pianoState === 'loading') playBtn.textContent = '载入大钢琴…';
     else if (pianoState === 'ready') playBtn.textContent = '▶ 播放（大钢琴）';
     else playBtn.textContent = '▶ 播放（合成）';
-    playBtn.disabled = pianoState === 'loading' && !state.playing;
-    playBtn.setAttribute('aria-pressed', state.playing ? 'true' : 'false');
+    playBtn.disabled = pianoState === 'loading' && !state.playing && !state.starting;
+    playBtn.setAttribute('aria-pressed', state.playing || state.starting ? 'true' : 'false');
   }
 
   function setPianoState(s) {
@@ -757,8 +866,8 @@ footer { color: #7183a2; font-size: 12px; padding: 8px 2px 0; }
   function nowTime() {
     if (!state.playing) return state.songTime;
     if (!audioCtx) return state.songTime;
-    var t = state.fromTime + (audioCtx.currentTime - state.ctxT0);
-    return clamp(t, 0, DURATION);
+    var t = state.fromTime + (audioCtx.currentTime - state.ctxT0) * state.speed;
+    return clamp(t, state.fromTime, DURATION);
   }
 
   function stopSources() {
@@ -768,19 +877,62 @@ footer { color: #7183a2; font-size: 12px; padding: 8px 2px 0; }
     nodes = [];
   }
 
+  function loopActive() {
+    return state.loopA !== null && state.loopB !== null && state.loopB > state.loopA + 0.05;
+  }
+
+  function scheduleMetronome(a, songTime, base, limit) {
+    var beatTimes = Array.isArray(score.beatTimes) ? score.beatTimes : [];
+    var beatPositions = Array.isArray(score.beatPositions) ? score.beatPositions : [];
+    var count = 0, accents = 0;
+    var speed = state.speed || 1;
+    if (state.metronome) {
+      for (var i = 0; i < beatTimes.length; i++) {
+        var beat = Number(beatTimes[i]);
+        if (!isFinite(beat)) continue;
+        if (beat < songTime - 0.005) continue;
+        if (beat >= limit - 0.01) break;
+        var when = base + (beat - songTime) / speed;
+        var accent = Number(beatPositions[i]) === 1;
+        if (accent) accents++;
+        var osc = a.createOscillator();
+        var clickGain = a.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(accent ? 1320 : 880, when);
+        clickGain.gain.setValueAtTime(0.0001, when);
+        clickGain.gain.exponentialRampToValueAtTime(accent ? 0.13 : 0.075, when + 0.004);
+        clickGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.055);
+        osc.connect(clickGain);
+        clickGain.connect(master);
+        osc.start(when);
+        osc.stop(when + 0.065);
+        nodes.push(osc);
+        count++;
+      }
+    }
+    document.body.dataset.metronomeScheduled = String(count);
+    document.body.dataset.metronomeAccents = String(accents);
+  }
+
   function scheduleFrom(songTime) {
     var a = audioCtx;
     var base = a.currentTime + 0.08;
     state.ctxT0 = base;
     state.fromTime = songTime;
+    var speed = state.speed || 1;
+    var looping = loopActive();
+    var limit = looping ? Math.min(DURATION, state.loopB) : DURATION;
+    if (limit < songTime) limit = songTime;
     var pianoScheduled = 0, synthScheduled = 0;
     for (var i = 0; i < notes.length; i++) {
       var n = notes[i];
-      var end = n.off - songTime;
-      if (end <= 0.02) continue;
-      var relStart = Math.max(0, n.on - songTime);
-      if (relStart >= end) continue;
-      var dur = Math.max(0.05, end - relStart);
+      if (handFilter !== 'all' && n.hand !== handFilter) continue;
+      var endSong = Math.min(n.off, limit) - songTime;
+      if (endSong <= 0.02) continue;
+      var startSong = Math.max(0, n.on - songTime);
+      if (startSong >= endSong) continue;
+      var relStart = startSong / speed;
+      var dur = Math.max(0.05, (endSong - startSong) / speed);
       var gain = a.createGain();
       var t0 = base + relStart;
       var sampleBuf = null, root = 0;
@@ -827,16 +979,119 @@ footer { color: #7183a2; font-size: 12px; padding: 8px 2px 0; }
         synthScheduled++;
       }
     }
+    scheduleMetronome(a, songTime, base, limit);
     document.body.dataset.pianoScheduled = String(pianoScheduled);
     document.body.dataset.synthScheduled = String(synthScheduled);
+  }
+
+  function rescheduleAtCurrent() {
+    if (!state.playing) return;
+    var t = nowTime();
+    stopSources();
+    state.songTime = t;
+    scheduleFrom(t);
+  }
+
+  function computeResumeAnchor(t) {
+    var best = null, bestDist = 1.25;
+    for (var i = 0; i < notes.length; i++) {
+      var n = notes[i];
+      if (handFilter !== 'all' && n.hand !== handFilter) continue;
+      var dist = n.on <= t ? t - n.on : n.on - t;
+      if (dist <= bestDist) { bestDist = dist; best = n.on; }
+    }
+    if (loopActive()) {
+      if (best === null || best < state.loopA) best = state.loopA;
+      if (best >= state.loopB) best = state.loopA;
+    }
+    return best === null ? t : clamp(best, 0, DURATION);
+  }
+
+  function updateResumeHint() {
+    if (state.resumePending && state.resumeAnchor !== null) {
+      resumeHint.textContent = '已暂停在 ' + fmt(state.songTime) + '；继续播放会从附近音符起点 ' +
+        fmt(state.resumeAnchor) + ' 开始。';
+      document.body.dataset.resumeAnchorMs = String(Math.round(state.resumeAnchor * 1000));
+    } else {
+      resumeHint.textContent = '';
+      document.body.dataset.resumeAnchorMs = '';
+    }
+  }
+
+  function paintCountdown() {
+    countdownNumber.textContent = String(state.countdownLeft);
+    $('countdownCaption').textContent = state.countdownLeft + ' 秒后开始';
+    document.body.dataset.countdown = String(state.countdownLeft);
+    document.body.dataset.countdownState = 'running';
+  }
+
+  function clearCountdownTimer() {
+    if (countdownTimer) { clearTimeout(countdownTimer); countdownTimer = null; }
+  }
+
+  function cancelCountdown() {
+    if (!state.starting) return;
+    clearCountdownTimer();
+    state.starting = false;
+    state.countdownLeft = 0;
+    countdownOverlay.hidden = true;
+    document.body.dataset.countdown = '';
+    document.body.dataset.countdownState = 'idle';
+    setPlayLabel();
+    updateResumeHint();
+  }
+
+  function startCountdown(from) {
+    clearCountdownTimer();
+    state.songTime = from;
+    state.fromTime = from;
+    var a = ensureAudio();
+    if (!a) return;
+    if (a.state === 'suspended') { try { a.resume().catch(function () {}); } catch (e) {} }
+    state.starting = true;
+    state.playing = false;
+    state.countdownLeft = 3;
+    state.countdownFrom = from;
+    countdownOverlay.hidden = false;
+    paintCountdown();
+    setPlayLabel();
+    updateResumeHint();
+    var tick = function () {
+      if (!state.starting) return;
+      state.countdownLeft -= 1;
+      if (state.countdownLeft > 0) {
+        paintCountdown();
+        countdownTimer = setTimeout(tick, 1000);
+      } else {
+        state.starting = false;
+        state.countdownLeft = 0;
+        countdownTimer = null;
+        countdownOverlay.hidden = true;
+        document.body.dataset.countdown = '';
+        document.body.dataset.countdownState = 'run';
+        startPlayback(state.countdownFrom);
+      }
+    };
+    countdownTimer = setTimeout(tick, 1000);
+  }
+
+  function beginPlayback(from) {
+    from = clamp(from, 0, DURATION);
+    state.songTime = from;
+    if (state.countdownEnabled) startCountdown(from);
+    else startPlayback(from);
   }
 
   function startPlayback(from) {
     var a = ensureAudio();
     if (!a) return;
     var go = function () {
-      stopSources();
+      clearCountdownTimer();
+      countdownOverlay.hidden = true;
+      state.starting = false;
       state.playing = true;
+      state.resumePending = false;
+      state.songTime = from;
       scheduleFrom(from);
       setPlayLabel();
     };
@@ -852,39 +1107,150 @@ footer { color: #7183a2; font-size: 12px; padding: 8px 2px 0; }
     stopSources();
     state.songTime = t;
     state.playing = false;
+    state.resumePending = true;
+    state.resumeAnchor = computeResumeAnchor(t);
     setPlayLabel();
+    updateResumeHint();
   }
 
   function togglePlayback() {
-    if (state.playing) {
-      pausePlayback();
+    if (state.starting) { cancelCountdown(); return; }
+    if (state.playing) { pausePlayback(); return; }
+    var t = state.songTime;
+    if (t >= DURATION - 0.02) { t = 0; state.resumePending = false; }
+    if (loopActive() && (t < state.loopA || t >= state.loopB - 0.005)) t = state.loopA;
+    if (state.resumePending) {
+      t = state.resumeAnchor !== null ? state.resumeAnchor : computeResumeAnchor(t);
+      if (loopActive() && (t < state.loopA || t >= state.loopB - 0.005)) t = state.loopA;
+    }
+    state.resumePending = false;
+    state.resumeAnchor = null;
+    state.songTime = t;
+    beginPlayback(t);
+  }
+
+  function setSpeedPercent(percent) {
+    percent = clamp(Math.round(Number(percent) / 5) * 5, 30, 100);
+    var wasPlaying = state.playing;
+    var t = wasPlaying ? nowTime() : state.songTime;
+    state.speed = percent / 100;
+    speedRange.value = String(percent);
+    speedValue.textContent = percent + '%';
+    speedRange.setAttribute('aria-valuetext', percent + '% 练习速度');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-speed-preset]'), function (btn) {
+      btn.setAttribute('aria-pressed', Number(btn.dataset.speedPreset) === percent ? 'true' : 'false');
+    });
+    document.body.dataset.speed = String(percent);
+    if (wasPlaying) {
+      stopSources();
+      state.songTime = t;
+      scheduleFrom(t);
+    }
+  }
+
+  function updateLoopUi(message) {
+    if (message) {
+      loopInfo.textContent = message;
+    } else if (loopActive()) {
+      loopInfo.textContent = 'A ' + fmt(state.loopA) + ' → B ' + fmt(state.loopB) +
+        ' · 已循环 ' + state.loopCount + ' 次';
+    } else if (state.loopA !== null) {
+      loopInfo.textContent = 'A ' + fmt(state.loopA) + ' · B —';
     } else {
-      var t = state.songTime;
-      if (t >= DURATION - 0.02) t = 0;
-      startPlayback(t);
+      loopInfo.textContent = 'A — · B —';
+    }
+    document.body.dataset.loopA = state.loopA === null ? '' : String(Math.round(state.loopA * 1000));
+    document.body.dataset.loopB = state.loopB === null ? '' : String(Math.round(state.loopB * 1000));
+    document.body.dataset.loopActive = loopActive() ? 'true' : 'false';
+    document.body.dataset.loopCount = String(state.loopCount);
+  }
+
+  function jumpLoopStart() {
+    stopSources();
+    state.songTime = state.loopA;
+    state.fromTime = state.loopA;
+    state.loopCount++;
+    scheduleFrom(state.loopA);
+    updateLoopUi();
+  }
+
+  function setLoopPoint(which) {
+    var t = nowTime();
+    if (which === 'A') {
+      state.loopA = Math.round(t * 1000) / 1000;
+      if (state.loopB !== null && state.loopB <= state.loopA + 0.2) state.loopB = null;
+      state.loopCount = 0;
+      updateLoopUi();
+      if (state.playing) rescheduleAtCurrent();
+    } else {
+      if (state.loopA === null) { updateLoopUi('请先设 A 点，再设 B 点。'); return; }
+      if (t <= state.loopA + 0.2) { updateLoopUi('B 点需在 A 点之后（至少 0.2 秒）。'); return; }
+      state.loopB = Math.round(t * 1000) / 1000;
+      state.loopCount = 0;
+      updateLoopUi();
+      if (state.playing) rescheduleAtCurrent();
     }
   }
 
   playBtn.addEventListener('click', togglePlayback);
+  $('setABtn').addEventListener('click', function () { setLoopPoint('A'); });
+  $('setBBtn').addEventListener('click', function () { setLoopPoint('B'); });
+  $('clearABBtn').addEventListener('click', function () {
+    state.loopA = null; state.loopB = null; state.loopCount = 0;
+    updateLoopUi();
+    if (state.playing) rescheduleAtCurrent();
+  });
+  speedRange.addEventListener('input', function () { setSpeedPercent(speedRange.value); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-speed-preset]'), function (btn) {
+    btn.addEventListener('click', function () { setSpeedPercent(btn.dataset.speedPreset); });
+  });
+  countdownToggle.addEventListener('change', function () {
+    state.countdownEnabled = countdownToggle.checked;
+    document.body.dataset.countdownEnabled = state.countdownEnabled ? 'true' : 'false';
+    if (!state.countdownEnabled && state.starting) cancelCountdown();
+  });
+  metronomeToggle.addEventListener('change', function () {
+    var wasPlaying = state.playing;
+    var t = wasPlaying ? nowTime() : state.songTime;
+    state.metronome = metronomeToggle.checked;
+    document.body.dataset.metronome = state.metronome ? 'on' : 'off';
+    if (wasPlaying) { stopSources(); state.songTime = t; scheduleFrom(t); }
+  });
 
   $('restartBtn').addEventListener('click', function () {
-    var wasPlaying = state.playing;
+    var wasActive = state.playing || state.starting;
+    clearCountdownTimer();
+    countdownOverlay.hidden = true;
+    state.starting = false;
     stopSources();
     state.playing = false;
     state.songTime = 0;
     state.fromTime = 0;
     state.ctxT0 = 0;
-    if (wasPlaying) startPlayback(0); else setPlayLabel();
+    state.resumePending = false;
+    state.resumeAnchor = null;
+    state.loopCount = 0;
+    document.body.dataset.countdown = '';
+    document.body.dataset.countdownState = 'idle';
+    updateResumeHint();
+    updateLoopUi();
+    if (wasActive) beginPlayback(0); else setPlayLabel();
   });
 
   seek.addEventListener('input', function () {
+    if (state.starting) cancelCountdown();
     if (state.playing) {
       resumeAfterSeek = true;
       stopSources();
       state.playing = false;
       setPlayLabel();
     }
-    state.songTime = clamp(Number(seek.value) / 1000, 0, DURATION);
+    var t = clamp(Number(seek.value) / 1000, 0, DURATION);
+    if (loopActive()) t = clamp(t, state.loopA, Math.max(state.loopA, state.loopB - 0.01));
+    state.songTime = t;
+    state.resumePending = false;
+    state.resumeAnchor = null;
+    updateResumeHint();
   });
 
   seek.addEventListener('change', function () {
@@ -896,11 +1262,18 @@ footer { color: #7183a2; font-size: 12px; padding: 8px 2px 0; }
 
   function frame() {
     var t = nowTime();
+    if (state.playing && loopActive() && t >= state.loopB - 0.004) {
+      jumpLoopStart();
+      t = nowTime();
+    }
     if (state.playing && t >= DURATION - 0.01) {
       stopSources();
       state.songTime = DURATION;
       state.playing = false;
+      state.resumePending = false;
+      state.resumeAnchor = null;
       setPlayLabel();
+      updateResumeHint();
       t = DURATION;
     }
     if (!state.playing) t = state.songTime;
@@ -1002,6 +1375,16 @@ footer { color: #7183a2; font-size: 12px; padding: 8px 2px 0; }
     $('diagPanel').hidden = false;
   }
 
+  setSpeedPercent(Number(speedRange.value));
+  state.countdownEnabled = countdownToggle.checked;
+  document.body.dataset.countdownEnabled = state.countdownEnabled ? 'true' : 'false';
+  document.body.dataset.countdown = '';
+  document.body.dataset.countdownState = 'idle';
+  document.body.dataset.metronome = metronomeToggle.checked ? 'on' : 'off';
+  document.body.dataset.metronomeScheduled = '0';
+  document.body.dataset.metronomeAccents = '0';
+  document.body.dataset.resumeAnchorMs = '';
+  updateLoopUi();
   setPianoState('loading');
   loadPianoSamples();
   requestAnimationFrame(frame);

@@ -211,6 +211,14 @@ node --check web\app.js
   验收 `environment_check_test.py` **48/48**、engine **49/49**、home **50/50**、transcription_report **26/26**、workbench **82/82**、smoke **83/83**、
   job_manager **12/12**、transcription_general **6/6**；真实 `安装Sonora.cmd -Port 8899 -NoOpen` 成功启动并体检 ready。报告
   `logs/web/ITERATION3_INSTALL_CHECKUP_VALIDATION.md`，截图 60–62。
+- **2026-12-21 晚迭代 4（已完成）：练琴体验**。`60_page/跟弹学习页_v2.html` 新增练琴面板：30–100% 速度滑条（5% 步进；
+  30/50/70/85/100 五个可点速度点）、默认开启可取消的 3-2-1 倒计时、可选节拍器（按真实拍点与第一拍重音）、A-B 循环（当前时刻设点、
+  B 晚于 A ≥0.2s、循环不重新倒数、清除恢复全程）、暂停后从当前附近音符起音续播（±1.25s、提示实际锚点）。
+  **不伪造左右手**：当前转谱无任何可靠手别来源，明确显示“手别未知”并锁定 L/R；完整 L/R 数据时才解锁，
+  单手实际过滤卷帘、键盘、声音、活跃计数与续播锚点。验收 `tools/practice_page_test.py` **84/84**，新旧模板
+  `browser_smoke.py` 各 **105/105**，`web/workbench_section_test.py` **82/82**（真实通用任务产出新版页面）。服务 API 仍 **0.6.0**；
+  报告 `logs/web/ITERATION4_PRACTICE_VALIDATION.md`，截图 66–73。正式 `dist/跟弹学习页_v2.html` 原字节不动，旧谱不改写，
+  新转谱/重跑页使用新模板。
 
 ## 下一步（可选，不属于本轮）
 
