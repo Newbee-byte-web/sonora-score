@@ -8,6 +8,15 @@ Transkun + Beat This! → 量化谱面 → 卷帘 / 五线谱 / 简谱 → 保�
 
 > 当前是**本机使用版**，没有公网部署，没有 HTTPS 终止、邮件验证、找回密码或 OAuth；不要把服务直接暴露到公网。
 
+## v1.4.1 / API 0.7.0（2026-12-21 晚）：另一个电脑上的公开包可用性修复
+
+从公开 v1.4.0 ZIP 在隔离目录启动后复现了用户报告：①工作台示例仍指向作者本机的 One night，音频 404 后按钮禁用；②示例/主页/谱库多处链接到未随公开包发布的 `dist/跟弹学习页_v2.html`、`dist/跟弹学习页_v2.mid`，点击 404；③已安装依赖但没有 Torch Hub 权重时连接显示 0/2、缺 Beat This! + HDEMUCS，却只能看不能修。
+
+- **公开包内置一个真正可用的原创示例**：新增 `tools/build_public_demo_audio.py`（4 小节、100 BPM 的原创 C 大调短句，使用仓库内的 CC-BY Salamander 钢琴采样合成，不含原曲录音）；经真实钢琴转谱流水线得到 24 音/5 小节/11.8 秒（拍号是近似估计，和所有自动初稿一样）。公开资产同时带 `web/assets/sonora-demo.wav`（1,040,804 B）、`web/assets/sample-sonora.html`（2,907,621 B，走最新练琴模板）、`web/assets/sample-sonora.mid`（338 B）。`web/assets/sample-roll.png` 也换成这张新示例页截图。`SAMPLE_PROJECT` 改为“Sonora 示例练习 / Sonora 原创示例”，**旧的 localStorage 示例卡自动迁移为新的内置示例**；工作台、谱库、主页按钮/计数和 `authStory` 全部去掉 One night 的失效链接与硬编码。
+- **模型权重一键补全**：新增需登录的 `GET/POST /api/v1/engine/repair`（API **0.7.0**, `SonoraApp/0.7`；health features 增加 `engine_repair`）。只补 Torch Hub 的两个自动权重：Beat This! 81,058,141 B + HDEMUCS 334,697,255 B；后台线程用固定官方 URL 下载，`.part` 原子落盘，支持 HTTP Range，校验字节数与 SHA-256，进度 `completedBytes/totalBytes/currentLabel/phase` 可轮询。若缺包/包内权重或 Transkun 权重 → 409 `needs_installer`，仍只给安装器指引，不伪装已修复。前端引擎页新增 “MODEL WEIGHT REPAIR” 面板：缺失名称/大小、一键补全按钮、进度条；完成自动重新检测并显示 `2/2 个模式已就绪`。环境体检里的相关 fix 也补充“可在转谱引擎页点‘一键补全’”。
+- **验证**：`web/engine_repair_test.py` **23/23**（伪造大文件、本地 HTTP Range、中断 `.part` 续传、坏 SHA 不落盘、手动修复分支、已就绪 no-op）；`web/public_portability_test.py` **30/30**（真实示例音频可播/暂停、无旧链接、示例 HTML/MIDI/音频200并有练琴面板；路由模拟缺失权重→一键按钮→进度→完成→自动2/2；登录边界）。真实空 Torch 缓存下的一键下载与最终 2/2 见 `logs/web/ITERATION4_1_PUBLIC_PORTABILITY_VALIDATION.md`。回归 `web/engine_section_test.py`、`web/environment_check_test.py`、`web/workbench_section_test.py`、`web/home_section_test.py`、`web/smoke_test.py` 通过结果见同报告。
+- **边界**：服务 API 升 0.7.0，模板语法未变；公开包仍不含 One night 原录音/成品、用户数据、日志或模型权重（自动权重由用户同意后下载到本机 Torch Hub 缓存）。作者本机的 `web/assets/one-night-preview.mp3` 保留但不再是内置示例，也不在公开发布包中。
+
 ## 迭代 4（2026-12-21 晚）：练琴体验——变速、倒计时、节拍器、A-B 循环、就近续播
 
 - **练琴设置面板**（`60_page/跟弹学习页_v2.html`）：顶部播放控制下方新增一块三栏面板。速度滑条 **30–100%**、5% 步进，上方五个可点速度点 **30/50/70/85/100%**；只改播放速度，不改音高。WebAudio 调度、倒计时后的走时与节拍器使用同一速度换算，播放中改速会从当前歌曲时间重排而非回零。滑条可拖到 35% 这类中间值，显示当前百分比。
@@ -154,9 +163,10 @@ $env:PYTHONUTF8='1'
 |---|---|
 | [index.html](index.html) | 页面骨架 + CSP meta；无 inline script |
 | [styles.css](styles.css) | 设计系统、响应式、reduced-motion、焦点与新增控件 |
-| [app.js](app.js) | hash 路由、账号、音频解码、草稿/标题、API 连接、转谱模式、作业轮询/取消、谱库同步/删除、首页翻转卡、工作台试听播放器、“我的谱子”、转谱报告与环境体检页 |
+| [app.js](app.js) | hash 路由、账号、音频解码、草稿/标题、API 连接、转谱模式、作业轮询/取消、谱库同步/删除、首页翻转卡、内置原创示例试听、“我的谱子”、转谱报告、环境体检页、模型权重补全状态 |
 | [auth_service.py](auth_service.py) | SQLite 账号、PBKDF2、哈希会话、按用户谱库、限流与输入校验 |
-| [bridge_server.py](bridge_server.py) | 同源静态 + 账号/谱库 API + 转谱 API + job 恢复/取消/优雅停止 + `/api/v1/checkup`（0.6.0） |
+| [bridge_server.py](bridge_server.py) | 同源静态 + 账号/谱库 API + 转谱 API + job 恢复/取消/优雅停止 + `/api/v1/checkup` + 需登录的 `/api/v1/engine/repair`（0.7.0） |
+| [engine_repair.py](engine_repair.py) | 单一后台权重补全：Beat This!/HDEMUCS 固定官方源、Range 续传、字节+SHA256 校验、进度、自动/手动分类 |
 | [engine_status.py](engine_status.py) | 不导入模型的就绪探测：已安装包 + Transkun/Beat This!/HDEMUCS/Basic Pitch 权重文件；输出每模式 `ready/missing/requirements` 与缓存字节数 |
 | [environment_check.py](environment_check.py) | 只读环境体检：Python/.venv/磁盘/端口 + 每模式缺失项中文“怎么修”、模型缓存与下一步建议；CLI `--json`/文本 |
 | [transcribe_job.py](transcribe_job.py) | 真实转谱流水线与新曲目产物（不覆盖 clean01 / 正式页） |
@@ -166,6 +176,8 @@ $env:PYTHONUTF8='1'
 | [engine_section_test.py](engine_section_test.py) | 转谱引擎页验收：真实 health 就绪、空缓存缺权重、缓存占用、未登录/无日志边界、详情/重新检测、日志弹窗、模式拦截、390；**49/49** |
 | [transcription_report_test.py](transcription_report_test.py) | 迭代2报告与失败验收：失败分类/拍位回退单元、rerun API 校验、失败卡标题/建议/钢琴后备 UI、真实结构拍位回退告警渲染；**26/26** |
 | [environment_check_test.py](environment_check_test.py) | 迭代3一键安装/环境体检验收：API/ready/blocked/attention/错误态页面、390、PowerShell CheckOnly、中文 cmd wrapper、幂等、requirements BOM；**48/48** |
+| [engine_repair_test.py](engine_repair_test.py) | 迭代4.1权重补全单测/本地 HTTP 集成：启动/进度/完成、Range `.part` 续传、坏 SHA 拒绝、needs_installer、ready no-op；**23/23** |
+| [public_portability_test.py](public_portability_test.py) | 公开包可用性 UI：内置示例音频真实播放、示例页/MIDI 200、无旧死链；模拟缺失权重的一键补全→进度→完成→自动2/2；**30/30** |
 | [../tools/practice_page_test.py](../tools/practice_page_test.py) | 迭代4练琴页验收：真实UI速度/倒计时/节拍器/A-B/暂停续播、响应式、全量与部分手别门禁；**84/84** |
 | [../60_page/跟弹学习页_v2.html](../60_page/跟弹学习页_v2.html) | 单文件跟弹页模板（迭代4新增练琴设置、倒计时遮罩与练习模式手别门禁） |
 | [transcription_general_test.py](transcription_general_test.py) | 通用转谱鲁棒性：短片段不规则 Beat This! 拍位→近似4/4回退、正常拍位路径、未知模式拒绝；**6/6** |
@@ -195,6 +207,8 @@ node --check web\app.js
 .\.venv\Scripts\python.exe web\engine_section_test.py   # 转谱引擎就绪/缓存/日志；需要服务
 .\.venv\Scripts\python.exe web\transcription_report_test.py     # 报告/失败分类/rerun API/失败提示 UI
 .\.venv\Scripts\python.exe web\environment_check_test.py        # 环境体检页/API + 安装器只读验收
+.\.venv\Scripts\python.exe web\engine_repair_test.py             # 无网络：权重补全/续传/坏校验/安装器分支
+.\.venv\Scripts\python.exe web\public_portability_test.py        # 公开包示例/链接/一键补全 UI（SONORA_BASE）
 .\.venv\Scripts\python.exe web\workbench_section_test.py         # ~1–3 分钟；真实通用作业 + 报告 + piano rerun
 .\.venv\Scripts\python.exe web\bridge_smoke_test.py     # ~2 分钟；真实 CPU 模型，15s 音频
 .\.venv\Scripts\python.exe web\auth_smoke_test.py --db logs\web\sonora.sqlite3

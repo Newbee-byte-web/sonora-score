@@ -40,6 +40,7 @@ from urllib.parse import unquote, urlparse
 from auth_service import AuthError, AuthService, SESSION_TTL_SECONDS
 import environment_check
 import engine_status
+import engine_repair
 import transcribe_job
 
 
@@ -48,7 +49,7 @@ JOBS_DIR = ROOT / "logs" / "web" / "jobs"
 UPLOAD_DIR = ROOT / "logs" / "web" / "uploads"
 DB_PATH = ROOT / "logs" / "web" / "sonora.sqlite3"
 SERVICE_NAME = "sonora-local-bridge"
-SERVICE_VERSION = "0.6.0"
+SERVICE_VERSION = "0.7.0"
 MODEL_ID = "transkun-2+beat-this"
 MAX_UPLOAD_BYTES = 320 * 1024 * 1024
 MAX_AUDIO_SECONDS = transcribe_job.MAX_DURATION_SECONDS
@@ -342,8 +343,10 @@ def _configured_extra_origins() -> set[str]:
 
 def make_handler(manager: JobManager, token: str, auth: AuthService, static_root: Path = ROOT,
                  static_enabled: bool = True):
+    repair_manager = engine_repair.EngineRepairManager()
+
     class Handler(BaseHTTPRequestHandler):
-        server_version = "SonoraApp/0.6"
+        server_version = "SonoraApp/0.7"
         protocol_version = "HTTP/1.1"
 
         def log_message(self, fmt, *args):
@@ -555,7 +558,7 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
                                "maxActiveJobsTotal": MAX_ACTIVE_JOBS_TOTAL},
                     "features": ["accounts", "scores_sync", "audio_upload", "background_jobs",
                                  "job_cancel", "job_resume", "player_page", "midi_export",
-                                 "general_transcription", "environment_checkup"],
+                                 "general_transcription", "environment_checkup", "engine_repair"],
                     "activeJobs": manager.active_count(),
                     "authRequiredForJobs": True,
                 }
@@ -572,6 +575,17 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
                 except Exception as exc:
                     traceback.print_exc()
                     self._error(500, f"环境体检失败：{exc}")
+                return
+
+            if path == "/api/v1/engine/repair":
+                user = self._require_user()
+                if not user:
+                    return
+                try:
+                    self._json(200, {"ok": True, "repair": repair_manager.snapshot()})
+                except Exception as exc:
+                    traceback.print_exc()
+                    self._error(500, f"读取补全状态失败：{exc}")
                 return
 
             if path == "/api/v1/models":
@@ -724,6 +738,23 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
                     self._error(exc.status, exc.message)
                 except ValueError as exc:
                     self._error(400, str(exc))
+                return
+
+            if path == "/api/v1/engine/repair":
+                user = self._require_user()
+                if not user:
+                    return
+                try:
+                    repair = repair_manager.start()
+                    if repair.get("status") == "needs_installer":
+                        self._json(409, {"ok": False, "error": repair.get("message") or
+                                         "需要关闭服务后运行安装器修复。", "repair": repair})
+                    else:
+                        self._json(202 if repair.get("status") == "running" else 200,
+                                   {"ok": True, "repair": repair})
+                except Exception as exc:
+                    traceback.print_exc()
+                    self._error(500, f"启动补全失败：{exc}")
                 return
 
             if path == "/api/v1/jobs":

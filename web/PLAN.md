@@ -219,6 +219,14 @@ node --check web\app.js
   `browser_smoke.py` 各 **105/105**，`web/workbench_section_test.py` **82/82**（真实通用任务产出新版页面）。服务 API 仍 **0.6.0**；
   报告 `logs/web/ITERATION4_PRACTICE_VALIDATION.md`，截图 66–73。正式 `dist/跟弹学习页_v2.html` 原字节不动，旧谱不改写，
   新转谱/重跑页使用新模板。
+- **2026-12-21 晚 v1.4.1（已完成）：公开包异地使用修复**。用公开 v1.4.0 ZIP 在隔离目录复现示例音频缺失、示例/主页/谱库打开 404、
+  连接成功缺 Beat This!+HDEMUCS 权重却没有修复入口。新增原创 11.8s 示例（`build_public_demo_audio.py` → 真实钢琴转谱 24 音/5 小节，
+  发布 `web/assets/sonora-demo.wav`、`sample-sonora.html`、`sample-sonora.mid`，替换 `sample-roll.png`，迁移 localStorage 旧示例卡，
+  去掉所有旧 One night/`../dist/跟弹学习页_v2.*` 链接与硬编码）。新增 API **0.7.0** 的需登录 `GET/POST /api/v1/engine/repair`
+  （`web/engine_repair.py`）：只补 Beat This!/HDEMUCS 自动权重，.part+Range 续传、字节+SHA256 校验、进度、幂等，
+  缺依赖/包内权重 409 转安装器；引擎页增加“模型权重一键补全”横幅/进度条/完成后自动重新检测到 2/2。
+  `engine_repair_test.py` **23/23**（含掉线自动 Range 续传）、`public_portability_test.py` **30/30**；真实空 Torch 缓存浏览器补全见报告
+  `logs/web/ITERATION4_1_PUBLIC_PORTABILITY_VALIDATION.md`。服务 0.7.0。
 
 ## 下一步（可选，不属于本轮）
 

@@ -62,10 +62,10 @@
   }
 
   const SAMPLE_PROJECT = {
-    id: 'sample-one-night', title: 'One night', artist: '加賀谷玲', durationSec: 251.565,
-    noteCount: 1513, measureCount: 83, bpm: 83.33, key: 'G major', badge: '试听样例',
-    status: 'ready', createdAt: '2026-12-19', sourceType: 'sample',
-    link: '../dist/跟弹学习页_v2.html', midi: '../dist/跟弹学习页_v2.mid'
+    id: 'sample-sonora-original', title: 'Sonora 示例练习', artist: 'Sonora 原创示例', durationSec: 11.8,
+    noteCount: 24, measureCount: 5, bpm: 50, key: 'C major', badge: '内置示例',
+    status: 'ready', createdAt: '2026-12-21', sourceType: 'sample',
+    audio: 'assets/sonora-demo.wav', link: 'assets/sample-sonora.html', midi: 'assets/sample-sonora.mid'
   };
 
   const DEMO_ACCOUNTS = [
@@ -120,6 +120,11 @@
       if (!state.accounts.some(a => a.email.toLowerCase() === demo.email)) state.accounts.push({ ...demo });
     }
     if (!Array.isArray(state.projects)) state.projects = [SAMPLE_PROJECT];
+    // v1.4.0 shipped a One night placeholder that only existed on the author's
+    // machine. Replace old sample cards in existing localStorage with the
+    // self-contained, public-safe original demo shipped in web/assets/.
+    state.projects = state.projects.filter(p => !(p && p.sourceType === 'sample'));
+    if (!state.projects.some(p => p && p.id === SAMPLE_PROJECT.id)) state.projects.unshift(SAMPLE_PROJECT);
     if (!Array.isArray(state.drafts)) state.drafts = [];
     if (!('connection' in state)) state.connection = null;
     if (!('activeJob' in state)) state.activeJob = null;
@@ -127,6 +132,7 @@
     if (state.sessionEmail && !state.accounts.some(a => a.email === state.sessionEmail)) state.sessionEmail = null;
     for (const account of state.accounts) delete account.passwordHash;
     state.version = 2;
+    saveState();
   } catch (err) {
     state = freshState();
   }
@@ -149,6 +155,11 @@
   let checkupSnapshot = null;
   let checkupLoading = false;
   let checkupError = '';
+  let engineRepair = null;
+  let engineRepairBusy = false;
+  let engineRepairPollTimer = null;
+  let engineRepairRefreshKey = '';
+  let engineRepairSawRunning = false;
   let recentNoteRainTimer = null;
   const HERO_WHEEL_FLIP_THRESHOLD = 48;
   const HERO_WHEEL_RESET_MS = 260;
@@ -429,9 +440,9 @@
           <p class="hero-lede">上传一段钢琴录音，听见音高、节奏与呼吸。Sonora 把它变成会流动的乐谱、能跟弹的卷帘，还有一份可以带走的 MIDI。</p>
           <div class="hero-actions">
             <a class="btn primary" href="${start}">${startLabel}${icon('arrow')}</a>
-            <a class="btn ghost" href="../dist/跟弹学习页_v2.html" target="_blank" rel="noopener">${icon('music')}试听 One night 的谱面</a>
+            <a class="btn ghost" href="assets/sample-sonora.html" target="_blank" rel="noopener">${icon('music')}试听内置示例的谱面</a>
           </div>
-          <div class="hero-meta"><span><i></i>1513 个音，从录音中还原</span><span><i></i>83 小节 · 1 拍弱起</span><span><i></i>零外链 · 离线可听</span></div>
+          <div class="hero-meta"><span><i></i>24 个音，从原创示例中还原</span><span><i></i>5 小节 · 内置可玩页</span><span><i></i>零外链 · 离线可听</span></div>
           <div class="hero-wheel-note"><span class="hero-wheel-glyph" aria-hidden="true">↕</span><span>把鼠标停在卡片上，滚动滚轮翻到“结果面”。</span></div>
         </div>
         <div class="hero-art" aria-hidden="true">
@@ -440,9 +451,9 @@
           <div class="hero-deck">
             <div class="hero-flipper">
               <div class="console console-front"><div class="console-inner">
-                <div class="console-top"><span><i></i>LIVE SCORE · ONE NIGHT</span><span>PPQ 480</span></div>
+                <div class="console-top"><span><i></i>LIVE SCORE · SONORA 示例</span><span>PPQ 480</span></div>
                 <img src="assets/sample-roll.png" alt="">
-                <div class="console-bottom"><span class="eq"><i></i><i></i><i></i><i></i><i></i></span><span>NOW PLAYING</span><span class="console-tail">1513 NOTES</span></div>
+                <div class="console-bottom"><span class="eq"><i></i><i></i><i></i><i></i><i></i></span><span>NOW PLAYING</span><span class="console-tail">24 NOTES</span></div>
               </div></div>
               <div class="console console-back" aria-hidden="true"><div class="console-inner console-back-inner">
                 <div class="console-top"><span><i></i>RESULT · SIDE B</span><span>READY</span></div>
@@ -450,7 +461,7 @@
                   <span class="back-kicker">SOUND → SCORE</span>
                   <div class="back-title">一束声音，<br><span class="grad-text">三种读法。</span></div>
                   <div class="back-pills"><span>下落卷帘</span><span>五线谱</span><span>简谱</span></div>
-                  <div class="back-stats"><div><b>1513</b><span>NOTES</span></div><div><b>83</b><span>MEASURES</span></div><div><b>480</b><span>PPQ</span></div></div>
+                  <div class="back-stats"><div><b>24</b><span>NOTES</span></div><div><b>5</b><span>MEASURES</span></div><div><b>480</b><span>PPQ</span></div></div>
                   <div class="back-export"><span class="eq"><i></i><i></i><i></i><i></i><i></i></span><span>MIDI READY</span><span class="back-arrow">↓</span></div>
                   <span class="back-watermark" aria-hidden="true">SONORA</span>
                 </div>
@@ -458,7 +469,7 @@
               </div></div>
             </div>
           </div>
-          <div class="float-tag one"><span class="dot-live"></span><span>HEARD</span><b>1513 notes</b></div>
+          <div class="float-tag one"><span class="dot-live"></span><span>HEARD</span><b>24 notes</b></div>
           <div class="float-tag two"><span>EXPORTED</span><b>MIDI</b><span>↓</span></div>
         </div>
       </div></section>
@@ -491,7 +502,7 @@
     return `<section class="auth-story" aria-label="品牌宣言">
       ${brand('#/')}
       <div><h1>每一次练习，<br>都值得被<span class="grad-text">听见。</span></h1><p>让一段录音成为一面镜子：看见音高，看见节奏，也看见你正在变好的地方。</p></div>
-      <div class="story-quote"><b>ONE NIGHT · 加賀谷玲</b>“把声音折成光，落在琴键上。”</div>
+      <div class="story-quote"><b>SONORA 示例练习 · 原创示例</b>“把声音折成光，落在琴键上。”</div>
     </section>`;
   }
 
@@ -746,24 +757,24 @@
 
   function recentPlayerHtml() {
     const sample = state.projects.find(p => p.id === SAMPLE_PROJECT.id) || SAMPLE_PROJECT;
-    const duration = Number(sample.durationSec) || 251.565;
+    const duration = Number(sample.durationSec) || SAMPLE_PROJECT.durationSec || 11.8;
     const bars = Array.from({ length: 5 }, () => '<i></i>').join('');
     return `<article class="recent-player" id="recentPlayer" aria-labelledby="recentPlayerTitle">
       <span class="recent-player-aura" aria-hidden="true"></span>
       <div class="recent-player-top"><span class="eyebrow">FEATURED SAMPLE · 试听</span><span class="recent-player-tag">${icon('wave')} ONE TAKE</span></div>
-      <div class="recent-player-copy"><h3 id="recentPlayerTitle">One night</h3><p>${esc(sample.artist || '加賀谷玲')} <i>·</i> ${esc(formatSeconds(duration, 0))} <i>·</i> 钢琴独奏</p></div>
+      <div class="recent-player-copy"><h3 id="recentPlayerTitle">${esc(sample.title)}</h3><p>${esc(sample.artist || 'Sonora 原创示例')} <i>·</i> ${esc(formatSeconds(duration, 0))} <i>·</i> 内置钢琴示例</p></div>
       <div class="recent-player-stage">
         <span class="recent-orbit one" aria-hidden="true"></span>
         <span class="recent-orbit two" aria-hidden="true"></span>
         <span class="recent-eq" aria-hidden="true">${bars}</span>
         <div class="recent-note-fountain" id="recentNoteFountain" aria-hidden="true"></div>
-        <button id="recentPlayBtn" class="recent-play-btn" type="button" data-action="toggle-preview" aria-label="播放 One night 试听" aria-pressed="false">${icon('play')}</button>
+        <button id="recentPlayBtn" class="recent-play-btn" type="button" data-action="toggle-preview" aria-label="播放 ${esc(sample.title)} 试听" aria-pressed="false">${icon('play')}</button>
       </div>
       <div class="recent-player-bottom">
         <span class="recent-player-caption" id="recentPlayCaption">轻点播放，让音符慢慢飞出来</span>
         <div class="recent-player-progress" aria-hidden="true"><span id="recentCurrentTime">00:00</span><span class="recent-progress-track"><i id="recentProgressFill"></i></span><span id="recentDuration">${esc(formatSeconds(duration, 0))}</span></div>
       </div>
-      <audio id="recentAudio" src="assets/one-night-preview.mp3" preload="metadata" hidden></audio>
+      <audio id="recentAudio" src="${esc(sample.audio || 'assets/sonora-demo.wav')}" preload="metadata" hidden></audio>
     </article>`;
   }
 
@@ -794,7 +805,7 @@
     const drafts = state.drafts.filter(d => d.ownerEmail === account.email);
     const cards = visibleProjects(account).map(projectCard).join('') + drafts.map(draftCard).join('');
     return `<div class="app-view route-in"><div class="app-main container">
-      <header class="app-header reveal"><div><span class="eyebrow">LIBRARY · 谱库</span><h1>你的谱，<br>都收在这里。</h1><p>已经生成的乐谱和还没转谱的音频草稿。打开跟弹页，或者把片段保存成草稿，稍后继续。</p></div><div class="library-head-actions"><a class="btn primary" href="#/app">${icon('plus')}导入新音频</a><a class="btn ghost" href="../dist/跟弹学习页_v2.mid" download>${icon('download')}下载 MIDI</a></div></header>
+      <header class="app-header reveal"><div><span class="eyebrow">LIBRARY · 谱库</span><h1>你的谱，<br>都收在这里。</h1><p>已经生成的乐谱和还没转谱的音频草稿。打开跟弹页，或者把片段保存成草稿，稍后继续。</p></div><div class="library-head-actions"><a class="btn primary" href="#/app">${icon('plus')}导入新音频</a><a class="btn ghost" href="assets/sample-sonora.mid" download>${icon('download')}下载示例 MIDI</a></div></header>
       <div class="library-grid">${cards}${drafts.length === 0 ? `<article class="project-card empty"><div><div class="empty-plus">${icon('upload')}</div>还没有音频草稿。<br><a class="text-link" href="#/app">去工作台导入一段</a></div></article>` : ''}</div>
     </div></div>`;
   }
@@ -843,6 +854,160 @@
       ${ready === false ? `<p class="engine-missing">缺少：${esc(missing.join('、') || '必要的模型组件')}</p>` : ''}
       ${checkList}
     </article>`;
+  }
+
+  const AUTO_REPAIR_INFO = {
+    beat_this_weights: { label: 'Beat This! 节拍权重', bytes: 81058141 },
+    hdemucs_weights: { label: 'HDEMUCS 去鼓权重', bytes: 334697255 }
+  };
+
+  function engineRepairNeeds() {
+    const auto = [], manual = [], seen = new Set();
+    for (const mode of storedEngineModes()) {
+      for (const req of (Array.isArray(mode.requirements) ? mode.requirements : [])) {
+        if (req.ready) continue;
+        if (req.kind === 'weight' && AUTO_REPAIR_INFO[req.id]) {
+          if (!seen.has(req.id)) {
+            seen.add(req.id);
+            auto.push({ id: req.id, label: req.label || AUTO_REPAIR_INFO[req.id].label,
+              bytes: Number(req.bytes) || AUTO_REPAIR_INFO[req.id].bytes });
+          }
+        } else if (!seen.has('manual:' + (req.label || req.id))) {
+          seen.add('manual:' + (req.label || req.id));
+          manual.push(req.label || req.id || '未知组件');
+        }
+      }
+    }
+    return { auto, manual };
+  }
+
+  function engineRepairInnerHtml() {
+    const needs = engineRepairNeeds();
+    const repair = engineRepair || {};
+    const examined = storedEngineModes().length > 0;
+    const probeReady = examined && !needs.auto.length && !needs.manual.length;
+    const running = repair.status === 'running';
+    const completed = repair.status === 'completed' && probeReady;
+    const failed = repair.status === 'failed' && !probeReady;
+    if (!needs.auto.length && !needs.manual.length && !running && !completed && !failed) return '';
+    const serverTargets = Array.isArray(repair.targets) ? repair.targets : [];
+    const targets = running || completed ? serverTargets : needs.auto;
+    const total = Math.max(0, Number(repair.totalBytes) || 0) ||
+      (targets.length ? targets.reduce((sum, item) => sum + (Number(item.bytes) || 0), 0) : 0);
+    const done = running ? Math.max(0, Math.min(total, Number(repair.completedBytes) || 0)) : total;
+    const percent = total > 0 ? Math.min(100, Math.round(done / total * 100)) : 0;
+    const title = running ? '正在补全模型权重' : completed ? '模型权重已补全'
+      : failed ? '补全没有完成' : '发现缺失的模型权重，可一键补全';
+    const stateClass = completed ? 'is-ok' : failed ? 'is-failed' : running ? 'is-running' : 'is-attention';
+    let message = '';
+    if (running) {
+      const current = repair.currentLabel || (targets[0] && targets[0].label) || '模型权重';
+      message = `${current} 下载中 · ${formatBytes(done)} / ${formatBytes(total)}（${percent}%）`;
+      if (repair.phase === 'preparing') message = '正在准备下载缺失权重…';
+      if (repair.phase === 'retrying') message = `网络波动，正在续传 ${current} · ${formatBytes(done)} / ${formatBytes(total)}（${percent}%）`;
+    } else if (completed) {
+      message = '缺失权重已补全，引擎就绪状态已重新检测。以后可以直接转谱。';
+    } else if (failed) {
+      message = repair.message || '补全没有完成，请检查网络后重试。';
+    } else if (needs.manual.length) {
+      message = `还需要安装器处理：${needs.manual.join('、')}。请先关闭 Sonora 服务窗口，再双击项目根目录的 安装Sonora.cmd。`;
+    } else if (needs.auto.length) {
+      message = '只需要下载缺失的模型权重，不需要重新安装 Python 或改配置。下载完成会自动重新检测。';
+    }
+    const list = targets.length ? `<ul class="engine-repair-list" aria-label="需要补全的权重">${targets.map(item => `<li><span>${esc(item.label || item.id || '模型权重')}</span><small>${esc(formatBytes(Number(item.bytes) || 0))}</small>${running ? '' : completed ? icon('check') : ''}</li>`).join('')}</ul>` : '';
+    const progress = running ? `<div class="engine-repair-progress" role="progressbar" aria-label="模型权重下载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><i style="width:${percent}%"></i></div>` : '';
+    const actions = [];
+    if (running) {
+      actions.push(`<button class="btn primary" type="button" disabled aria-busy="true">正在下载 ${percent}%</button><span class="engine-repair-meta">可以离开本页；请保持 Sonora 终端窗口打开。</span>`);
+    } else if (!needs.manual.length && (needs.auto.length || failed)) {
+      const label = failed ? '重试补全模型权重' : `一键补全 ${needs.auto.length} 项权重`;
+      actions.push(`<button class="btn primary" type="button" data-action="engine-repair" ${engineRepairBusy ? 'disabled aria-busy="true"' : ''}>${icon('download')}${label}</button>`);
+    }
+    if (!running) actions.push(`<a class="btn ghost small" href="#/checkup">查看环境体检 ${icon('arrow')}</a>`);
+    if (!needs.auto.length && !needs.manual.length && !running && !completed && !failed) return '';
+    return `<div class="engine-repair-inner ${stateClass}">
+      <div class="engine-repair-head"><div><span class="eyebrow">MODEL WEIGHT REPAIR</span><h2>${title}</h2><p>${esc(message)}</p></div><span class="engine-repair-icon">${icon(completed ? 'check' : failed ? 'close' : 'download')}</span></div>
+      ${list}${progress}<div class="engine-repair-actions">${actions.join('')}</div>
+    </div>`;
+  }
+
+  function refreshEngineRepairDom() {
+    const host = $('#engineRepair');
+    if (!host) return;
+    const inner = engineRepairInnerHtml();
+    host.innerHTML = inner;
+    host.hidden = !inner;
+    host.dataset.repairStatus = engineRepair ? (engineRepair.status || '') : 'idle';
+  }
+
+  function scheduleEngineRepairPoll() {
+    if (engineRepairPollTimer) clearTimeout(engineRepairPollTimer);
+    engineRepairPollTimer = null;
+    if (!engineRepair || engineRepair.status !== 'running') return;
+    engineRepairPollTimer = setTimeout(() => loadEngineRepairState(), 800);
+  }
+
+  async function refreshEngineAfterRepair() {
+    if (!engineRepair || engineRepair.status !== 'completed' || !engineRepairSawRunning) return;
+    const key = String(engineRepair.startedAt || engineRepair.finishedAt || 'completed');
+    if (engineRepairRefreshKey === key) return;
+    const form = $('#connectForm');
+    if (!form || connectionBusy) return;
+    engineRepairRefreshKey = key;
+    engineRepairSawRunning = false;
+    await testConnection(form);
+  }
+
+  function applyEngineRepairState(repair) {
+    engineRepair = repair && typeof repair === 'object' ? repair : null;
+    refreshEngineRepairDom();
+    if (engineRepair && engineRepair.status === 'running') {
+      engineRepairSawRunning = true;
+      scheduleEngineRepairPoll();
+    }
+    else if (engineRepairPollTimer) { clearTimeout(engineRepairPollTimer); engineRepairPollTimer = null; }
+    if (engineRepair && engineRepair.status === 'completed' && engineRepairSawRunning)
+      refreshEngineAfterRepair().catch(() => {});
+  }
+
+  async function loadEngineRepairState() {
+    if (routeParts().path !== '/connect' || !currentAccount()) return;
+    try {
+      const res = await fetch('/api/v1/engine/repair', {
+        headers: { Accept: 'application/json' }, credentials: 'include', cache: 'no-store'
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data && data.ok) applyEngineRepairState(data.repair);
+      else if (engineRepair && engineRepair.status === 'running') scheduleEngineRepairPoll();
+    } catch (err) {
+      if (engineRepair && engineRepair.status === 'running') scheduleEngineRepairPoll();
+    }
+  }
+
+  async function startEngineRepair() {
+    if (engineRepairBusy) return;
+    engineRepairBusy = true;
+    refreshEngineRepairDom();
+    try {
+      const res = await fetch('/api/v1/engine/repair', {
+        method: 'POST', headers: { Accept: 'application/json' }, credentials: 'include'
+      });
+      const data = await res.json().catch(() => null);
+      if (data && data.repair) applyEngineRepairState(data.repair);
+      if (!res.ok || !data || !data.ok) {
+        toast((data && data.error) || `无法启动补全（HTTP ${res.status}）`, 'error');
+      } else if (data.repair && data.repair.status === 'ready') {
+        const form = $('#connectForm');
+        if (form) await testConnection(form);
+      } else if (data.repair && data.repair.status === 'running') {
+        toast('已开始补全缺失权重，可在本页查看进度', '');
+      }
+    } catch (err) {
+      toast('无法连接本地服务：' + (err.message || err), 'error');
+    } finally {
+      engineRepairBusy = false;
+      refreshEngineRepairDom();
+    }
   }
 
   function engineInventoryHtml() {
@@ -988,6 +1153,7 @@
     const apiKey = sessionStorage.getItem(API_KEY) || '';
     const status = connectionSummary();
     const currentEngine = ENGINE_META[selectedTranscriptionMode()];
+    const repairInner = engineRepairInnerHtml();
     const radios = Object.entries(PROVIDERS).map(([key, p]) => `<label class="provider-option ${key === provider ? 'selected' : ''}"><input type="radio" name="connProvider" value="${key}" ${key === provider ? 'checked' : ''}><span><strong>${esc(p.title)} <span class="tag ${key === 'local-bridge' ? 'good' : ''}">${esc(p.badge)}</span></strong><small>${esc(p.desc)}</small></span></label>`).join('');
     return `<div class="app-view route-in"><div class="app-main container">
       <header class="app-header reveal"><div><span class="eyebrow">ENGINE ROOM · 转谱引擎</span><h1>两位引擎，<br>各擅其长。</h1><p>钢琴独奏与多乐器模式共用同一个本地连接。先看哪种引擎就绪，再用适合这段声音的那一种；具体模式仍在工作台选择。</p></div><span class="header-note"><span class="dot-live"></span>当前工作台：${esc(currentEngine.name)}</span></header>
@@ -995,6 +1161,7 @@
         <div class="engine-grid-head"><div><span class="eyebrow">CHECK THE ENGINE</span><h2>引擎就绪状态</h2></div><span>点下方“测试连接”读取；检测不会启动推理</span></div>
         <div class="engine-grid">${engineCardHtml('piano')}${engineCardHtml('general')}</div>
       </section>
+      <section id="engineRepair" class="engine-repair" aria-live="polite" ${repairInner ? '' : 'hidden'}>${repairInner}</section>
       <div class="connect-layout">
         <section class="panel connect-intro reveal d1"><span class="tag ${provider === 'local-bridge' ? 'good' : ''}">${def.badge}</span><h2 style="margin-top:16px">连接步骤</h2><p>先把模型服务跑起来，再让 Sonora 找到它。</p><div class="provider-stack" role="radiogroup" aria-label="转谱服务类型">${radios}</div>
           <ol class="guide-list"><li>首次使用请双击项目根目录的 <code>安装Sonora.cmd</code>：检查 Python 3.12、创建 <code>.venv</code>、安装 CPU 依赖、检测模型缓存和端口，并自动启动。之后用 <code>StartSonora.cmd</code> 启动即可。</li><li>在右侧填写服务地址（默认 <code>http://127.0.0.1:8765</code>）、访问密钥（如需要）和模型 ID。</li><li>点击“测试连接”。成功后，回到工作台导入音频并点击“开始转谱”，等待真实进度并保存进谱库。</li></ol>
@@ -1057,6 +1224,7 @@
     window.scrollTo(0, 0);
     if (path === '/app') initDashboard();
     if (path === '/checkup') runCheckup();
+    if (path === '/connect') loadEngineRepairState();
     if (account && state.activeJob?.jobId && ['queued', 'processing'].includes(state.activeJob.status)) {
       startJobPolling(state.activeJob.jobId);
     }
@@ -1381,7 +1549,7 @@
 
   function updateRecentPreviewProgress(audio) {
     if (!audio || audio !== $('#recentAudio')) return;
-    const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 251.565;
+    const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (Number(SAMPLE_PROJECT.durationSec) || 11.8);
     const current = Math.min(duration, Number.isFinite(audio.currentTime) ? audio.currentTime : 0);
     const clock = $('#recentCurrentTime'), total = $('#recentDuration'), fill = $('#recentProgressFill');
     if (clock) clock.textContent = formatSeconds(current, 0);
@@ -1395,7 +1563,7 @@
     player.classList.toggle('is-playing', !!playing);
     button.innerHTML = icon(playing ? 'pause' : 'play');
     button.setAttribute('aria-pressed', playing ? 'true' : 'false');
-    button.setAttribute('aria-label', playing ? '暂停 One night 试听' : '播放 One night 试听');
+    button.setAttribute('aria-label', playing ? '暂停 ' + SAMPLE_PROJECT.title + ' 试听' : '播放 ' + SAMPLE_PROJECT.title + ' 试听');
     const caption = $('#recentPlayCaption');
     if (caption) caption.textContent = playing ? '正在演奏 · 再点一下暂停'
       : (audio && audio.currentTime > 0.05 ? '从刚才停下的地方继续' : '轻点播放，让音符慢慢飞出来');
@@ -1428,9 +1596,9 @@
       if (button) {
         button.disabled = true;
         button.setAttribute('aria-disabled', 'true');
-        button.setAttribute('aria-label', '示例音频未加载，可在 web/assets 放入 One night 试听文件');
+        button.setAttribute('aria-label', '示例音频未加载，可重新解压发布包的 web/assets/sonora-demo.wav');
       }
-      if (caption) caption.textContent = '示例音频未加载 · 可由 web/assets/one-night-preview.mp3 补上';
+      if (caption) caption.textContent = '示例音频未加载 · 请确认 web/assets/sonora-demo.wav 在发布包内';
     });
     updateRecentPreviewProgress(audio);
   }
@@ -2085,6 +2253,7 @@
       if (action === 'save-connection') { const f = $('#connectForm'); if (f) saveConnectionDraft(f); return; }
       if (action === 'disconnect') { disconnectApi(); return; }
       if (action === 'view-engine-log') { viewLatestTranscriptionLog(); return; }
+      if (action === 'engine-repair') { startEngineRepair(); return; }
     }
     if (event.target.classList && event.target.classList.contains('modal-backdrop')) { closeModal(); return; }
     if (!event.target.closest('#navAccount')) closeAccountMenu();

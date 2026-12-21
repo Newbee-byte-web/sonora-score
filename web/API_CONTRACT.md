@@ -1,10 +1,10 @@
-# Sonora 本机服务 API 约定 v0.6（已实现本地版）
+# Sonora 本机服务 API 约定 v0.7（已实现本地版）
 
 > 实现：`web/bridge_server.py` + `web/auth_service.py` + `web/transcribe_job.py`。
 > 默认 `http://127.0.0.1:8765`，只监听回环地址；**本机个人版，不是公网生产 API**。
 > 同一个源同时提供 `/web/`、`/dist/` 静态文件、账号/谱库和转谱作业。
 > 前端默认服务 ID：`transkun-2+beat-this`（标识整个本地桥接服务；实际模式由工作台 `transcriptionMode` 选择）。
-> 2026-12-21 晚迭代 4 只更新单文件跟弹页模板（变速、倒计时、可选节拍器、A-B 循环、暂停续播与手别门禁），**本文件端点/字段无变化、版本仍 0.6.0**。
+> 2026-12-21 晚 v1.4.1 / API **0.7.0**：新增需登录的模型权重补全接口（§1.3），health 的 features 增加 `engine_repair`；迭代 4 的跟弹页模板保持不变。
 
 ## 0. 通用约定
 
@@ -42,7 +42,7 @@ HTTP 200：
 {
   "ok": true,
   "serviceName": "sonora-local-bridge",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "engineReady": true,
   "models": [
     { "id": "transkun-2+beat-this", "name": "Transkun 2 + Beat This!",
@@ -80,7 +80,7 @@ HTTP 200：
               "maxActiveJobsPerUser": 3, "maxActiveJobsTotal": 12 },
   "features": ["accounts", "scores_sync", "audio_upload", "background_jobs",
                "job_cancel", "job_resume", "player_page", "midi_export",
-               "general_transcription", "environment_checkup"],
+               "general_transcription", "environment_checkup", "engine_repair"],
   "activeJobs": 0,
   "authRequiredForJobs": true
 }
@@ -121,12 +121,12 @@ Accept: application/json
 Authorization: Bearer <api key>   ; 仅在服务设置 token 时需要（或带登录 Cookie）
 ```
 
-- 与 health 一样免登录（若服务设了 `--token` 仍受 Bearer/Cookie 校验）；不写入、不启动推理、不下载权重。成功 HTTP 200，`version:"0.6.0"`，`ok:true`，`schemaVersion:1`，`generatedAt` 为服务端本地时间。
+- 与 health 一样免登录（若服务设了 `--token` 仍受 Bearer/Cookie 校验）；不写入、不启动推理、不下载权重。成功 HTTP 200，`version:"0.7.0"`，`ok:true`，`schemaVersion:1`，`generatedAt` 为服务端本地时间。
 - 核心字段：
 
 ```json
 {
-  "ok": true, "schemaVersion": 1, "version": "0.6.0", "serviceName": "sonora-local-bridge",
+  "ok": true, "schemaVersion": 1, "version": "0.7.0", "serviceName": "sonora-local-bridge",
   "summary": { "status": "ready", "title": "环境就绪，可以开始转谱", "detail": "…",
                "blocking": 0, "warnings": 0, "readyModes": 2, "totalModes": 2 },
   "environment": { "pythonVersion": "3.12.7", "pythonCompatible": true, "pythonRequirement": "3.12.x",
@@ -152,7 +152,37 @@ Authorization: Bearer <api key>   ; 仅在服务设置 token 时需要（或带�
 
 - `summary.status`：`ready`（环境就绪）｜`attention`（可以继续，但有提醒；如仅缺首次自动下载的权重）｜`blocked`（缺依赖/不兼容，需要修复）。`blocking/warnings` 分别给出阻断项/提醒数，`readyModes/totalModes` 是两模式就绪统计。
 - `environment` 不含绝对路径、用户名、邮箱或 token；`checks[].status` 为 `ok|warn|error`，非 ok 项和缺失的 `modes[].requirements[]` 都带中文 `fix`。缺失 weights 时按 id 区分：`beat_this_weights`/`hdemucs_weights` 可首次自动下载（提醒），`transkun_weights`/`basic_pitch_weights` 属于需修复安装（阻断）。`cache.cachedCount/totalCount` 只清点4类权重。
-- 前端路由 `#/checkup`（导航“环境体检”，访客可看）自动/手动调用同源此接口；“重新体检”重新 GET。接口错误/旧版本返回非 JSON/404 时页面显示可读错误和重试入口。公开服务 `version:0.6.0`；此前0.5客户端可不识别 `environment_checkup` feature 而忽略。
+- 前端路由 `#/checkup`（导航“环境体检”，访客可看）自动/手动调用同源此接口；“重新体检”重新 GET。接口错误/旧版本返回非 JSON/404 时页面显示可读错误和重试入口。公开服务 `version:0.7.0`；此前0.5客户端可不识别 `environment_checkup` feature 而忽略。
+
+### 1.3 模型权重补全（v0.7 新增，需登录）
+
+自动补全的只有 Torch Hub 缓存的两个权重：Beat This! 节拍权重（81,058,141 B）与 HDEMUCS 去鼓权重（334,697,255 B）。不执行 pip、不改 `.venv`，不处理缺失的 Python 包或包内权重（这些仍请关闭服务后运行 `安装Sonora.cmd`）。
+
+```http
+GET /api/v1/engine/repair
+Cookie: sonora_session=…       ; 必须登录
+
+POST /api/v1/engine/repair      ; 无请求体；开始补全正在缺失的自动权重
+Cookie: sonora_session=…
+```
+
+HTTP 200 / 202（`{"ok":true,"repair":{…}}`；POST 启动成功为 202）：
+
+```json
+{ "status": "running", "message": "正在准备下载缺失的模型权重…", "error": "",
+  "phase": "preparing", "currentId": "", "currentLabel": "",
+  "targets": [{ "id": "beat_this_weights", "label": "Beat This! 节拍权重", "bytes": 81058141 },
+              { "id": "hdemucs_weights", "label": "HDEMUCS 去鼓权重", "bytes": 334697255 }],
+  "completedBytes": 0, "totalBytes": 415755396,
+  "startedAt": "2026-12-21T20:43:14", "finishedAt": null,
+  "missingWeightIds": ["beat_this_weights", "hdemucs_weights"], "manualRequired": [] }
+```
+
+- `GET` 需要登录（未登录 401）；返回最近任务与 `missingWeightIds/manualRequired` 轻量提示，不触发下载。`status`: `idle|running|completed|failed|needs_installer|ready`。
+- `POST` 也需登录和同源 Origin。如果只缺这两个自动权重：成功启动/已在运行 → 202，`repair.status="running"`，后台下载并在 `completedBytes/totalBytes` 上报进度；重复 POST 幂等。无缺失 → 200 `status="ready"`。缺包/包内权重/Transkun 包内权重 → 409 `{"ok":false,"error":"还缺少需要安装器处理的组件：… 请关闭 Sonora 服务窗口，再双击安装Sonora.cmd。","repair":{…status:"needs_installer"…}}`，**不会假装已修复**。
+- 下载只走固定官方 URL；临时写 `.part`，支持 HTTP Range 续传，字节数必须等于预期、SHA-256 必须匹配才原子改名为缓存文件。已通过校验后 `_missing` 复查，两个模式都 ready 才置 `completed`；失败置 `failed`，保留可读 `error` 供重试。
+- 前端转谱引擎页在已连接且报告缺失权重时显示“MODEL WEIGHT REPAIR”面板：列出缺失名称/大小、“一键补全 N 项权重”按钮、下载进度条；`running` 时按钮禁用，每 800ms 轮询 `GET`，完成后自动回到健康检查看到 `2/2 个模式已就绪`。需要安装器的缺项只给说明和环境体检入口。
+- 权重目录使用 Torch Hub 同款缓存位置（尊重 `TORCH_HOME` / `XDG_CACHE_HOME` / `~/.cache/torch`），不返回绝对路径；服务重启不保留内存中的任务进度（磁盘上已完成的权重仍在）。
 
 ## 2. 账号 API（v0.3 新增，已实现）
 

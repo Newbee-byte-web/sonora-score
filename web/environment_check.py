@@ -26,8 +26,8 @@ PYTHON_REQUIREMENT = "3.12.x"
 AUTO_WEIGHTS = {"beat_this_weights", "hdemucs_weights"}
 
 _WEIGHT_FIXES = {
-    "beat_this_weights": "首次转谱会自动下载 Beat This! 节拍权重（约 77 MB）。保持联网，下载后点“重新体检”。",
-    "hdemucs_weights": "首次使用通用模式会自动下载 HDEMUCS 去鼓权重（约 319 MB）。保持联网，下载后点“重新体检”。",
+    "beat_this_weights": "可在转谱引擎页点“一键补全”，或首次转谱会自动下载 Beat This! 节拍权重（约 77 MB）。保持联网，下载后点“重新体检”。",
+    "hdemucs_weights": "可在转谱引擎页点“一键补全”，或首次使用通用模式会自动下载 HDEMUCS 去鼓权重（约 319 MB）。保持联网，下载后点“重新体检”。",
     "transkun_weights": "Transkun 2 权重文件不完整。关闭服务后双击项目根目录的 安装Sonora.cmd 修复依赖。",
     "basic_pitch_weights": "Basic Pitch ONNX 模型文件不完整。关闭服务后双击项目根目录的 安装Sonora.cmd 修复依赖。",
 }

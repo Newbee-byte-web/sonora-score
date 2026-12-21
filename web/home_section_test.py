@@ -188,7 +188,7 @@ def main() -> int:
         check("我的谱子" in page.title(), "My Scores page has its own title")
         check(page.locator(".my-scores-empty").count() == 1, "new account sees the My Scores empty state")
         check(page.locator(".my-scores-count strong").inner_text().strip() == "00", "empty My Scores counter is 00")
-        check("One night" not in page.locator(".my-scores-empty").inner_text() and
+        check("Sonora 示例练习" not in page.locator(".my-scores-empty").inner_text() and
               page.locator(".my-scores-grid .project-card").count() == 0, "sample score is excluded from My Scores")
         check(page.locator(".site-nav .nav-link[href='#/library']").get_attribute("aria-current") == "location",
               "top nav marks 谱库 as the parent location on My Scores")
@@ -218,7 +218,7 @@ def main() -> int:
         check(page.locator(".my-scores-grid .project-card").filter(has_text=title).count() == 1,
               "generated score appears in My Scores after server sync")
         check(page.locator(".my-scores-count strong").inner_text().strip() == "01", "My Scores counter updates to 01")
-        check(page.locator(".my-scores-grid .project-card").filter(has_text="One night").count() == 0,
+        check(page.locator(".my-scores-grid .project-card").filter(has_text="Sonora 示例练习").count() == 0,
               "sample score remains excluded after adding a generated score")
         card = page.locator(".my-scores-grid .project-card").filter(has_text=title)
         check(card.locator(f"a[href='../dist/jobs/{score_id}.html']").count() == 1,

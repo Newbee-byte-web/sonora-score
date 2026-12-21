@@ -2,7 +2,7 @@
 """Browser acceptance for the 2026-12-21 workbench section refinement.
 
 Covers: equal-height alignment of the three top blocks, the recent-score
-strip (playable One night sample on the left + latest generated score on the
+strip (playable bundled original demo on the left + latest generated score on the
 right), real audio playback/progress/notes, navigation cleanup, the new
 transcription-mode picker, a real general-mode job on a 15s clip with a
 Chinese title, mobile layout and reduced-motion behavior.
@@ -110,10 +110,10 @@ def main() -> int:
 
         # ---- recent strip: player left, latest generated score right ----
         check(page.locator(".recent-grid > .recent-player").count() == 1, "recent strip has the sample player at left")
-        check(page.locator(".recent-player h3").inner_text() == "One night", "player card names the One night sample")
+        check(page.locator(".recent-player h3").inner_text() == "Sonora 示例练习", "player card names the bundled original demo")
         check(page.locator(".recent-score-empty").count() == 1, "right slot explains there is no generated score yet")
-        check(page.locator(".recent-player #recentAudio").get_attribute("src") == "assets/one-night-preview.mp3",
-              "player points at the local One night preview audio")
+        check(page.locator(".recent-player #recentAudio").get_attribute("src") == "assets/sonora-demo.wav",
+              "player points at the bundled original demo audio")
         check(page.locator(".recent-score-empty").count() == 1, "right slot stays empty before the first generated score")
 
         # ---- seed a generated score: the right slot switches to it ----
@@ -149,7 +149,8 @@ def main() -> int:
         # ---- real sample playback: time advances, button becomes pause, notes fly ----
         audio = page.locator("#recentAudio")
         check(audio.evaluate("a => a.paused") is True, "sample audio starts paused")
-        check(audio.evaluate("a => a.duration") > 200, "sample audio metadata loads with real duration")
+        sample_duration = audio.evaluate("a => a.duration")
+        check(9 < sample_duration < 14, "sample audio metadata loads with real duration")
         page.locator("#recentPlayBtn").click()
         page.wait_for_function(
             "() => { const a = document.querySelector('#recentAudio'); return a && !a.paused && a.currentTime > 0.35; }",
