@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """Download missing auto-downloadable model weights for the local engine page.
 
-Only the known cache files are handled here (Beat This! and the six-stem
-HTDemucs_6s guitar checkpoint).  Bundled package weights and Python packages
+Only the known cache files are handled here (Beat This!, the six-stem
+HTDemucs_6s guitar checkpoint and the SynthTab guitar-tab checkpoint).
+Bundled package weights and Python packages
 still need the installer, so this module never runs pip while the bridge is
 serving from its own .venv.
 """
@@ -41,6 +42,17 @@ WEIGHT_INFO = {
         ],
         "bytes": 54_885_744,
         "sha256": "d2a1745f0744721f6b8ca5bf469b67c651ea5ed1b52998cab033b2158609d411",
+    },
+    "synthtab_weights": {
+        "label": "SynthTab 吉他六弦/品位模型权重",
+        "relative": engine_status.SYNTHTAB_RELATIVE,
+        # Plain FP32 ONNX export derived from the official GuitarSet-finetuned
+        # checkpoint.  The release asset is not bundled in the source ZIP.
+        "urls": [
+            "https://github.com/Newbee-byte-web/sonora-score/releases/download/v1.7.0/synthtab_guitarset_fp32.onnx",
+        ],
+        "bytes": 52_567_478,
+        "sha256": "52a81db20509f4c28f3177bf7ce96034952fb3eb090e24dd0d56e98010b308ae",
     },
 }
 

@@ -82,8 +82,8 @@ def main() -> int:
     # ---- real checkup API ----
     response = requests.get(API + "/api/v1/checkup", timeout=20)
     live = response.json()
-    check(response.status_code == 200 and live.get("ok") is True and live.get("version") == "0.9.0",
-          "GET /api/v1/checkup returns 200 with service version 0.9.0")
+    check(response.status_code == 200 and live.get("ok") is True and live.get("version") == "0.10.0",
+          "GET /api/v1/checkup returns 200 with service version 0.10.0")
     check(live.get("summary", {}).get("status") == "ready" and
           live.get("summary", {}).get("readyModes") == 2 and live.get("summary", {}).get("blocking") == 0,
           "real environment is ready in both modes")
@@ -97,18 +97,18 @@ def main() -> int:
           "Python, .venv and disk checks are present and passing")
     check(checks.get("server", {}).get("summary") == f"127.0.0.1:{PORT} 正在响应",
           "server check reports the currently serving local port")
-    check(live.get("cache", {}).get("cachedCount") == 4 and
-          live.get("cache", {}).get("totalBytes") == 192583307,
-          "model cache is read-only detected (4 files, 183.7 MB)")
-    check(any(mode.get("id") == "guitar" and len(mode.get("requirements", [])) == 14 for mode in live.get("modes", [])),
+    check(live.get("cache", {}).get("cachedCount") == 5 and
+          live.get("cache", {}).get("totalBytes") == 245150785,
+          "model cache is read-only detected (5 files, 233.8 MB)")
+    check(any(mode.get("id") == "guitar" and len(mode.get("requirements", [])) == 15 for mode in live.get("modes", [])),
           "both mode requirement inventories are returned")
     live_blob = json.dumps(live, ensure_ascii=False)
     check(str(ROOT) not in live_blob and "C:\\Users" not in live_blob and "E:\\" not in live_blob,
           "checkup API does not leak absolute paths")
     health = requests.get(API + "/api/v1/health", timeout=20).json()
-    check(health.get("version") == "0.9.0" and "environment_checkup" in health.get("features", []) and
+    check(health.get("version") == "0.10.0" and "environment_checkup" in health.get("features", []) and
           "engine_repair" in health.get("features", []),
-          "health advertises version 0.9.0 plus environment_checkup and engine_repair")
+          "health advertises version 0.10.0 plus environment_checkup and engine_repair")
 
     # ---- pure built-in cases: blocked, warning-only, and text output ----
     _, missing = make_missing_snapshot("blocked")
@@ -126,12 +126,12 @@ def main() -> int:
           any("安装Sonora.cmd" in item for item in missing["recommendations"]) and
           any("HTDemucs_6s" in item for item in missing["recommendations"]),
           "recommendations aggregate the two next steps without duplicate package text")
-    check(missing["cache"]["cachedCount"] == 3 and "HTDemucs_6s 吉他六轨分离权重" in
+    check(missing["cache"]["cachedCount"] == 4 and "HTDemucs_6s 吉他六轨分离权重" in
           next(item["label"] for item in missing["cache"]["items"] if not item["present"]),
           "cache list reflects the missing HTDemucs_6s weight")
     text = environment_check.format_checkup_text(missing)
     check("Sonora 环境体检" in text and "[缺少]" in text and "怎么办" in text and
-          "模型缓存：3/4" in text,
+          "模型缓存：4/5" in text,
           "installer/CLI text output includes status, missing item, fix and cache count")
 
     _, attention = make_missing_snapshot("caution")
@@ -169,9 +169,9 @@ def main() -> int:
         check(page.locator(".checkup-mode").count() == 2 and page.locator(".checkup-mode.is-ok").count() == 2 and
               page.locator(".checkup-mode-state").all_inner_texts() == ["已就绪", "已就绪"],
               "both engine modes render as ready")
-        check(page.locator(".checkup-cache .engine-cache-list li").count() == 4 and
-          "183.7 MB" in page.locator(".checkup-cache").inner_text(),
-          "model cache section shows four detected weights and 183.7 MB")
+        check(page.locator(".checkup-cache .engine-cache-list li").count() == 5 and
+          "233.8 MB" in page.locator(".checkup-cache").inner_text(),
+          "model cache section shows five detected weights and 233.8 MB")
         check("安装Sonora.cmd" in page.locator(".checkup-footnote").inner_text() and
               page.locator(".checkup-head-actions [data-action='refresh-checkup']").count() == 1 and
               page.locator(".checkup-actions [data-action='refresh-checkup']").count() == 1,
@@ -239,7 +239,7 @@ def main() -> int:
               any("安装Sonora.cmd" in t for t in bpage.locator(".checkup-next-list li").all_inner_texts()) and
               any("HTDemucs_6s" in t for t in bpage.locator(".checkup-next-list li").all_inner_texts()),
               "blocked page gives the same two concrete next steps")
-        check("3/4" in bpage.locator(".checkup-summary").inner_text() and
+        check("4/5" in bpage.locator(".checkup-summary").inner_text() and
               bpage.locator(".checkup-cache li.missing").count() == 1,
               "blocked page reports the partially cached weight set")
         check(not b_errors, "no uncaught JavaScript errors in simulated missing environment")

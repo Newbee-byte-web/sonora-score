@@ -49,7 +49,7 @@ JOBS_DIR = ROOT / "logs" / "web" / "jobs"
 UPLOAD_DIR = ROOT / "logs" / "web" / "uploads"
 DB_PATH = ROOT / "logs" / "web" / "sonora.sqlite3"
 SERVICE_NAME = "sonora-local-bridge"
-SERVICE_VERSION = "0.9.0"
+SERVICE_VERSION = "0.10.0"
 MODEL_ID = "transkun-2+beat-this"
 MAX_UPLOAD_BYTES = 320 * 1024 * 1024
 MAX_AUDIO_SECONDS = transcribe_job.MAX_DURATION_SECONDS
@@ -346,7 +346,7 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
     repair_manager = engine_repair.EngineRepairManager()
 
     class Handler(BaseHTTPRequestHandler):
-        server_version = "SonoraApp/0.9"
+        server_version = "SonoraApp/0.10"
         protocol_version = "HTTP/1.1"
 
         def log_message(self, fmt, *args):
@@ -560,6 +560,7 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
                                  "job_cancel", "job_resume", "player_page", "midi_export",
                                  "guitar_transcription", "guitar_string_fret", "guitar_views",
                                  "guitar_mix_isolation", "guitar_play_hints",
+                                 "clean_guitar_synthtab", "guitar_playback_samples",
                                  "environment_checkup", "engine_repair"],
                     "activeJobs": manager.active_count(),
                     "authRequiredForJobs": True,

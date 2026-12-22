@@ -55,7 +55,12 @@ def login(page, email: str, password: str) -> None:
     page.fill("#authPassword", password)
     page.locator("#authForm button[type=submit]").click()
     page.wait_for_function("document.body.dataset.route === '/app'", timeout=15000)
-    page.wait_for_timeout(700)
+    # Measure the top-row alignment only after the staggered .reveal.d1/.d2
+    # routeIn transforms finish; a fixed sleep is flaky on a slow extracted CPU.
+    page.wait_for_function(
+        "Array.from(document.getAnimations()).filter(a => a.animationName === 'routeIn')"
+        ".every(a => a.playState === 'finished')", timeout=10000)
+    page.wait_for_timeout(200)
     clear_toasts(page)
 
 
@@ -206,9 +211,10 @@ def main() -> int:
         )
         chosen_mode = page.evaluate("JSON.parse(localStorage.getItem('sonora.app.v1')).transcriptionMode")
         check(chosen_mode == "guitar", "choosing guitar mode persists in local state")
-        check("六弦品位" in page.locator(".mode-hint").inner_text() and
-              "现在怎么弹" in page.locator(".mode-hint").inner_text(),
-              "guitar mode explains six-string fret assignment and the play cue")
+        hint = page.locator(".mode-hint").inner_text()
+        check("较纯净的吉他曲目" in hint and "SynthTab" in hint and
+              "六弦品位" in hint and "现在怎么弹" in hint and "准确率会明显下降" in hint,
+              "guitar mode asks for clean guitar, explains SynthTab and warns mixed accuracy is lower")
 
         # Connection state is normally obtained on the connect page (covered by
         # smoke_test.py).  This isolated acceptance test seeds the equivalent
@@ -235,7 +241,7 @@ def main() -> int:
         check(page.locator(".file-name strong").inner_text() == CLIP.name, "chosen clip appears in the upload panel")
         page.locator("[data-action='start-transcribe']").click()
         page.wait_for_selector("#jobView", timeout=15000)
-        check("Demucs 六轨隔离 + 吉他音高/弦品" in page.locator("#jobSteps").inner_text() and
+        check("干净吉他优先 SynthTab · 混音先六轨隔离" in page.locator("#jobSteps").inner_text() and
               "Transkun 识别钢琴" not in page.locator("#jobSteps").inner_text(),
               "job progress uses the guitar-mode listening label")
         page.wait_for_function(
@@ -270,9 +276,16 @@ def main() -> int:
             check(report.get("schemaVersion") == 1 and report.get("mode") == "guitar" and
                   report.get("experimental") is False,
                   "guitar result includes a structured experimental report")
-            check(report.get("engine") == "Demucs HTDemucs_6s guitar-stem + cross-stem bleed filter + Guitar-tuned Basic Pitch + TabSampler" and
+            check(report.get("engine") == "SynthTab TabCNNx4 clean-guitar direct six-string/fret model + Basic Pitch onset boundary helper" and
                   report.get("modeLabel") == "吉他六线谱",
                   "report names the actual guitar engine and mode label")
+            synth_meta = ginfo.get("synthtab") or {}
+            check(ginfo.get("transcriptionEngine") == "synthtab_clean_guitar" and
+                  ginfo.get("tabModel") == "SynthTab-GuitarSet" and
+                  synth_meta.get("runtimeWeightBytes") == 52567478 and
+                  synth_meta.get("upstreamRepo") == "yongyizang/SynthTab" and
+                  (synth_meta.get("onsetHelper") or {}).get("model") == "Basic Pitch ICASSP 2022 ONNX",
+                  "result records the direct SynthTab clean-guitar engine, verified weight and onset-only helper")
             check(report.get("sourceFilename") == CLIP.name and report_audio.get("selected") ==
                   "00_audio.wav",
                   "report records source filename and which audio was selected")
@@ -289,8 +302,12 @@ def main() -> int:
             check(rhythm.get("status") in ("regular", "irregular_fallback_4_4", "approximate_meter") and
                   isinstance(rhythm.get("warnings"), list) and isinstance(rhythm.get("timeSignatureSource"), str),
                   "report classifies rhythm state and keeps its raw source explanation")
-            check(isinstance(report.get("limitations"), list) and len(report.get("limitations", [])) >= 2,
-                  "guitar report keeps fixed limitation reminders")
+            limitations = report.get("limitations") or []
+            check(isinstance(limitations, list) and len(limitations) >= 2 and
+                  any("较纯净的钢琴或吉他曲目" in item for item in limitations) and
+                  any("混音仍有较高误差" in item for item in limitations) and
+                  any("Basic Pitch 只补回" in item for item in limitations),
+                  "guitar report asks for clean input, warns about mixed music and explains the onset-only helper")
             score_id = result.get("scoreId", "")
             check(bool(score_id) and (ROOT / "dist" / "jobs" / f"{score_id}.html").is_file() and
                   (ROOT / "dist" / "jobs" / f"{score_id}.mid").is_file(),
@@ -315,7 +332,7 @@ def main() -> int:
             check(page.locator(".report-head h2").inner_text() == "转谱报告" and
                   "吉他六线谱初稿：音高、节奏与弦/品均为本地模型推断，请对照原音频。" in page.locator(".report-banner").inner_text(),
                   "report modal shows the fixed guitar-mode and no-drum-score warning")
-            check("Demucs HTDemucs_6s guitar-stem + cross-stem bleed filter + Guitar-tuned Basic Pitch + TabSampler" in page.locator(".report-grid").inner_text() and
+            check("SynthTab TabCNNx4 clean-guitar direct six-string/fret model + Basic Pitch onset boundary helper" in page.locator(".report-grid").inner_text() and
                   "总耗时" in page.locator(".report-grid").inner_text() and
                   page.locator(".report-grid .report-fact").count() == 10,
                   "report modal gathers mode, engine, audio, share, runtime and note facts")

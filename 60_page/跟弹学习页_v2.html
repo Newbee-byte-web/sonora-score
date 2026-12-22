@@ -191,7 +191,7 @@ body.guitar-instrument #keys { height: 154px; }
   <main>
     <section class="panel" aria-label="播放控制">
       <div class="controls">
-        <button id="playBtn" class="primary" type="button" aria-pressed="false" disabled>载入大钢琴…</button>
+        <button id="playBtn" class="primary" type="button" aria-pressed="false" disabled>载入音色…</button>
         <button id="restartBtn" type="button">⏮ 从头开始</button>
         <div id="time" aria-live="off">00:00.0 / 00:00.0</div>
         <button id="midiBtn" type="button" title="下载当前谱面的标准 MIDI 文件（PPQ 480）">下载 MIDI</button>
@@ -371,7 +371,7 @@ body.guitar-instrument #keys { height: 154px; }
     $('staffNote').textContent = '吉他版：单一高音谱号下方带 8（Treble8vb），实际发声音高比谱面低八度；每个音下方的小字是弦名+品（G2 = G弦2品，0 为空弦）。';
     $('jianpuTitle').textContent = '吉他简谱';
     $('jianpuView').setAttribute('aria-label', '吉他简谱视图');
-    $('audioCredit').textContent = '试听仍为 Salamander 大钢琴采样（音高对应吉他音高，不是真实吉他音色） · Alexander Holm · CC BY 3.0';
+    $('audioCredit').textContent = '原声吉他音色：Tone.js guitar-acoustic / FluidR3_GM 真实吉他采样 · CC BY 3.0 · 试听是识别后的重新演奏，不是原曲录音';
   }
 
   var handCoverage = 0;
@@ -1178,9 +1178,9 @@ body.guitar-instrument #keys { height: 154px; }
   function setPlayLabel() {
     if (state.starting) playBtn.textContent = '取消倒计时';
     else if (state.playing) playBtn.textContent = '⏸ 暂停';
-    else if (pianoState === 'loading') playBtn.textContent = '载入大钢琴…';
-    else if (pianoState === 'ready') playBtn.textContent = '▶ 播放（大钢琴）';
-    else playBtn.textContent = '▶ 播放（合成）';
+    else if (pianoState === 'loading') playBtn.textContent = isGuitar ? '载入吉他音色…' : '载入大钢琴…';
+    else if (pianoState === 'ready') playBtn.textContent = isGuitar ? '▶ 播放（原声吉他）' : '▶ 播放（大钢琴）';
+    else playBtn.textContent = isGuitar ? '▶ 播放（合成吉他）' : '▶ 播放（合成）';
     playBtn.disabled = pianoState === 'loading' && !state.playing && !state.starting;
     playBtn.setAttribute('aria-pressed', state.playing || state.starting ? 'true' : 'false');
   }
@@ -1188,7 +1188,9 @@ body.guitar-instrument #keys { height: 154px; }
   function setPianoState(s) {
     pianoState = s;
     document.body.dataset.pianoState = s;
-    document.body.dataset.audioSource = s === 'ready' ? 'grand-piano' : 'synth';
+    document.body.dataset.audioSource = s === 'ready'
+      ? (isGuitar ? 'acoustic-guitar-samples' : 'grand-piano')
+      : (isGuitar ? 'synth-guitar' : 'synth');
     setPlayLabel();
   }
 
@@ -1211,6 +1213,8 @@ body.guitar-instrument #keys { height: 154px; }
     })).then(function () {
       pianoRoots = keys.map(Number).sort(function (x, y) { return x - y; });
       document.body.dataset.pianoSampleCount = String(pianoRoots.length);
+      document.body.dataset.playbackSampleCount = String(pianoRoots.length);
+      document.body.dataset.playbackInstrument = isGuitar ? 'guitar' : 'piano';
       setPianoState('ready');
     }).catch(function () {
       setPianoState('synth');

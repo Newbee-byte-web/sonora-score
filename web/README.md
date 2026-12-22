@@ -8,6 +8,15 @@ Transkun + Beat This! → 量化谱面 → 卷帘 / 五线谱 / 简谱 → 保�
 
 > 当前是**本机使用版**，没有公网部署，没有 HTTPS 终止、邮件验证、找回密码或 OAuth；不要把服务直接暴露到公网。
 
+## v1.7.0 / API 0.10.0（2026-12-22 晚）：真实原声吉他试听 + SynthTab 干净吉他直接弦品
+
+- **请尽量找较纯净的钢琴或吉他曲目**：工作台模式提示、引擎卡、转谱报告、README 与 Release 都明确写。干净的吉他独奏/清唱伴奏优先；以人声/钢琴/鼓为主、吉他不可闻的歌曲不应期待可用吉他谱。混音仍可能显著不准，**本版不声称解决任意混音**。
+- **吉他试听改为真实原声吉他**：26 个 CC-BY 3.0 采样根音（Tone.js guitar-acoustic 12 + FluidR3_GM acoustic_guitar_steel 14；范围 E2–D6，2,369,934 B，逐文件 hash 在 `assets/guitar/manifest.json`）。只嵌吉他页；钢琴页仍用 Salamander 大钢琴30根。按钮“▶ 播放（原声吉他）”、音色 credit、`data-audio-source="acoustic-guitar-samples"`；Chrome 实际解码26根并调度样本缓冲，零振荡器回退。不能再把吉他页声音/按钮当大钢琴。
+- **准确率路径彻底改**：新增 `tools/synthtab_guitar.py`。六轨能量显示吉他 ≥97%（或手动纯吉他）→ 官方 SynthTab TabCNNx4 GuitarSet 微调模型，逐帧直接预测六弦×（0–19品或静音）→ 解码音符/弦品。13,141,374参数；FP32 ONNX 权重52,567,478 B（SHA256 `52a81db…b308ae`）不随包，新增 `synthtab_weights` 一键补全。Basic Pitch仅补同音高同弦品重复拨弦起音切分（不改音高/弦品）。混音能量门槛继续走 v1.6 HTDemucs_6s+串音剔除+Basic Pitch+TabSampler 回退，因为 SynthTab 在分离后混音更差。
+- **真实录音本地QA（非用户原曲/非正式盲测）**：六首 GuitarSet 实录（3 comp+3 solo，真实弹奏；含重复扫弦）P/R/F1 .909/.756/.816 → **.938/.935/.936**，匹配弦品恰合56.5%→**99.6%**；原05探针F1 .915→.974。上游split依赖文件系统顺序，本QA的六首按两种可复现目录排序重建均在末两chunk；不能当作上游盲测/任意歌保证。完整表/限制：`logs/web/GUITAR_V170_VALIDATION.md`、`guitar_v170_validation_metrics.json`。
+- **接口/结果**：health `0.10.0`/`SonoraApp/0.10`，features `clean_guitar_synthtab`,`guitar_playback_samples`；guitar requirements15个含`synthtab_weights`，缓存5权重245,150,785B（233.8 MB）。`20_perf_primary.json.guitar` 增 `transcriptionEngine="synthtab_clean_guitar"`, `synthtab{upstreamRepo,revision,weight SHA256/bytes, decode, onsetHelper, frame stats}`；报告新引擎名/解码阈值/干净输入醒目提醒。原 v1.6 mixed 报告字段仍兼容。
+- **验收**：`tools/guitar_page_test.py` **35/35**（含26采样解码/原声吉他按钮/credit/真实播放调度/暂停）；隔离freshDB `workbench_section_test.py` **83/83**（真实API纯吉他作业 `web_20261222_163053_6616` 59音/全流程62.83s本机CPU；报告→三视图→钢琴复跑→移动/reduced motion）；engine50/50、environment48/48、repair23/23、portability30/30。重建后的官方钢琴页仍走Salamander；回归见发布记录。模型来源/许可见 `assets/guitar/README.md` 与验证报告（上游仓库CC BY4.0；数据集另标CC BY-NC4.0，商业使用请核对）。
+
 ## v1.6.0 / API 0.9.0（2026-12-22 上午）：混音吉他六轨隔离 + “现在怎么弹”
 
 - 针对 v1.5 反馈：吉他任务不再用 HDEMUCS `other`。`tools/guitar_isolate.py` 调 Demucs 4.1.0 HTDemucs_6s（CPU，shifts=3/seed0，权重54,885,744 B，不在包）；六轨能量 guitar≥.97 时保留 `00_audio.wav` 并沿用独奏阈值，否则将独立 guitar 轨写 `30_guitar_isolated.wav`，以混音阈值 onset.60/frame.50/min58ms/conf.55识别。对六个 stem 都跑 Basic Pitch；其他轨同 pitch、起音差≤.05s且置信度≥吉他候选80%的候选作为串音剔除（剔18/76 on final QA mix；安全回退有标志）。能量份额/门槛/阈值/剔除细节在 `30_guitar_isolation.json` 和 `20_perf_primary.json.guitar.isolation`，报告/API有字段。

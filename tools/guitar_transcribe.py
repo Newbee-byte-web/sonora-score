@@ -44,6 +44,7 @@ from tabsampler.fingering.candidates import group_notes  # noqa: E402
 from tabsampler.fingering.costs import HandSetScorer  # noqa: E402
 from tabsampler.types import NoteEvent  # noqa: E402
 import guitar_isolate  # noqa: E402
+import synthtab_guitar  # noqa: E402
 
 
 TUNING = (40, 45, 50, 55, 59, 64)  # low E2 .. high E4, standard tuning
@@ -51,8 +52,18 @@ TUNING_NAME = "标准调弦 E2 A2 D3 G3 B3 E4"
 TUNING_LABELS = ("E", "A", "D", "G", "B", "e")
 MAX_FRET = 22
 DECODER_CONFIG = TOOLS / "tabsampler" / "decoder_acoustic.yaml"
-MODEL_LABEL = "Guitar-tuned Basic Pitch ONNX + TabSampler fingering decoder"
+MODEL_LABEL = "SynthTab TabCNNx4 (GuitarSet-finetuned) + Basic Pitch onset helper"
+LEGACY_MODEL_LABEL = "Guitar-tuned Basic Pitch ONNX + TabSampler fingering decoder"
 MIXED_MODEL_LABEL = "HTDemucs_6s + guitar-tuned Basic Pitch ONNX + TabSampler fingering decoder"
+
+# Basic Pitch is not trusted for any pitch on the new clean-guitar path.  It
+# only supplies candidate re-attack times to split SynthTab's same-fret runs.
+SYNTHTAB_ONSET_PARAMS = {
+    "onset_threshold": 0.50,
+    "frame_threshold": 0.30,
+    "minimum_note_ms": 40.0,
+    "minimum_confidence": 0.20,
+}
 
 # TabSampler validated these on GuitarSet validation data; confidence filtering is
 # the guitar-focused extra precision gate.  Settings are recorded in the report.
@@ -239,7 +250,7 @@ def transcribe(folder: Path, *, audio_name: str = "00_audio.wav",
                frame_threshold: float = DEFAULTS["frame_threshold"],
                minimum_note_ms: float = DEFAULTS["minimum_note_ms"],
                minimum_confidence: float = DEFAULTS["minimum_confidence"],
-               auto_isolate: bool = False) -> dict:
+               auto_isolate: bool = False, legacy_pitch: bool = False) -> dict:
     audio_path = folder / audio_name
     if not audio_path.is_file():
         raise SystemExit(f"guitar audio not found: {audio_path}")
@@ -257,7 +268,12 @@ def transcribe(folder: Path, *, audio_name: str = "00_audio.wav",
     }
     isolation = None
     used_mixed = False
+    used_synthtab = False
     raw_events = None
+    synth_stats = None
+    gated_count = 0
+    detected = 0
+    pre_kept = []
     if auto_isolate:
         isolation, mixed_kept_raw = _auto_isolation(folder, audio_path, predict, ICASSP_2022_MODEL_PATH)
         if isolation.get("isolationUsed"):
@@ -266,82 +282,158 @@ def transcribe(folder: Path, *, audio_name: str = "00_audio.wav",
             raw_events = None
             pre_kept = mixed_kept_raw
             gated_count = int(isolation.get("crossStemFilter", {}).get("guitarBefore", len(pre_kept)))
+            detected = int(isolation.get("guitarStemRawDetected", gated_count))
+        elif not legacy_pitch:
+            used_synthtab = True
         else:
             raw_events = _predict_events(predict, ICASSP_2022_MODEL_PATH, audio_path, params)
             pre_kept = _confidence_gate(raw_events, float(params["minimum_confidence"]))
             gated_count = len(pre_kept)
+            detected = len(raw_events or [])
     else:
-        raw_events = _predict_events(predict, ICASSP_2022_MODEL_PATH, audio_path, params)
-        pre_kept = _confidence_gate(raw_events, float(params["minimum_confidence"]))
-        gated_count = len(pre_kept)
-    detected = gated_count if used_mixed else len(raw_events or [])
-    if used_mixed:
-        detected = int(isolation.get("guitarStemRawDetected", gated_count))
-    kept = [NoteEvent(start, end, pitch, max(0.0, min(1.0, amp)))
-            for start, end, pitch, amp in pre_kept]
-    kept.sort(key=lambda n: (n.onset, n.pitch, n.offset))
-    model_label = MIXED_MODEL_LABEL if used_mixed else MODEL_LABEL
+        if not legacy_pitch:
+            used_synthtab = True
+        else:
+            raw_events = _predict_events(predict, ICASSP_2022_MODEL_PATH, audio_path, params)
+            pre_kept = _confidence_gate(raw_events, float(params["minimum_confidence"]))
+            gated_count = len(pre_kept)
+            detected = len(raw_events or [])
+
+    if used_synthtab:
+        # Highest-accuracy clean-guitar route.  Basic Pitch is only an onset
+        # helper for repeated notes at the same string/fret; it cannot add,
+        # remove or re-pitch a note here.
+        onset_raw = _predict_events(predict, ICASSP_2022_MODEL_PATH, audio_path, SYNTHTAB_ONSET_PARAMS)
+        synth_notes, synth_stats = synthtab_guitar.transcribe_pure(audio_path, onset_raw)
+        gated_count = len(synth_notes)
+        detected = int(synth_stats.get("rawFrameRuns", len(synth_notes)))
+        kept = []
+        placed = synth_notes
+        decoder = {
+            "mode": "synthtab_direct_frame_classifier",
+            "nFrameRuns": int(synth_stats.get("rawFrameRuns", 0)),
+            "nSplitPoints": int(synth_stats.get("splitPointsFromOnsetHelper", 0)),
+            "nDroppedSubRuns": int(synth_stats.get("droppedSubRuns", 0)),
+            "details": [],
+        }
+        model_label = MODEL_LABEL
+        report_params = {
+            "threshold": float(synthtab_guitar.DECODE_DEFAULTS["threshold"]),
+            "minimumNoteFrames": int(synthtab_guitar.DECODE_DEFAULTS["minimum_note_frames"]),
+            "minimumConfidence": float(synthtab_guitar.DECODE_DEFAULTS["minimum_confidence"]),
+            "onsetSplitMinSeparatorSeconds": float(synthtab_guitar.DECODE_DEFAULTS["onset_split_min_separator_s"]),
+            "onsetHelperMinConfidence": float(SYNTHTAB_ONSET_PARAMS["minimum_confidence"]),
+            "onsetHelperOnsetThreshold": float(SYNTHTAB_ONSET_PARAMS["onset_threshold"]),
+            "onsetHelperFrameThreshold": float(SYNTHTAB_ONSET_PARAMS["frame_threshold"]),
+            "onsetHelperMinNoteMs": float(SYNTHTAB_ONSET_PARAMS["minimum_note_ms"]),
+            "modelMaxFret": int(synthtab_guitar.MODEL_MAX_FRET),
+        }
+    else:
+        kept = [NoteEvent(start, end, pitch, max(0.0, min(1.0, amp)))
+                for start, end, pitch, amp in pre_kept]
+        kept.sort(key=lambda n: (n.onset, n.pitch, n.offset))
+        model_label = MIXED_MODEL_LABEL if used_mixed else LEGACY_MODEL_LABEL
+        report_params = dict(params)
     if isolation is not None:
         isolation["detectedGuitarStemNotes"] = detected if used_mixed else None
         isolation["confidenceKeptCount"] = gated_count
-        isolation["placedNoteCount"] = len(kept)
+        isolation["placedNoteCount"] = len(placed) if used_synthtab else len(kept)
         (folder / "30_guitar_isolation.json").write_text(
             json.dumps({"schemaVersion": 1, "id": folder.name, **isolation}, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8")
-    if not kept:
+    if not (placed if used_synthtab else kept):
         raise SystemExit("吉他模式没有识别到足够明确的音符。请换一段更清晰、以吉他为主的录音，或改用钢琴模式。")
 
-    cfg = load_phase1_config(DECODER_CONFIG)
-    groups = group_notes(kept, window_s=cfg.group_window_s)
-    tab, degradation = decode_best_effort(
-        groups, HandSetScorer(weights=cfg.weights), cfg.context)
-    if not tab:
-        raise SystemExit("检测到了音高，但无法在标准调弦的六弦内安排为可演奏的弦/品。")
-    placed = [_note_payload(item) for item in tab]
-    placed.sort(key=lambda n: (n["onset_s"], n["pitch"], n["offset_s"], n["string"], n["fret"]))
-    for i, n in enumerate(placed):
-        n["noteId"] = f"g{i:04d}"
+    if not used_synthtab:
+        cfg = load_phase1_config(DECODER_CONFIG)
+        groups = group_notes(kept, window_s=cfg.group_window_s)
+        tab, degradation = decode_best_effort(
+            groups, HandSetScorer(weights=cfg.weights), cfg.context)
+        if not tab:
+            raise SystemExit("检测到了音高，但无法在标准调弦的六弦内安排为可演奏的弦/品。")
+        placed = [_note_payload(item) for item in tab]
+        placed.sort(key=lambda n: (n["onset_s"], n["pitch"], n["offset_s"], n["string"], n["fret"]))
+        for i, n in enumerate(placed):
+            n["noteId"] = f"g{i:04d}"
+        decoder = {
+            "nGroups": int(degradation.n_groups),
+            "nGroupsRelaxed": int(degradation.n_groups_relaxed),
+            "nGroupsDropped": int(degradation.n_groups_dropped),
+            "nNotesOutOfRange": int(degradation.n_notes_out_of_range),
+            "nNotesDropped": int(degradation.n_notes_dropped),
+            "nNotesLost": int(degradation.n_notes_lost),
+            "maxSpanUsed": int(degradation.max_span_used),
+            "details": list(degradation.details),
+        }
 
     audio_info = sf.info(str(audio_path))
     duration_s = float(audio_info.frames) / float(audio_info.samplerate)
     elapsed = round(time.monotonic() - started, 3)
-    decoder = {
-        "nGroups": int(degradation.n_groups),
-        "nGroupsRelaxed": int(degradation.n_groups_relaxed),
-        "nGroupsDropped": int(degradation.n_groups_dropped),
-        "nNotesOutOfRange": int(degradation.n_notes_out_of_range),
-        "nNotesDropped": int(degradation.n_notes_dropped),
-        "nNotesLost": int(degradation.n_notes_lost),
-        "maxSpanUsed": int(degradation.max_span_used),
-        "details": list(degradation.details),
-    }
+    if used_synthtab:
+        pitch_model = "SynthTab TabCNNx4 (official GuitarSet-finetuned checkpoint)"
+        fingering_model = "SynthTab direct six-string / 20-fret frame classifier (no heuristic fingering)"
+        note_text = ("弦/品为 SynthTab 对六个声部的直接分类推荐，不是录音演奏者的指法金标。"
+                     "推荐优先使用独奏或较纯净的吉他录音；含人声/鼓/其它乐器的混音会改走保守回退路径。")
+        posterior_note = ("positionPosterior 是 SynthTab 选中帧的平均 softmax 置信度，仅用于排序，"
+                          "不是校准的按法正确概率；alternatives 为空。")
+        velocity_note = "velocity 由 SynthTab 平均帧置信度映射，用于卷帘动画，不是实测力度。"
+    else:
+        pitch_model = "Basic Pitch ICASSP 2022 ONNX"
+        fingering_model = "TabSampler probabilistic fingering decoder (MIT)"
+        note_text = ("弦/品是按标准调弦和可演奏性推断的推荐按法，不是录音指法金标；"
+                     "alternatives 是同一音高的其它候选按法。")
+        posterior_note = "位置 posterior 是修改后的 Sonora 声学吉他预设下的未校准排序分数，不当作概率置信度显示。"
+        velocity_note = "velocity 由 Basic Pitch 置信度映射，用于既有卷帘动画，不是实测力度。"
+    if synth_stats is not None:
+        synth_diagnostics = {
+            "modelParameters": int(synth_stats.get("modelParameters", 0)),
+            "frameCount": int(synth_stats.get("frameCount", 0)),
+            "frameHopMs": round(1000.0 * synthtab_guitar.HOP_LENGTH / synthtab_guitar.SAMPLE_RATE, 4),
+            "rawFrameRuns": int(synth_stats.get("rawFrameRuns", 0)),
+            "splitPointsFromOnsetHelper": int(synth_stats.get("splitPointsFromOnsetHelper", 0)),
+            "droppedSubRuns": int(synth_stats.get("droppedSubRuns", 0)),
+            "upstreamRepo": synthtab_guitar.UPSTREAM_REPO,
+            "upstreamRevision": synthtab_guitar.UPSTREAM_REVISION,
+            "upstreamCheckpoint": synthtab_guitar.UPSTREAM_CHECKPOINT,
+            "upstreamCheckpointGitBlob": synthtab_guitar.UPSTREAM_CHECKPOINT_GIT_BLOB,
+            "upstreamCheckpointSha256": synthtab_guitar.UPSTREAM_CHECKPOINT_SHA256,
+            "runtimeWeightRelativePath": synthtab_guitar.WEIGHT_RELATIVE.as_posix(),
+            "runtimeWeightBytes": synthtab_guitar.WEIGHT_BYTES,
+            "runtimeWeightSha256": synthtab_guitar.WEIGHT_SHA256,
+            "runtimeWeightLicense": synthtab_guitar.WEIGHT_LICENSE,
+            "onsetHelper": {
+                "model": "Basic Pitch ICASSP 2022 ONNX",
+                "purpose": "候选同音高/同弦品重复拨弦的切分点；不新增或改写 SynthTab 的音高/弦品",
+                "parameters": dict(SYNTHTAB_ONSET_PARAMS),
+            },
+        }
+    else:
+        synth_diagnostics = None
     guitar = {
         "schemaVersion": 2,
         "model": model_label,
-        "pitchModel": "Basic Pitch ICASSP 2022 ONNX",
-        "fingeringModel": "TabSampler probabilistic fingering decoder (MIT)",
+        "transcriptionEngine": "synthtab_clean_guitar" if used_synthtab else (
+            "basic_pitch_tabsampler_mixed" if used_mixed else "basic_pitch_tabsampler_legacy"),
+        "pitchModel": pitch_model,
+        "fingeringModel": fingering_model,
+        "cleanGuitarModel": "SynthTab-GuitarSet" if used_synthtab else None,
+        "synthtab": synth_diagnostics,
         "tuning": list(TUNING),
         "tuningName": TUNING_NAME,
         "stringLabels": list(TUNING_LABELS),
         "stringOrder": "low-to-high E2,A2,D3,G3,B3,E4; UI displays high e first",
         "maxFret": MAX_FRET,
-        "parameters": {
-            "onsetThreshold": float(params["onset_threshold"]),
-            "frameThreshold": float(params["frame_threshold"]),
-            "minimumNoteMs": float(params["minimum_note_ms"]),
-            "minimumConfidence": float(params["minimum_confidence"]),
-        },
+        "parameters": report_params,
         "selectedAudio": isolation["selectedAudio"] if isolation is not None else audio_name,
         "autoIsolationAttempted": bool(auto_isolate),
         "isolation": isolation,
         "detectedNoteCount": detected,
-        "confidenceKeptCount": len(kept),
+        "confidenceKeptCount": gated_count,
         "placedNoteCount": len(placed),
         "decoder": decoder,
-        "note": ("弦/品是按标准调弦和可演奏性推断的推荐按法，不是录音指法金标；"
-                 "alternatives 是同一音高的其它候选按法。"),
-        "positionPosteriorNote": "位置 posterior 是修改后的 Sonora 声学吉他预设下的未校准排序分数，不当作概率置信度显示。",
-        "velocityNote": "velocity 由 Basic Pitch 置信度映射，用于既有卷帘动画，不是实测力度。",
+        "note": note_text,
+        "positionPosteriorNote": posterior_note,
+        "velocityNote": velocity_note,
     }
     payload = {
         "schemaVersion": "2.1", "id": folder.name, "title": "",
@@ -366,9 +458,14 @@ def transcribe(folder: Path, *, audio_name: str = "00_audio.wav",
         payload["title"] = folder.name
     # Re-write the title after reading optional metadata (keeps the normal contract).
     (folder / out_json).write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"{folder.name}: guitar placed {len(placed)} notes "
-          f"(detected {detected}, confidence kept {len(kept)}, lost {degradation.n_notes_lost}) "
-          f"in {elapsed}s -> {out_json} / {out_midi}", flush=True)
+    if used_synthtab:
+        print(f"{folder.name}: SynthTab clean-guitar placed {len(placed)} notes "
+              f"(frame runs {detected}, onset split points {synth_stats.get('splitPointsFromOnsetHelper', 0)}) "
+              f"in {elapsed}s -> {out_json} / {out_midi}", flush=True)
+    else:
+        print(f"{folder.name}: guitar placed {len(placed)} notes "
+              f"(detected {detected}, confidence kept {len(kept)}, lost {degradation.n_notes_lost}) "
+              f"in {elapsed}s -> {out_json} / {out_midi}", flush=True)
     return payload
 
 
@@ -385,12 +482,15 @@ def main() -> int:
     parser.add_argument("--minimum-confidence", type=float, default=DEFAULTS["minimum_confidence"])
     parser.add_argument("--auto-isolate", action="store_true",
                         help="Run pinned HTDemucs_6s; use original for pure guitar, guitar stem + cross-stem bleed filter for mixed music.")
+    parser.add_argument("--legacy-pitch", action="store_true",
+                        help="Research/regression only: use the old Basic Pitch + TabSampler pure-guitar route.")
     args = parser.parse_args()
     folder = ROOT / "曲目" / args.id
     transcribe(folder, audio_name=args.audio, out_json=args.out_json, out_midi=args.out_midi,
                out_diag=args.out_diag, onset_threshold=args.onset_threshold,
                frame_threshold=args.frame_threshold, minimum_note_ms=args.minimum_note_ms,
-               minimum_confidence=args.minimum_confidence, auto_isolate=args.auto_isolate)
+               minimum_confidence=args.minimum_confidence, auto_isolate=args.auto_isolate,
+               legacy_pitch=args.legacy_pitch)
     return 0
 
 

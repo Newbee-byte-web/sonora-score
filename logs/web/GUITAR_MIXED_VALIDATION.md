@@ -1,5 +1,11 @@
 # v1.6.0 mixed-music guitar validation (2026-12-22, Asia/Shanghai)
 
+> **v1.7.0 update:** the mixed validation below is historical. v1.7 adds actual
+> acoustic-guitar playback and a SynthTab clean-guitar path; mixed gates keep
+> this v1.6 fallback because SynthTab was worse on separated bleed. Mixed
+> accuracy is still limited: prefer clean piano/guitar recordings. See
+> `GUITAR_V170_VALIDATION.md` and `guitar_v170_validation_metrics.json`.
+
 This is the evidence for the follow-up fixes after the v1.5 feedback:
 “效果不是特别清楚知道怎么弹，其次转谱准确度不高，放的音乐不是纯吉他，包含人声及其它乐器”.
 It is **local QA evidence only**. GuitarSet audio/JAMS, the synthetic mixtures,

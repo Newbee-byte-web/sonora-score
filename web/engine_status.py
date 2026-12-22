@@ -21,16 +21,16 @@ MODE_ORDER = ("piano", "guitar")
 # source of truth for `ready`/`missing`; these fields only describe intent.
 MODE_DISPLAY = {
     "piano": {
-        "badge": "默认 · 更精细",
+        "badge": "默认 · 钢琴",
         "engine": "Transkun 2 + Beat This!",
-        "bestFor": "清晰的钢琴独奏录音",
-        "description": "Transkun 2 识别钢琴音符，Beat This! 估计节拍；保留踏板与钢琴细节，量化到五线谱、卷帘与 MIDI。",
+        "bestFor": "优先用较纯净的钢琴独奏录音；尽量避开人声、吉他、鼓或其它乐器",
+        "description": "请尽量找较纯净的钢琴曲目。Transkun 2 识别钢琴音符，Beat This! 估计节拍；保留踏板与钢琴细节，量化到五线谱、卷帘与 MIDI。含人声/鼓/其它乐器的混音不能保证准确。",
     },
     "guitar": {
         "badge": "吉他 · 六线谱",
-        "engine": "Demucs HTDemucs_6s 独立吉他轨 + Guitar-tuned Basic Pitch ONNX + TabSampler 指法解码",
-        "bestFor": "清晰的原声/电吉他独奏，或以吉他为主的伴奏录音",
-        "description": "Demucs HTDemucs_6s 六轨分离独立吉他轨，混音再按其它五轨同音高/同起音证据去掉串音；检测吉他能量 ≥97% 的纯独奏保留原音频。Basic Pitch 用吉他阈值，TabSampler 推断六弦品位，输出带“现在怎么弹”的六线谱卷帘与指板、吉他五线谱和弦品简谱。",
+        "engine": "干净吉他：SynthTab TabCNNx4 直接六弦/品位模型；混音回退：HTDemucs_6s + Basic Pitch + TabSampler",
+        "bestFor": "优先用较纯净的吉他独奏/清唱伴奏录音；混音准确率明显较低",
+        "description": "请尽量找较纯净的吉他（或钢琴）曲目。六轨能量显示吉他 ≥97% 时用 SynthTab 吉他模型直接识别每弦每品并补回重复拨弦；吉他不可闻或以人声/钢琴/鼓为主时不要期待吉他谱。含其它乐器的混音改走 HTDemucs_6s 独立吉他轨 + 串音剔除 + Basic Pitch + TabSampler 保守回退。",
     },
 }
 
@@ -60,12 +60,15 @@ MODE_PACKAGES = {
 
 MODE_WEIGHTS = {
     "piano": ("transkun_weights", "beat_this_weights"),
-    "guitar": ("demucs6s_weights", "basic_pitch_weights", "beat_this_weights"),
+    "guitar": ("demucs6s_weights", "synthtab_weights", "basic_pitch_weights", "beat_this_weights"),
 }
 DEMUCS6S_RELATIVE = (
     "demucs_hf/models--adefossez--HTDemucs-6s/snapshots/"
     "3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors"
 )
+# Plain FP32 ONNX export derived from SynthTab's official GuitarSet checkpoint.
+# Installed by engine_repair under the same Torch Hub cache.
+SYNTHTAB_RELATIVE = "guitar_models/synthtab_guitarset_fp32.onnx"
 
 
 def _torch_hub_dir(torch_hub_dir: str | Path | None = None) -> Path:
@@ -123,6 +126,7 @@ def _weight_items(hub: Path) -> list[dict]:
     transkun_conf = transkun_dir / "pretrained" / "2.0.conf" if transkun_dir else None
     beat_ckpt = hub / "checkpoints" / "beat_this-final0.ckpt"
     demucs6s_ckpt = hub / DEMUCS6S_RELATIVE
+    synthtab_ckpt = hub / SYNTHTAB_RELATIVE
     basic_pitch_onnx = (basic_pitch_dir / "saved_models" / "icassp_2022" / "nmp.onnx"
                         if basic_pitch_dir else None)
 
@@ -140,6 +144,11 @@ def _weight_items(hub: Path) -> list[dict]:
             "id": "demucs6s_weights", "label": "HTDemucs_6s 吉他六轨分离权重",
             "location": "Torch Hub / demucs_hf 缓存", "paths": [demucs6s_ckpt],
             "primary": demucs6s_ckpt,
+        },
+        {
+            "id": "synthtab_weights", "label": "SynthTab 吉他六弦/品位模型权重",
+            "location": "Torch Hub / guitar_models 缓存", "paths": [synthtab_ckpt],
+            "primary": synthtab_ckpt,
         },
         {
             "id": "basic_pitch_weights", "label": "Basic Pitch ONNX 模型", "location": "Basic Pitch 包内",

@@ -39,6 +39,8 @@ def main() -> int:
     midi_path = ROOT / "曲目" / args.id / "44_score_export.mid"
     piano_dir = ROOT / "assets" / "piano" / "salamander"
     piano_manifest_path = piano_dir / "manifest.json"
+    guitar_dir = ROOT / "assets" / "guitar"
+    guitar_manifest_path = guitar_dir / "manifest.json"
     for p in (roll_path, score_path, staff_path, midi_path):
        if not p.exists():
             raise SystemExit(f"P3 payload not found: {p}")
@@ -50,6 +52,7 @@ def main() -> int:
     if not midi_bytes.startswith(b"MThd"):
         raise SystemExit("44_score_export.mid is not a MIDI file")
     piano_manifest = json.loads(piano_manifest_path.read_text(encoding="utf-8"))
+    guitar_manifest = json.loads(guitar_manifest_path.read_text(encoding="utf-8"))
 
     if roll.get("noteCount") != len(roll.get("notes", [])):
         raise SystemExit("60_roll.json noteCount does not match notes length")
@@ -94,23 +97,27 @@ def main() -> int:
     score_payload = encode_json(score)
     staff_payload = encode_json(staff)
     midi_payload = base64.b64encode(midi_bytes).decode("ascii")
-    piano_samples = {}
-    for sample in piano_manifest["samples"]:
-        sample_path = piano_dir / sample["name"]
+    playback_dir = guitar_dir if guitar_mode else piano_dir
+    playback_manifest = guitar_manifest if guitar_mode else piano_manifest
+    playback_manifest_path = guitar_manifest_path if guitar_mode else piano_manifest_path
+    playback_samples = {}
+    for sample in playback_manifest["samples"]:
+        sample_name = sample.get("file") or sample["name"]
+        sample_path = playback_dir / sample_name
         raw = sample_path.read_bytes()
         if hashlib.sha256(raw).hexdigest() != sample["sha256"]:
-            raise SystemExit(f"piano sample checksum mismatch: {sample['name']}")
-        piano_samples[str(sample["midi"])] = (
+            raise SystemExit(f"playback sample checksum mismatch: {sample_name}")
+        playback_samples[str(sample["midi"])] = (
             "data:audio/mpeg;base64," + base64.b64encode(raw).decode("ascii"))
-    piano_payload = encode_json(piano_samples)
+    playback_payload = encode_json(playback_samples)
     score_sha256 = hashlib.sha256(score_path.read_bytes()).hexdigest()
     build_id = hashlib.sha256("\n".join([template, payload, score_payload, staff_payload,
-                                         piano_payload, midi_payload]).encode("utf-8")).hexdigest()[:12]
+                                         playback_payload, midi_payload]).encode("utf-8")).hexdigest()[:12]
     html = (template.replace("__SONG_JSON__", payload)
             .replace("__SCORE_JSON__", score_payload)
             .replace("__STAFF_PAGES_JSON__", staff_payload)
             .replace("__SCORE_SHA256__", score_sha256)
-            .replace("__PIANO_SAMPLES_JSON__", piano_payload)
+            .replace("__PIANO_SAMPLES_JSON__", playback_payload)
             .replace("__MIDI_BASE64__", midi_payload)
             .replace("__MIDI_FILENAME__", midi_download_filename)
             .replace("__BUILD_ID__", build_id))
@@ -144,9 +151,15 @@ def main() -> int:
         "midiPPQ": score["div"],
         "midiDownloadFilename": midi_download_filename,
         "midiFile": str(midi_out.relative_to(ROOT)) if midi_out.is_relative_to(ROOT) else str(midi_out),
-        "pianoSampleLibrary": piano_manifest.get("library"),
-        "pianoSampleCount": len(piano_samples),
-        "pianoSampleManifestSha256": hashlib.sha256(piano_manifest_path.read_bytes()).hexdigest(),
+        "playbackInstrument": "guitar" if guitar_mode else "piano",
+        "playbackSampleLibrary": playback_manifest.get("library"),
+        "playbackSampleCount": len(playback_samples),
+        "playbackSampleManifestSha256": hashlib.sha256(playback_manifest_path.read_bytes()).hexdigest(),
+        # Compatibility names for old piano-only readers/tests: only piano
+        # pages actually embed the Salamander bank.
+        "pianoSampleLibrary": piano_manifest.get("library") if not guitar_mode else None,
+        "pianoSampleCount": len(playback_samples) if not guitar_mode else 0,
+        "pianoSampleManifestSha256": hashlib.sha256(piano_manifest_path.read_bytes()).hexdigest() if not guitar_mode else None,
         "output": str(args.out.relative_to(ROOT)) if args.out.is_relative_to(ROOT) else str(args.out),
         "noteCount": len(roll["notes"]),
         "scoreNoteCount": score["noteCount"],

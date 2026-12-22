@@ -43,7 +43,8 @@ ALLOWED_EXTENSIONS = {".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".oga",
                       ".opus", ".wma", ".aiff", ".aif", ".amr", ".webm", ".mp4"}
 TRANSCRIPTION_MODES = ("piano", "guitar")
 PIANO_MODEL_LABEL = "Transkun V2 (pip transkun 2.0.1 default checkpoint)"
-GUITAR_MODEL_LABEL = "HTDemucs_6s + guitar-tuned Basic Pitch ONNX + TabSampler string/fret decoder"
+GUITAR_MODEL_LABEL = "SynthTab TabCNNx4 (GuitarSet-finetuned) + Basic Pitch onset helper"
+MIXED_GUITAR_MODEL_LABEL = "HTDemucs_6s + guitar-tuned Basic Pitch ONNX + TabSampler string/fret decoder"
 
 
 class JobError(RuntimeError):
@@ -355,7 +356,7 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
             # mixed sources are transcribed from the guitar stem and receive a
             # cross-stem bleed check before fingering.
             report("guitar", 28,
-                   "Demucs HTDemucs_6s 六轨分离 → 吉他音高/弦品解码（混音自动去串音，可能稍等 10–60 秒）")
+                   "吉他转谱：优先 SynthTab 直接六弦/品位识别；含其它声部时先做 HTDemucs_6s 六轨隔离回退（可能稍等 10–90 秒）")
             t0 = time.monotonic()
             _run("吉他六轨隔离与音高/弦品解码", _python_tool("guitar_transcribe.py") + [
                 "--id", score_id, "--audio", "00_audio.wav", "--auto-isolate",
@@ -399,8 +400,20 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
                 raise JobError("HTDemucs_6s 没有写出吉他六轨隔离结果。")
             shares = iso.get("sourceEnergyShare", {})
             use_isolated = bool(iso.get("isolationUsed"))
+            guitar_engine_kind = gmeta.get("transcriptionEngine") or (
+                "basic_pitch_tabsampler_mixed" if use_isolated else "basic_pitch_tabsampler_legacy")
+            used_synthtab = guitar_engine_kind == "synthtab_clean_guitar"
             guitar_stage = {
-                "engine": "Demucs HTDemucs_6s guitar-stem isolation + cross-stem bleed filter + guitar-tuned Basic Pitch + TabSampler",
+                "engine": (
+                    "SynthTab TabCNNx4 clean-guitar direct six-string/fret model + Basic Pitch onset boundary helper"
+                    if used_synthtab else
+                    "Demucs HTDemucs_6s guitar-stem isolation + cross-stem bleed filter + guitar-tuned Basic Pitch + TabSampler"
+                ),
+                "transcriptionEngine": guitar_engine_kind,
+                "tabModel": gmeta.get("cleanGuitarModel") or gmeta.get("pitchModel"),
+                "synthtab": gmeta.get("synthtab"),
+                "pitchModel": gmeta.get("pitchModel"),
+                "fingeringModel": gmeta.get("fingeringModel"),
                 "isolation": iso,
                 "isolationUsed": use_isolated,
                 "guitarEnergyShare": round(float(shares.get("guitar", 0.0)), 6),
@@ -453,7 +466,11 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
         if mode == "guitar":
             pedal_roll = raw_roll
             pedal_roll["durationMode"] = "guitar-raw"
-            pedal_roll["source"] = "Guitar-tuned Basic Pitch note durations + inferred string/fret (no sustain pedal)"
+            pedal_roll["source"] = (
+                "SynthTab direct string/fret frame predictions (Basic Pitch only splits repeated attacks; no sustain pedal)"
+                if guitar_stage.get("transcriptionEngine") == "synthtab_clean_guitar" else
+                "Guitar-tuned Basic Pitch note durations + inferred string/fret (no sustain pedal)"
+            )
             pedal_stats = {"pedalIntervalsRaw": 0, "pedalIntervalsMerged": 0,
                            "notesExtended": 0, "extendedClippedBySamePitchRestamp": 0}
         else:
@@ -510,7 +527,12 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
                 "其它五轨不入谱，同音高/同起音串音会剔除）"
                 if guitar_stage["guitarFocusUsed"] else
                 "原始预处理音频（00_audio.wav；六轨能量显示吉他 ≥97%，保留原音频、不替换声部）")
-            report_engine = "Demucs HTDemucs_6s guitar-stem + cross-stem bleed filter + Guitar-tuned Basic Pitch + TabSampler"
+            used_synthtab = guitar_stage.get("transcriptionEngine") == "synthtab_clean_guitar"
+            report_engine = (
+                "SynthTab TabCNNx4 clean-guitar direct six-string/fret model + Basic Pitch onset boundary helper"
+                if used_synthtab else
+                "Demucs HTDemucs_6s guitar-stem + cross-stem bleed filter + Guitar-tuned Basic Pitch + TabSampler"
+            )
             gp = guitar_stage.get("parameters") or {}
             filter_info = guitar_stage.get("crossStemFilter") or {}
             if guitar_stage["guitarFocusUsed"]:
@@ -525,19 +547,35 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
                     f"Demucs HTDemucs_6s 六轨能量显示吉他轨占 {guitar_stage['guitarEnergyShare']:.1%}"
                     "（达到 ≥97% 的独奏保护阈值），因此保留原音频识别，不替换声部。"
                 )
-            report_limitations = [
-                "吉他是从混音中识别的一个声部：主要伴奏为吉他的录音才有意义；以钢琴/合成器/歌声/鼓为主的录音不应期待吉他谱正确。" + isolation_text,
-                f"吉他音高阈值（onset {gp.get('onsetThreshold', 0.70):.2f} / frame {gp.get('frameThreshold', 0.40):.2f} / "
-                f"最短 {gp.get('minimumNoteMs', 58):g} ms / 置信度 ≥ {gp.get('minimumConfidence', 0.55):.2f}）"
-                "优先减少泛音误音；很轻或很短的音可能漏检，请对照原音频。",
-                "弦/品由标准调弦与可演奏性打分解码推荐（posterior 为排序分数，非校准概率），不保证是原演奏者的实际按法；每个音的备选位置随数据保留。",
-                "仅支持标准调弦 E-A-D-G-B-e，无变调夹；超过 22 品或特殊定弦/变调夹录音会漏音或移位。",
-                "混音分离与串音剔除仍是统计模型，不能保证零误音或每段录音都提升；拍号、小节线与调性为模型估计，不是人工定谱。",
-            ]
+            clean_advice = (
+                "请尽量找较纯净的钢琴或吉他曲目：优先独奏、吉他为主的清唱伴奏，避免以人声、钢琴、鼓或合成器为主而吉他不可闻的录音。"
+                "吉他的独奏/纯净输入准确率明显更高；含多种乐器的混音仍有较高误差，不能保证可直接跟弹。"
+            )
+            if used_synthtab:
+                report_limitations = [
+                    clean_advice + isolation_text,
+                    f"本次为干净吉他路径：SynthTab 对六个声部逐帧直接分类（每帧阈值 ≥ {gp.get('threshold', 0.5):.2f}、"
+                    f"至少 {gp.get('minimumNoteFrames', 3)} 帧，模型可识别 0–{gp.get('modelMaxFret', 19)} 品）。"
+                    "Basic Pitch 只补回同弦同品的重复拨弦切分点，不新增、删除或改写 SynthTab 的音高/弦品。",
+                    "SynthTab 的弦/品是模型直接预测的推荐按法（positionPosterior 是平均帧置信度，不是校准概率，也没有备选指法），不保证是原演奏者的实际按法；很轻、极短或模型训练范围外的音可能漏检。",
+                    "仅支持标准调弦 E-A-D-G-B-e，无变调夹；超过 19 品或特殊定弦/变调夹录音会漏音或移位。高把位与重复拨弦仍请对照原音频。",
+                    "节拍、拍号、小节线与调性是 Beat This! / 量化模型估计，不是人工定谱；高把位、扫弦与闷音等奏法可能误判。",
+                ]
+            else:
+                report_limitations = [
+                    clean_advice + isolation_text,
+                    f"混音回退路径的吉他音高阈值（onset {gp.get('onsetThreshold', 0.70):.2f} / frame {gp.get('frameThreshold', 0.40):.2f} / "
+                    f"最短 {gp.get('minimumNoteMs', 58):g} ms / 置信度 ≥ {gp.get('minimumConfidence', 0.55):.2f}）"
+                    "优先减少泛音误音；很轻或很短的音可能漏检，请对照原音频。",
+                    "弦/品由标准调弦与可演奏性打分解码推荐（posterior 为排序分数，非校准概率），不保证是原演奏者的实际按法；每个音的备选位置随数据保留。",
+                    "仅支持标准调弦 E-A-D-G-B-e，无变调夹；超过 22 品或特殊定弦/变调夹录音会漏音或移位。",
+                    "混音分离与串音剔除仍是统计模型，不能保证零误音或每段录音都提升；拍号、小节线与调性为模型估计，不是人工定谱。",
+                ]
         else:
             selected_audio_label = "原始预处理音频（00_audio.wav）"
             report_engine = "Transkun 2 + Beat This!"
             report_limitations = [
+                "请尽量找较纯净的钢琴曲目：没有鼓、人声或其它乐器的独奏录音，准确率会明显更高；含多种乐器的混音不应期待这条钢琴转谱能直接跟弹。",
                 "钢琴独奏模式保留原始音符时长与 CC64 踏板延音；拍号与调性仍是模型估计。",
             ]
         result["report"] = {

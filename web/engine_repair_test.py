@@ -94,7 +94,8 @@ def make_server(files: dict[str, bytes], gate: threading.Event | None = None,
 def main() -> int:
     beat_data = (b"BEAT-FAKE-" * 42000)
     hd_data = (b"HDEMUCS-FAKE-" * 48000)
-    blobs = {"/beat": beat_data, "/hd": hd_data}
+    st_data = (b"SYNTHTAB-FAKE-" * 42000)
+    blobs = {"/beat": beat_data, "/hd": hd_data, "/st": st_data}
 
     # 1) actual manager flow: start -> progress -> complete -> readiness
     with tempfile.TemporaryDirectory(prefix="sonora-repair-hub-") as tmp:
@@ -115,18 +116,23 @@ def main() -> int:
                 "url": base + "/hd", "bytes": len(hd_data),
                 "sha256": hashlib.sha256(hd_data).hexdigest(),
             },
+            "synthtab_weights": {
+                "label": "SynthTab 吉他六弦/品位模型权重", "relative": engine_status.SYNTHTAB_RELATIVE,
+                "url": base + "/st", "bytes": len(st_data),
+                "sha256": hashlib.sha256(st_data).hexdigest(),
+            },
         }
         manager = EngineRepairManager(hub_dir=tmp, weights=weights)
         initial = manager.snapshot()
         check(initial["status"] == "idle" and set(initial["missingWeightIds"]) ==
-              {"beat_this_weights", "demucs6s_weights"},
-              "idle snapshot reports the two missing automatic weights")
+              {"beat_this_weights", "demucs6s_weights", "synthtab_weights"},
+              "idle snapshot reports the three missing automatic weights")
         check(initial["totalBytes"] == 0 and initial["manualRequired"] == [],
               "idle snapshot has no manual-installer requirement")
         started = manager.start()
-        check(started["status"] == "running" and len(started["targets"]) == 2 and
-              started["totalBytes"] == len(beat_data) + len(hd_data),
-              "start begins a progress-tracked repair for both weights")
+        check(started["status"] == "running" and len(started["targets"]) == 3 and
+              started["totalBytes"] == len(beat_data) + len(hd_data) + len(st_data),
+              "start begins a progress-tracked repair for all three weights")
         check(manager.start()["status"] == "running", "a second start is idempotent while running")
         time.sleep(0.15)
         gate.set()
@@ -136,8 +142,9 @@ def main() -> int:
         check(done.get("finishedAt") and done.get("startedAt") and not done.get("error"),
               "completed snapshot has timestamps and no error")
         check((Path(tmp) / weights["beat_this_weights"]["relative"]).read_bytes() == beat_data and
-              (Path(tmp) / weights["demucs6s_weights"]["relative"]).read_bytes() == hd_data,
-              "both expected cache paths contain the downloaded bytes")
+              (Path(tmp) / weights["demucs6s_weights"]["relative"]).read_bytes() == hd_data and
+              (Path(tmp) / weights["synthtab_weights"]["relative"]).read_bytes() == st_data,
+              "all expected cache paths contain the downloaded bytes")
         after = engine_status.collect_engine_status(torch_hub_dir=tmp)
         check(all(mode["ready"] for mode in after["modes"]), "engine probe reports both modes ready after repair")
         check(manager.snapshot()["missingWeightIds"] == [], "snapshot clears missing weight ids after completion")
@@ -162,6 +169,11 @@ def main() -> int:
                 "label": "HTDemucs_6s 吉他六轨分离权重", "relative": "demucs_hf/models--adefossez--HTDemucs-6s/snapshots/3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors",
                 "url": base + "/hd", "bytes": len(hd_data),
                 "sha256": hashlib.sha256(hd_data).hexdigest(),
+            },
+            "synthtab_weights": {
+                "label": "SynthTab 吉他六弦/品位模型权重", "relative": engine_status.SYNTHTAB_RELATIVE,
+                "url": base + "/st", "bytes": len(st_data),
+                "sha256": hashlib.sha256(st_data).hexdigest(),
             },
         }
         part = Path(tmp) / weights["beat_this_weights"]["relative"]
@@ -193,6 +205,11 @@ def main() -> int:
                 "label": "HTDemucs_6s 吉他六轨分离权重", "relative": "demucs_hf/models--adefossez--HTDemucs-6s/snapshots/3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors",
                 "url": base + "/hd", "bytes": len(hd_data),
                 "sha256": hashlib.sha256(hd_data).hexdigest(),
+            },
+            "synthtab_weights": {
+                "label": "SynthTab 吉他六弦/品位模型权重", "relative": engine_status.SYNTHTAB_RELATIVE,
+                "url": base + "/st", "bytes": len(st_data),
+                "sha256": hashlib.sha256(st_data).hexdigest(),
             },
         }
         manager = EngineRepairManager(hub_dir=tmp, weights=weights)
@@ -233,6 +250,11 @@ def main() -> int:
                 "url": base + "/hd", "bytes": len(hd_data),
                 "sha256": hashlib.sha256(hd_data).hexdigest(),
             },
+            "synthtab_weights": {
+                "label": "SynthTab 吉他六弦/品位模型权重", "relative": engine_status.SYNTHTAB_RELATIVE,
+                "url": base + "/st", "bytes": len(st_data),
+                "sha256": hashlib.sha256(st_data).hexdigest(),
+            },
         }
         manager = EngineRepairManager(hub_dir=tmp, weights=weights)
         manager.start()
@@ -248,7 +270,8 @@ def main() -> int:
     # 5) already-ready case is a no-op
     with tempfile.TemporaryDirectory(prefix="sonora-repair-ready-") as tmp:
         for rel, data in [("checkpoints/beat_this-final0.ckpt", beat_data),
-                          ("demucs_hf/models--adefossez--HTDemucs-6s/snapshots/3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors", hd_data)]:
+                          ("demucs_hf/models--adefossez--HTDemucs-6s/snapshots/3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors", hd_data),
+                          (engine_status.SYNTHTAB_RELATIVE, st_data)]:
             p = Path(tmp) / rel; p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(data)
         manager = EngineRepairManager(hub_dir=tmp)
         check(manager.start()["status"] == "ready", "ready engine is a no-op with no download")

@@ -54,19 +54,19 @@ def main() -> int:
     modes = health.get("transcriptionModes") or []
     mode_by_id = {m.get("id"): m for m in modes}
     cache = health.get("engineCache") or {}
-    check(health.get("ok") is True and health.get("version") == "0.9.0", "health is ok and reports server 0.9.0")
+    check(health.get("ok") is True and health.get("version") == "0.10.0", "health is ok and reports server 0.10.0")
     check([m.get("id") for m in modes] == ["piano", "guitar"], "health reports piano and guitar in stable order")
     check(all(m.get("ready") is True and m.get("missing") == [] for m in modes),
           "both local engines report real readiness in the full test environment")
     check(mode_by_id["piano"].get("engine") == "Transkun 2 + Beat This!" and
-          mode_by_id["guitar"].get("engine") == "Demucs HTDemucs_6s 独立吉他轨 + Guitar-tuned Basic Pitch ONNX + TabSampler 指法解码",
+          mode_by_id["guitar"].get("engine") == "干净吉他：SynthTab TabCNNx4 直接六弦/品位模型；混音回退：HTDemucs_6s + Basic Pitch + TabSampler",
           "engine names are explicit for both modes")
     check(len(mode_by_id["piano"].get("requirements", [])) == 7 and
-          len(mode_by_id["guitar"].get("requirements", [])) == 14,
+          len(mode_by_id["guitar"].get("requirements", [])) == 15,
           "health lists engine-specific requirement checks")
     items = cache.get("items") or []
-    check(len(items) == 4 and all(i.get("present") is True for i in items),
-          "engine cache reports four present model weights")
+    check(len(items) == 5 and all(i.get("present") is True for i in items),
+          "engine cache reports five present model weights")
     check(cache.get("totalBytes") == sum(i.get("bytes", 0) for i in items) and cache.get("totalBytes", 0) > 0,
           "engine cache total equals its item sizes")
     check("C:\\" not in json.dumps(cache) and "/Users/" not in json.dumps(cache),
@@ -84,6 +84,8 @@ def main() -> int:
               "empty cache makes piano missing the Beat This! weight")
         check(empty_modes["guitar"]["ready"] is False and "HTDemucs_6s 吉他六轨分离权重" in empty_modes["guitar"]["missing"],
               "empty cache makes guitar missing the HTDemucs_6s weight")
+        check("SynthTab 吉他六弦/品位模型权重" in empty_modes["guitar"]["missing"],
+              "empty cache also names the new SynthTab weight")
         check(empty["cache"]["totalBytes"] < cache["totalBytes"],
               "empty-hub probe reports a smaller real cache footprint")
 
@@ -153,16 +155,16 @@ def main() -> int:
         saved = page.evaluate("JSON.parse(localStorage.getItem('sonora.app.v1')).connection")
         check([m.get("id") for m in saved.get("modes", [])] == ["piano", "guitar"] and
               all(m.get("ready") is True for m in saved["modes"]), "successful test stores per-mode readiness")
-        check(saved.get("version") == "0.9.0" and saved.get("engineCache", {}).get("items", []).__len__() == 4,
+        check(saved.get("version") == "0.10.0" and saved.get("engineCache", {}).get("items", []).__len__() == 5,
               "successful test stores engine version and cache footprint")
         check(page.locator(".engine-state").all_inner_texts() == ["已就绪", "已就绪"],
               "both cards switch to 已就绪 after the real health probe")
         check("2/2 个模式已就绪" in page.locator("#connResult").inner_text(),
               "test result explicitly states both modes are usable")
         check(page.locator("#connectForm button[type=submit]").inner_text().strip() == "重新检测" and
-              "183.7 MB" in page.locator(".engine-cache-total").inner_text() and
-              "4/4" in page.locator(".engine-cache-total").inner_text(),
-              "recheck action and real 183.7 MB / 4-of-4 cache summary appear after test")
+              "233.8 MB" in page.locator(".engine-cache-total").inner_text() and
+              "5/5" in page.locator(".engine-cache-total").inner_text(),
+              "recheck action and real 233.8 MB / 5-of-5 cache summary appear after test")
 
         for i in range(page.locator(".engine-checks").count()):
             page.locator(".engine-checks").nth(i).locator("summary").click()
@@ -173,10 +175,11 @@ def main() -> int:
         guitar_ok = page.locator(".engine-card.engine-guitar .engine-checks li.ok")
         check(piano_checks.count() == 7 and piano_ok.count() == 7,
               "piano card lists seven passing checks after expansion")
-        check(guitar_checks.count() == 14 and guitar_ok.count() == 14,
-              "guitar card lists fourteen passing checks after expansion")
+        check(guitar_checks.count() == 15 and guitar_ok.count() == 15,
+              "guitar card lists fifteen passing checks after expansion")
         check("Transkun 2 权重" in piano_checks.all_inner_texts().__str__() and
-              "HTDemucs_6s 吉他六轨分离权重" in guitar_checks.all_inner_texts().__str__(),
+              "HTDemucs_6s 吉他六轨分离权重" in guitar_checks.all_inner_texts().__str__() and
+              "SynthTab 吉他六弦/品位模型权重" in guitar_checks.all_inner_texts().__str__(),
               "expanded checks name the actual model weights")
         # Collapse again for a clean showcase screenshot.
         while page.locator(".engine-checks[open]").count():

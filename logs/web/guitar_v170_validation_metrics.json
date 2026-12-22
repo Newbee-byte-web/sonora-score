@@ -1,0 +1,395 @@
+{
+  "schemaVersion": 1,
+  "version": "1.7.0",
+  "apiVersion": "0.10.0",
+  "evidenceKind": "local QA; not user recording / not held-out generalization guarantee",
+  "cleanGuitar": {
+    "model": "SynthTab TabCNNx4 (official GuitarSet-finetuned checkpoint) + Basic Pitch onset-boundary helper",
+    "upstreamRepo": "yongyizang/SynthTab",
+    "upstreamRevision": "6136f79d04d8627f1fec57d31cd5667db9854bbc",
+    "upstreamCheckpointSha256": "03c9486d1481472cde8668c04411be2e4314c7e4549268d194aa587aecd1b9c2",
+    "runtimeWeight": "FP32 ONNX",
+    "runtimeWeightBytes": 52567478,
+    "runtimeWeightSha256": "52a81db20509f4c28f3177bf7ce96034952fb3eb090e24dd0d56e98010b308ae",
+    "decode": {
+      "perFrameThreshold": 0.3,
+      "minimumFrames": 4,
+      "minimumMeanConfidence": 0.5,
+      "onsetSplitMinSeparatorSeconds": 0.12,
+      "onsetHelperMinConfidence": 0.2
+    },
+    "onnxVsTorch": {
+      "labelAgreementOn22sProbe": 1.0,
+      "maxAbsProbabilityDifference": 2.5e-05,
+      "onnxSecondsSame22sWindows": 1.4,
+      "torchSecondsSame22sWindows": 2.69,
+      "note": "one local timing sample; not a speed guarantee"
+    },
+    "rejectedInt8": {
+      "bytes": 13157392,
+      "seconds": 11.2,
+      "maxAbsProbabilityDifference": 0.19,
+      "reason": "slower and less exact than FP32 ONNX on this CPU"
+    }
+  },
+  "sixRealGuitarTracks": {
+    "selectionNote": "Six GuitarSet recordings placed in chunks08/09 by both reconstructed reproducible orders (archive order and sorted order). Upstream splits use os.listdir(filesystem) order that cannot be confirmed from repo, so treat these as held-out-by-reconstructed-split local QA, not a formal blind benchmark. User audio was unavailable.",
+    "rows": [
+      {
+        "track": "01_Funk3-112-C#_comp",
+        "v16BasicPitch": {
+          "precision": 0.9416,
+          "recall": 0.6992,
+          "f1": 0.8025,
+          "exactOfMatched": 95.7,
+          "meanAbsFret": 0.19,
+          "matched": 258,
+          "predNotes": 274
+        },
+        "v17SynthTab": {
+          "precision": 0.9361,
+          "recall": 0.9133,
+          "f1": 0.9246,
+          "exactOfMatched": 100.0,
+          "meanAbsFret": 0.0,
+          "matched": 337,
+          "predNotes": 360
+        },
+        "stats": {
+          "rawFrameRuns": 241,
+          "droppedBelowThresholdOrShort": 0,
+          "splitPointsFromOnsetHelper": 142,
+          "droppedSubRuns": 23
+        }
+      },
+      {
+        "track": "02_Funk2-119-G_comp",
+        "v16BasicPitch": {
+          "precision": 0.8818,
+          "recall": 0.4899,
+          "f1": 0.6299,
+          "exactOfMatched": 36.1,
+          "meanAbsFret": 3.18,
+          "matched": 97,
+          "predNotes": 110
+        },
+        "v17SynthTab": {
+          "precision": 0.9282,
+          "recall": 0.8485,
+          "f1": 0.8865,
+          "exactOfMatched": 100.0,
+          "meanAbsFret": 0.0,
+          "matched": 168,
+          "predNotes": 181
+        },
+        "stats": {
+          "rawFrameRuns": 97,
+          "droppedBelowThresholdOrShort": 0,
+          "splitPointsFromOnsetHelper": 99,
+          "droppedSubRuns": 15
+        }
+      },
+      {
+        "track": "03_BN2-166-Ab_solo",
+        "v16BasicPitch": {
+          "precision": 0.9859,
+          "recall": 0.9211,
+          "f1": 0.9524,
+          "exactOfMatched": 71.4,
+          "meanAbsFret": 1.66,
+          "matched": 70,
+          "predNotes": 71
+        },
+        "v17SynthTab": {
+          "precision": 0.9605,
+          "recall": 0.9605,
+          "f1": 0.9605,
+          "exactOfMatched": 98.6,
+          "meanAbsFret": 0.07,
+          "matched": 73,
+          "predNotes": 76
+        },
+        "stats": {
+          "rawFrameRuns": 73,
+          "droppedBelowThresholdOrShort": 0,
+          "splitPointsFromOnsetHelper": 5,
+          "droppedSubRuns": 2
+        }
+      },
+      {
+        "track": "03_Funk1-97-C_solo",
+        "v16BasicPitch": {
+          "precision": 0.9,
+          "recall": 0.8571,
+          "f1": 0.878,
+          "exactOfMatched": 58.9,
+          "meanAbsFret": 2.11,
+          "matched": 90,
+          "predNotes": 100
+        },
+        "v17SynthTab": {
+          "precision": 0.9259,
+          "recall": 0.9524,
+          "f1": 0.939,
+          "exactOfMatched": 99.0,
+          "meanAbsFret": 0.05,
+          "matched": 100,
+          "predNotes": 108
+        },
+        "stats": {
+          "rawFrameRuns": 107,
+          "droppedBelowThresholdOrShort": 0,
+          "splitPointsFromOnsetHelper": 8,
+          "droppedSubRuns": 7
+        }
+      },
+      {
+        "track": "04_BN2-166-Ab_solo",
+        "v16BasicPitch": {
+          "precision": 0.8462,
+          "recall": 0.9167,
+          "f1": 0.88,
+          "exactOfMatched": 27.3,
+          "meanAbsFret": 3.43,
+          "matched": 44,
+          "predNotes": 52
+        },
+        "v17SynthTab": {
+          "precision": 0.9388,
+          "recall": 0.9583,
+          "f1": 0.9485,
+          "exactOfMatched": 100.0,
+          "meanAbsFret": 0.0,
+          "matched": 46,
+          "predNotes": 49
+        },
+        "stats": {
+          "rawFrameRuns": 48,
+          "droppedBelowThresholdOrShort": 0,
+          "splitPointsFromOnsetHelper": 2,
+          "droppedSubRuns": 1
+        }
+      },
+      {
+        "track": "04_Jazz3-150-C_comp",
+        "v16BasicPitch": {
+          "precision": 0.9,
+          "recall": 0.65,
+          "f1": 0.7548,
+          "exactOfMatched": 49.6,
+          "meanAbsFret": 2.54,
+          "matched": 117,
+          "predNotes": 130
+        },
+        "v17SynthTab": {
+          "precision": 0.9362,
+          "recall": 0.9778,
+          "f1": 0.9565,
+          "exactOfMatched": 100.0,
+          "meanAbsFret": 0.0,
+          "matched": 176,
+          "predNotes": 188
+        },
+        "stats": {
+          "rawFrameRuns": 175,
+          "droppedBelowThresholdOrShort": 0,
+          "splitPointsFromOnsetHelper": 22,
+          "droppedSubRuns": 9
+        }
+      }
+    ],
+    "v16Average": {
+      "precision": 0.9093,
+      "recall": 0.7557,
+      "f1": 0.8163,
+      "exactOfMatched": 56.5
+    },
+    "v17Average": {
+      "precision": 0.9376,
+      "recall": 0.9351,
+      "f1": 0.9359,
+      "exactOfMatched": 99.6
+    }
+  },
+  "originalSoloProbe": {
+    "track": "GuitarSet05_Jazz1-130-D_solo_mic (QA-only; possibly in upstream train, used only as integration sanity)",
+    "v16BasicPitch": {
+      "f1": 0.9153,
+      "precision": 0.9,
+      "recall": 0.931,
+      "exactOfMatched": 75.9,
+      "matched": 54
+    },
+    "v17SynthTab": {
+      "f1": 0.9744,
+      "precision": 0.9661,
+      "recall": 0.9828,
+      "exactOfMatched": 100.0,
+      "matched": 57,
+      "predNotes": 59,
+      "gtNotes": 58
+    }
+  },
+  "controlledMixedProbe": {
+    "v16Fallback": {
+      "schemaVersion": 1,
+      "testData": "local QA only; GuitarSet audio/JAMS and synthetic mixes are not in public ZIP/Git",
+      "groundTruth": {
+        "track": "05_Jazz1-130-D_solo_mic",
+        "referenceNotes": 58,
+        "durationSec": 22.147,
+        "license": "GuitarSet / CC BY 4.0 (local research copy)"
+      },
+      "metric": "mir_eval transcription, onset tolerance 50ms, pitch tolerance 0.5 semitone, offset ignored; string/fret compared on one-to-one onset+pitch matches",
+      "soloAuto": {
+        "notes": 60,
+        "TP": 54,
+        "FP": 6,
+        "FN": 4,
+        "precision": 0.9,
+        "recall": 0.931,
+        "f1": 0.9153,
+        "stringFretExact": 41,
+        "stringFretExactOfMatched": 75.9,
+        "meanAbsFretError": 1.13
+      },
+      "mixA": {
+        "description": "GuitarSet target + looped original piano demo + Zira English speech + real drum/bass stems scaled to audible levels; local synthetic mix",
+        "rawDirect": {
+          "notes": 59,
+          "TP": 27,
+          "FP": 32,
+          "FN": 31,
+          "precision": 0.4576,
+          "recall": 0.4655,
+          "f1": 0.4615,
+          "stringFretExact": 18,
+          "stringFretExactOfMatched": 66.7,
+          "meanAbsFretError": 1.56
+        },
+        "previousV150_HDEMUCS_other": {
+          "notes": 73,
+          "TP": 37,
+          "FP": 36,
+          "FN": 21,
+          "precision": 0.5068,
+          "recall": 0.6379,
+          "f1": 0.5649,
+          "stringFretExact": 28,
+          "stringFretExactOfMatched": 75.7,
+          "meanAbsFretError": 1.11
+        },
+        "finalV160_HTDemucs6s_apiJob": {
+          "notes": 58,
+          "TP": 48,
+          "FP": 10,
+          "FN": 10,
+          "precision": 0.8276,
+          "recall": 0.8276,
+          "f1": 0.8276,
+          "stringFretExact": 35,
+          "stringFretExactOfMatched": 72.9,
+          "meanAbsFretError": 1.27
+        },
+        "finalJob": {
+          "jobId": "job_20261222_111833_8d90f8",
+          "scoreId": "web_20261222_111833_1c44",
+          "runtimeSeconds": 48.81,
+          "stageSeconds": {
+            "preprocess": 1.02,
+            "guitar": 35.92,
+            "notes": 0.0,
+            "beat": 6.55,
+            "staff": 1.27,
+            "page": 1.27
+          },
+          "guitarEnergyShare": 0.618801,
+          "shifts": 3,
+          "randomSeed": 0,
+          "filter": {
+            "guitarBefore": 76,
+            "rejected": 18,
+            "retained": 58,
+            "safeguardFallback": false
+          },
+          "parameters": {
+            "onsetThreshold": 0.6,
+            "frameThreshold": 0.5,
+            "minimumNoteMs": 58.0,
+            "minimumConfidence": 0.55
+          },
+          "sourceEnergyShare": {
+            "drums": 0.152062,
+            "bass": 0.022758,
+            "other": 0.090431,
+            "vocals": 0.104889,
+            "guitar": 0.618801,
+            "piano": 0.011059
+          }
+        }
+      },
+      "mixBHarder": {
+        "description": "same guitar GT; different TTS vocal segment and rotated piano phase, quieter guitar (-2dB) and louder accompaniment",
+        "previousV150_HDEMUCS_other": {
+          "P": 0.433,
+          "R": 0.448,
+          "F1": 0.441,
+          "notes": 60
+        },
+        "finalV160": {
+          "variant": "B harder (new vocal segment, rotated piano, guitar -2dB, accompaniment louder)",
+          "P": 0.759,
+          "R": 0.707,
+          "F1": 0.732,
+          "predNotes": 54,
+          "matched": 41,
+          "exactStringFret": 30,
+          "exactStringFretOfMatchedPct": 73.2,
+          "meanAbsFret": 1.22,
+          "isolationUsed": true,
+          "guitarEnergyShare": 0.407123,
+          "crossStem": {
+            "guitarBefore": 70,
+            "rejected": 16,
+            "retained": 54
+          },
+          "seconds": 23.1,
+          "shifts": 3,
+          "seed": 0
+        }
+      },
+      "seedSweepNote": "fixed single-shift seed sweep F1 range .780–.852; selected production shifts=3, seed=0 for reproducible averaging, F1 .828 on mixA. All tuning/selection is on same-probe local QA, not held-out generalization."
+    },
+    "v17DirectSynthTabOnIsolatedStem": {
+      "mixA_isolated": {
+        "precision": 0.4483,
+        "recall": 0.6724,
+        "f1": 0.5379,
+        "exactOfMatched": 84.6,
+        "meanAbsFret": 0.72,
+        "matched": 39,
+        "predNotes": 87
+      },
+      "mixB_isolated": {
+        "precision": 0.4146,
+        "recall": 0.5862,
+        "f1": 0.4857,
+        "exactOfMatched": 82.4,
+        "meanAbsFret": 0.74,
+        "matched": 34,
+        "predNotes": 82
+      }
+    },
+    "decision": "Keep the v1.6 HTDemucs_6s + cross-stem filter + Basic Pitch + TabSampler fallback for mixed energy gates; SynthTab alone is much worse on bleed. No claim that v1.7 solves arbitrary mixed music."
+  },
+  "audioPlayback": {
+    "v16": "guitar page used Salamander grand piano samples",
+    "v17": "guitar page embeds 26 acoustic-guitar root samples, real guitar timbre, 2,369,934 B raw; piano pages keep 30 Salamander piano roots",
+    "guitarSampleSources": [
+      "Tone.js guitar-acoustic CC BY 3.0",
+      "FluidR3_GM acoustic_guitar_steel CC BY 3.0"
+    ],
+    "browser": "Chrome decoded26, acoustic-guitar-samples, scheduled sample buffers with zero oscillator fallback"
+  },
+  "safetyNow": "Use clean piano or clean guitar recordings. Mixed songs remain lower accuracy; UI, reports, READMEs and release notes explicitly say so."
+}

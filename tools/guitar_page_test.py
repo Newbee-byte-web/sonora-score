@@ -96,8 +96,30 @@ def main() -> int:
               "view tabs are 六线谱 / 吉他五线谱 / 吉他简谱")
         check(page.locator("#handsGroup").is_hidden(),
               "piano left/right-hand controls are hidden in guitar mode")
-        check("吉他" in page.locator("#audioCredit").inner_text() and "不是真实吉他音色" in page.locator("#audioCredit").inner_text(),
-              "playback openly says piano samples are used, not a real guitar timbre")
+        page.wait_for_function("document.body.dataset.audioSource === 'acoustic-guitar-samples'", timeout=25000)
+        check(page.locator("body").get_attribute("data-playback-instrument") == "guitar" and
+              page.locator("body").get_attribute("data-playback-sample-count") == "26",
+              "guitar page decodes its 26-root acoustic guitar sample bank")
+        check("原声吉他" in page.locator("#playBtn").inner_text() and
+              "大钢琴" not in page.locator("#playBtn").inner_text(),
+              "play button says 原声吉他, not 大钢琴")
+        credit = page.locator("#audioCredit").inner_text()
+        check("原声吉他音色" in credit and "Tone.js guitar-acoustic" in credit and
+              "FluidR3_GM" in credit and "CC BY 3.0" in credit and "不是原曲录音" in credit and
+              "大钢琴" not in credit,
+              "guitar playback credits the real-guitar samples and says it is not the original recording")
+        page.locator("#playBtn").click()
+        page.wait_for_function(
+            "document.getElementById('playBtn').textContent.includes('暂停') && "
+            "Number(document.body.dataset.timeMs) > 350", timeout=7000)
+        check(int(page.locator("body").get_attribute("data-piano-scheduled") or 0) > 0 and
+              page.locator("body").get_attribute("data-synth-scheduled") == "0",
+              "playback schedules decoded acoustic guitar samples, without oscillator fallback")
+        page.locator("#playBtn").click()
+        page.wait_for_timeout(180)
+        check(page.locator("#playBtn").get_attribute("aria-pressed") == "false",
+              "guitar sample playback pauses cleanly")
+        page.wait_for_timeout(250)
         check(page.locator("#roll").get_attribute("data-layout") == "guitar-six-string-lanes",
               "roll canvas uses six guitar-string lanes")
         check(page.locator("#keys").get_attribute("data-layout") == "guitar-fretboard-6x23",

@@ -1,0 +1,265 @@
+{
+  "schemaVersion": "2.2",
+  "library": "Tone.js acoustic guitar (12 sampled roots) + FluidR3_GM acoustic guitar steel (14 high-register roots)",
+  "author": "Tone.js guitar-acoustic by Nicholaus P. Brosowsky and public-domain sources; FluidR3_GM rendered by gleitz/midi-js-soundfonts",
+  "license": "CC BY 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+  "note": "26 root MP3s covering every guitar pitch in the SynthTab range E2–D6 (MIDI 40–86). Most notes use edited real acoustic-guitar samples from tonejs-instruments; above C5, the FluidR3_GM acoustic steel guitar samples cover the remaining high register. Samples are embedded only in guitar-mode pages and played with playbackRate pitch shifting (nearest root, at most 1 semitone shift).",
+  "sampleCount": 26,
+  "totalBytes": 2369934,
+  "allMp3Sha256": "4cacd9579104d1168f3dd37d13d10a0ee62e481716d36cc3b253e72d69ce8f57",
+  "sources": [
+    {
+      "name": "nbrosowsky/tonejs-instruments · guitar-acoustic",
+      "sourceUrl": "https://github.com/nbrosowsky/tonejs-instruments/tree/master/samples/guitar-acoustic",
+      "sourceCommit": "622c2f1c32c8cfce4158ddc3eb26e518ddef37e5",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "note": "Repository README: instrument samples come from a variety of public-domain sources and are edited for consistency; samples released under CC BY 3.0. Roots E2, G2, As2, Cs3, E3, G3, As3, Cs4, E4, G4, As4, C5 used here."
+    },
+    {
+      "name": "gleitz/midi-js-soundfonts · FluidR3_GM acoustic_guitar_steel",
+      "sourceUrl": "https://github.com/gleitz/midi-js-soundfonts/tree/gh-pages/FluidR3_GM",
+      "sourceCommit": "044fab8e1456bfafc5776e86dfd6bb8697149aef",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "note": "FluidR3_GM SoundFont rendered to MP3 by the MIDI.js soundfonts project. High-register roots Db5–D6 (MIDI 73–86) used here."
+    }
+  ],
+  "samples": [
+    {
+      "midi": 40,
+      "sourceName": "E2.mp3",
+      "file": "tonejs/40.mp3",
+      "bytes": 260448,
+      "sha256": "917820984d1bb0b7712b4f2c42a9694efbb2479ccede45aa78af73811fc6818d",
+      "gitBlobSha1": "1c127045e63a896f3457dfe6618331fce56d9c87",
+      "source": "tonejs-instruments guitar-acoustic"
+    },
+    {
+      "midi": 43,
+      "sourceName": "G2.mp3",
+      "file": "tonejs/43.mp3",
+      "bytes": 332438,
+      "sha256": "9be6ff1387ec947afedb80244ae9321ca9606ce57c2671c3f50a07f6bdcd4f73",
+      "gitBlobSha1": "0b7e207ca5e4586c571a061772ffee1329f6ab76",
+      "source": "tonejs-instruments guitar-acoustic"
+    },
+    {
+      "midi": 46,
+      "sourceName": "As2.mp3",
+      "file": "tonejs/46.mp3",
+      "bytes": 267334,
+      "sha256": "c18a73a24012b54144ce69e1671a2bae927b20c5f5f6963802b718f3b15fd7d4",
+      "gitBlobSha1": "33d9e4305def9ccd8e44e2b0148d0812fa67d5fd",
+      "source": "tonejs-instruments guitar-acoustic"
+    },
+    {
+      "midi": 49,
+      "sourceName": "Cs3.mp3",
+      "file": "tonejs/49.mp3",
+      "bytes": 303642,
+      "sha256": "fa6ba9fe6a9671166a6e64464c1697a567145aecc0c9e5dea4f0dbb07cc8bb50",
+      "gitBlobSha1": "707e4c4dfb75d38c2fbfcf992438d11f6f68bad2",
+      "source": "tonejs-instruments guitar-acoustic"
+    },
+    {
+      "midi": 52,
+      "sourceName": "E3.mp3",
+      "file": "tonejs/52.mp3",
+      "bytes": 246050,
+      "sha256": "ffd6add4d02e0c9e45af59db231af77274b83602762878a9b1945210ae04bef5",
+      "gitBlobSha1": "1dc00f5503c0c823ea996a83b3c2c01c91c36a60",
+      "source": "tonejs-instruments guitar-acoustic"
+    },
+    {
+      "midi": 55,
+      "sourceName": "G3.mp3",
+      "file": "tonejs/55.mp3",
+      "bytes": 137752,
+      "sha256": "8a8ddf06e2d4824f5086e6ad0cf32371da6afc594bf2efd9bb5ec9a2dfe9c040",
+      "gitBlobSha1": "3155b2b98440cf39479656e514494e406e9c7c96",
+      "source": "tonejs-instruments guitar-acoustic"
+    },
+    {
+      "midi": 58,
+      "sourceName": "As3.mp3",
+      "file": "tonejs/58.mp3",
+      "bytes": 105200,
+      "sha256": "fa417b5b5d84d7808dded5922dbd5222b67f6724a2a35b4b05cb1990a500c6c6",
+      "gitBlobSha1": "befeb8e0093c18d73ef833e0fcdecb10ee1f0e3e",
+      "source": "tonejs-instruments guitar-acoustic"
+    },
+    {
+      "midi": 61,
+      "sourceName": "Cs4.mp3",
+      "file": "tonejs/61.mp3",
+      "bytes": 103322,
+      "sha256": "220a4f2b31b1e5bd12cbbbc8d4e91d6e95d24ea62a5c3eabbd323c059c2aff7d",
+      "gitBlobSha1": "52b104803b12e016d542c237edd6982e72fd69ba",
+      "source": "tonejs-instruments guitar-acoustic"
+    },
+    {
+      "midi": 64,
+      "sourceName": "E4.mp3",
+      "file": "tonejs/64.mp3",
+      "bytes": 109582,
+      "sha256": "3b02f5448695ac92f257ea9e36ba77be1b1b4a08f62a549b95c7ea9f5303ce14",
+      "gitBlobSha1": "4b22dcd424038c8f4632dc810cea7c1574a12180",
+      "source": "tonejs-instruments guitar-acoustic"
+    },
+    {
+      "midi": 67,
+      "sourceName": "G4.mp3",
+      "file": "tonejs/67.mp3",
+      "bytes": 102696,
+      "sha256": "f26371971ba4e34431a709985b3d09ef74be441a6c49612e085f7f8eaf825ef4",
+      "gitBlobSha1": "f2442ff4492f189c0203d1b72ef85a54ba5fb856",
+      "source": "tonejs-instruments guitar-acoustic"
+    },
+    {
+      "midi": 70,
+      "sourceName": "As4.mp3",
+      "file": "tonejs/70.mp3",
+      "bytes": 97688,
+      "sha256": "ccd50d5271ac5b47b3bb422d10386d60a6ddaac6972085414eb2f1ab98137e23",
+      "gitBlobSha1": "2d0972a4e99c8389ec0200c60d4d63ede2c1b9ea",
+      "source": "tonejs-instruments guitar-acoustic"
+    },
+    {
+      "midi": 72,
+      "sourceName": "C5.mp3",
+      "file": "tonejs/72.mp3",
+      "bytes": 82664,
+      "sha256": "bed99fde143232c3a33847b82cf3e07c5d5e47b56d584d3d829d01deb9defbab",
+      "gitBlobSha1": "7c7b15bf02d4815616c60592d3ffb349c089cf2f",
+      "source": "tonejs-instruments guitar-acoustic"
+    },
+    {
+      "midi": 73,
+      "sourceName": "Db5",
+      "file": "fluidr3/73.mp3",
+      "bytes": 16745,
+      "sha256": "1ba7eed2f0e52552d969d84381746c4820aa8aea8158982903cb5a46a6a85631",
+      "gitBlobSha1": "0b346eb66c0b375759148d7a318d3a526825ca3e",
+      "source": "FluidR3_GM acoustic_guitar_steel (MIDI.js Soundfonts)"
+    },
+    {
+      "midi": 74,
+      "sourceName": "D5",
+      "file": "fluidr3/74.mp3",
+      "bytes": 16563,
+      "sha256": "5c49f87885f52db64418d7b479a3742a67c121729fb4a09776616cc78c81e3a8",
+      "gitBlobSha1": "44bfcc6a0f0012907d2242be81563a0bc1b57315",
+      "source": "FluidR3_GM acoustic_guitar_steel (MIDI.js Soundfonts)"
+    },
+    {
+      "midi": 75,
+      "sourceName": "Eb5",
+      "file": "fluidr3/75.mp3",
+      "bytes": 16381,
+      "sha256": "5a51760e7b2134ef6c7171f0d6cef51ef6b3829185784def8dbabd1a884a4a3b",
+      "gitBlobSha1": "051c33a7236b99a3fececf30c5b43b51ec00b3da",
+      "source": "FluidR3_GM acoustic_guitar_steel (MIDI.js Soundfonts)"
+    },
+    {
+      "midi": 76,
+      "sourceName": "E5",
+      "file": "fluidr3/76.mp3",
+      "bytes": 16121,
+      "sha256": "14fdca86bc9016fe8fc9d805774b121b483437e8d299528b0007f55a48679c10",
+      "gitBlobSha1": "e32c9238a47d889701cb9b9346ab84cd63d0bfee",
+      "source": "FluidR3_GM acoustic_guitar_steel (MIDI.js Soundfonts)"
+    },
+    {
+      "midi": 77,
+      "sourceName": "F5",
+      "file": "fluidr3/77.mp3",
+      "bytes": 15991,
+      "sha256": "c31112c83bc4048d2b4ab76eab2920ede3858970b8de936564cc033d4252e6ed",
+      "gitBlobSha1": "d9aa8299f265476e9a74796b208d04c6a9f39c51",
+      "source": "FluidR3_GM acoustic_guitar_steel (MIDI.js Soundfonts)"
+    },
+    {
+      "midi": 78,
+      "sourceName": "Gb5",
+      "file": "fluidr3/78.mp3",
+      "bytes": 15913,
+      "sha256": "d146aa902f970516c62305e755c373f99fc9499e1a0000becf9abbd2d7013858",
+      "gitBlobSha1": "09e188025825b0b566061aa5b92e99abfb733788",
+      "source": "FluidR3_GM acoustic_guitar_steel (MIDI.js Soundfonts)"
+    },
+    {
+      "midi": 79,
+      "sourceName": "G5",
+      "file": "fluidr3/79.mp3",
+      "bytes": 15991,
+      "sha256": "5f81a28561a41498daba8eb6174cf61cde3cfc2c3226aa7b572661bb9d2fa863",
+      "gitBlobSha1": "ca3e0465ad7ea3390b203380cfeca3f3300af823",
+      "source": "FluidR3_GM acoustic_guitar_steel (MIDI.js Soundfonts)"
+    },
+    {
+      "midi": 80,
+      "sourceName": "Ab5",
+      "file": "fluidr3/80.mp3",
+      "bytes": 16043,
+      "sha256": "a18d5693c665b44c4e408ac091cd2d3f82e30709208b061475b8293e05d81937",
+      "gitBlobSha1": "55686400f088403019797bde3374d2c4aa6bc406",
+      "source": "FluidR3_GM acoustic_guitar_steel (MIDI.js Soundfonts)"
+    },
+    {
+      "midi": 81,
+      "sourceName": "A5",
+      "file": "fluidr3/81.mp3",
+      "bytes": 15159,
+      "sha256": "bc9d0d4c813a74bd5e6487b936490e43046968698993bbd62534b8a32369bab0",
+      "gitBlobSha1": "4d97173f1cf9c56e633efac1ed3285ebf99a658b",
+      "source": "FluidR3_GM acoustic_guitar_steel (MIDI.js Soundfonts)"
+    },
+    {
+      "midi": 82,
+      "sourceName": "Bb5",
+      "file": "fluidr3/82.mp3",
+      "bytes": 15731,
+      "sha256": "bb5d2f86ca868931516a69d7340c4b4466e1b440309925dec3e70102074dfc59",
+      "gitBlobSha1": "5f28b8d3eb2a1654c64f93e3c2cd20167e0cd8da",
+      "source": "FluidR3_GM acoustic_guitar_steel (MIDI.js Soundfonts)"
+    },
+    {
+      "midi": 83,
+      "sourceName": "B5",
+      "file": "fluidr3/83.mp3",
+      "bytes": 15679,
+      "sha256": "6d90c9cb2a330f73307f866e6f75f3949706cf41a9140d9257b94a4267fcedde",
+      "gitBlobSha1": "588e405b22eb87342dbe978c7fed2ebea3c8a553",
+      "source": "FluidR3_GM acoustic_guitar_steel (MIDI.js Soundfonts)"
+    },
+    {
+      "midi": 84,
+      "sourceName": "C6",
+      "file": "fluidr3/84.mp3",
+      "bytes": 14977,
+      "sha256": "20d76a7eb66f7eeb70c501d54712777a2522baf054c8eda784ce6c4a1e9686a8",
+      "gitBlobSha1": "6502a1fd2ee996d15109ab4bab4c3a8530ce2c47",
+      "source": "FluidR3_GM acoustic_guitar_steel (MIDI.js Soundfonts)"
+    },
+    {
+      "midi": 85,
+      "sourceName": "Db6",
+      "file": "fluidr3/85.mp3",
+      "bytes": 14821,
+      "sha256": "9dad0da80ae8bfcb35f487051195e8147c1b5b880ebe611c744bcd269ad2083d",
+      "gitBlobSha1": "f4a1d10022185320d975c6445691de595f6b5fea",
+      "source": "FluidR3_GM acoustic_guitar_steel (MIDI.js Soundfonts)"
+    },
+    {
+      "midi": 86,
+      "sourceName": "D6",
+      "file": "fluidr3/86.mp3",
+      "bytes": 15003,
+      "sha256": "9d553036352f4bd25c5bcf0be7bf40e956eefdf45c73b3af811df5358022677e",
+      "gitBlobSha1": "313cc8d47e36f3bae80f292b32e5316236c5b81a",
+      "source": "FluidR3_GM acoustic_guitar_steel (MIDI.js Soundfonts)"
+    }
+  ]
+}

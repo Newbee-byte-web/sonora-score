@@ -586,8 +586,8 @@
       <div class="mode-picker-head"><span id="modePickerLabel">选择转谱模式</span><small>选对类型，转得更准</small></div>
       <div class="mode-options">${option('piano', '钢琴独奏', 'Transkun 2 · 更精细')}${option('guitar', '转吉他谱', '六线谱 · 弦与品')}</div>
       <p class="mode-hint">${mode === 'guitar'
-        ? '适合吉他可闻的独奏或混音：HTDemucs_6s 分出独立吉他轨并剔除其它轨串音，Basic Pitch 识别音高，TabSampler 推断六弦品位；卷帘上方会直接提示“现在怎么弹”。标准调弦、无变调夹。'
-        : '适合纯钢琴录音：保留踏板延音与更细的演奏细节。'}</p>
+        ? '请尽量找较纯净的吉他曲目：独奏或吉他为主的清唱伴奏最准。吉他能量 ≥97% 时用 SynthTab 直接识别六弦品位并补回重复拨弦；含明显人声/钢琴/鼓等的混音准确率会明显下降，只走 HTDemucs_6s 隔离回退。卷帘上方会直接提示“现在怎么弹”；标准调弦、无变调夹。'
+        : '请尽量找较纯净的钢琴曲目：优先纯钢琴独奏录音，没有鼓、人声或其它乐器时准确率会明显更高。保留踏板延音与更细的演奏细节。'}</p>
     </div>`;
   }
 
@@ -701,7 +701,7 @@
     const stageLabel = job.stageLabel || (isError ? '转谱失败' : isCancelled ? '已取消' : status === 'queued' ? '已排队，等待转谱槽位' : '正在准备音频');
     const guitarMode = job.transcriptionMode === 'guitar';
     const generalMode = guitarMode || job.transcriptionMode === 'general';
-        const steps = [['准备', '上传与解码'], ['听音', guitarMode ? 'Demucs 六轨隔离 + 吉他音高/弦品' : generalMode ? '去鼓 + Basic Pitch' : 'Transkun 识别钢琴'], ['小节', 'Beat This! 节拍与量化'], ['成谱', guitarMode ? '六线谱、吉他五线谱与页面' : '谱面、五线谱与页面']];
+        const steps = [['准备', '上传与解码'], ['听音', guitarMode ? '干净吉他优先 SynthTab · 混音先六轨隔离' : generalMode ? '去鼓 + Basic Pitch' : 'Transkun 识别钢琴'], ['小节', 'Beat This! 节拍与量化'], ['成谱', guitarMode ? '六线谱、吉他五线谱与页面' : '谱面、五线谱与页面']];
     const doneIndex = percent >= 100 ? 4 : percent >= 86 ? 3 : percent >= 62 ? 2 : percent >= 8 ? 1 : 0;
     const stepsHtml = steps.map(([label, note], i) => `<li class="${i < doneIndex ? 'done' : i === doneIndex && !isStopped ? 'active' : ''}" data-step="${i}"><b>${esc(label)}</b><span>${esc(note)}</span></li>`).join('');
     const failure = job.failure && typeof job.failure === 'object' ? job.failure : null;
@@ -874,7 +874,8 @@
 
   const AUTO_REPAIR_INFO = {
     beat_this_weights: { label: 'Beat This! 节拍权重', bytes: 81058141 },
-    demucs6s_weights: { label: 'HTDemucs_6s 吉他六轨分离权重', bytes: 54885744 }
+    demucs6s_weights: { label: 'HTDemucs_6s 吉他六轨分离权重', bytes: 54885744 },
+    synthtab_weights: { label: 'SynthTab 吉他六弦/品位模型权重', bytes: 52567478 }
   };
 
   function engineRepairNeeds() {
