@@ -43,8 +43,8 @@ def main() -> int:
     except Exception as exc:
         print("health request failed:", exc)
         return 2
-    check(health.get("version") == "0.8.0" and health.get("ok") is True,
-          "repaired service reports ok and version 0.8.0")
+    check(health.get("version") == "0.9.0" and health.get("ok") is True,
+          "repaired service reports ok and version 0.9.0")
     check("engine_repair" in health.get("features", []) and
           "environment_checkup" in health.get("features", []),
           "health advertises engine_repair and environment_checkup")
@@ -157,20 +157,20 @@ def main() -> int:
             data["engineReady"] = bool(repaired)
             for mode in data.get("transcriptionModes", []):
                 for req in mode.get("requirements", []):
-                    if req.get("id") in ("beat_this_weights", "hdemucs_weights"):
+                    if req.get("id") in ("beat_this_weights", "demucs6s_weights"):
                         req["ready"] = bool(repaired)
                         req["bytes"] = {"beat_this_weights": 81058141,
-                                        "hdemucs_weights": 334697255}[req["id"]] if repaired else 0
+                                        "demucs6s_weights": 54885744}[req["id"]] if repaired else 0
                 mode["ready"] = bool(repaired) or all(
                     r.get("ready") for r in mode.get("requirements", []))
                 mode["missing"] = [] if mode["ready"] else (
                     ["Beat This! 节拍权重"] if mode.get("id") == "piano" else
-                    ["HDEMUCS 声部分离权重", "Beat This! 节拍权重"])
+                    ["HTDemucs_6s 吉他六轨分离权重", "Beat This! 节拍权重"])
             for item in data.get("engineCache", {}).get("items", []):
-                if item.get("id") in ("beat_this_weights", "hdemucs_weights"):
+                if item.get("id") in ("beat_this_weights", "demucs6s_weights"):
                     item["present"] = bool(repaired)
                     item["bytes"] = {"beat_this_weights": 81058141,
-                                     "hdemucs_weights": 334697255}[item["id"]] if repaired else 0
+                                     "demucs6s_weights": 54885744}[item["id"]] if repaired else 0
             items = data.get("engineCache", {}).get("items", [])
             data["engineCache"]["totalBytes"] = sum(int(i.get("bytes", 0)) for i in items if i.get("present"))
             route.fulfill(status=200, content_type="application/json",
@@ -178,7 +178,7 @@ def main() -> int:
 
         target_list = [
             {"id": "beat_this_weights", "label": "Beat This! 节拍权重", "bytes": 81058141},
-            {"id": "hdemucs_weights", "label": "HDEMUCS 声部分离权重", "bytes": 334697255},
+            {"id": "demucs6s_weights", "label": "HTDemucs_6s 吉他六轨分离权重", "bytes": 54885744},
         ]
         total = sum(x["bytes"] for x in target_list)
         repair = {
@@ -231,8 +231,8 @@ def main() -> int:
         banner = page.locator("#engineRepair").inner_text()
         check("可一键补全" in banner and "一键补全 2 项权重" in banner,
               "missing weights show a prominent one-click repair action")
-        check("Beat This! 节拍权重" in banner and "HDEMUCS 声部分离权重" in banner and
-              "77.3 MB" in banner and "319.2 MB" in banner,
+        check("Beat This! 节拍权重" in banner and "HTDemucs_6s 吉他六轨分离权重" in banner and
+              "77.3 MB" in banner and "52.3 MB" in banner,
               "repair banner names both missing weights and their total size")
         page.screenshot(path=str(OUT / "80-public-fixed-missing-weights.png"), full_page=True)
         page.locator('[data-action="engine-repair"]').click()

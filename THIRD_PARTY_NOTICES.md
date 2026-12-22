@@ -25,6 +25,10 @@ Most of these are installed with `requirements.lock.txt`; the project should be 
 | Transkun | 2.0.1 | see upstream (model weights are not included in this repository) | <https://github.com/Yujia-Yan/Skipping-The-Frame-Level> |
 | Beat This! | 1.1.0 | MIT | <https://github.com/CPJKU/beat_this> |
 | Basic Pitch | 0.4.0 | see upstream (Spotify Basic Pitch; ONNX Runtime used, optional TensorFlow not installed) | <https://github.com/spotify/basic-pitch> |
+| Demucs (mixed-music six-stem separation) | 4.1.0 | MIT | <https://github.com/adefossez/demucs> |
+| Hugging Face Hub / safetensors / hf-xet | 2.8.0 / 0.8.0 / 1.8.2 | Apache-2.0 (per package metadata) | <https://huggingface.co/> / <https://github.com/huggingface/safetensors> |
+| Julius / sphn (Demucs runtime audio libraries) | 0.2.8 / 0.2.1 | see package metadata/upstream | <https://github.com/adefossez/julius> / <https://github.com/kyutai-labs/sphn> |
+| lameenc | 1.9.0 | LGPL-3.0-or-later (per package metadata) | <https://github.com/zhuker/lameenc> |
 | ONNX Runtime | 1.32.0 | MIT | <https://onnxruntime.ai/> |
 | music21 | 10.5.2 | BSD-3-Clause | <https://web.mit.edu/music21/> |
 | Verovio | 6.4.1 | LGPL-3.0-only | <https://www.verovio.org/> |
@@ -38,7 +42,8 @@ Most of these are installed with `requirements.lock.txt`; the project should be 
 
 ## Models & dynamic downloads
 
-- Transkun and Beat This! install via their Python packages; HDEMUCS is part of `torchaudio` and its checkpoint is downloaded on first use. **No model weights are committed to this repository.**
+- Transkun and Beat This! install via their Python packages. The v1.6 guitar mixed-music path uses **Demucs HTDemucs_6s**: its Python code comes from the MIT-licensed `demucs==4.1.0` package; the model weights are **not bundled**. The app downloads the pinned file `5c90dfd2.safetensors` (54,885,744 B, SHA256 `d2a1745f0744721f6b8ca5bf469b67c651ea5ed1b52998cab033b2158609d411`) from `adefossez/HTDemucs-6s` (revision `3c5ee475be622df764938de97e4281a7b07ffa58`), via the Hugging Face mirror or canonical host. The upstream Demucs repository is MIT; the Hugging Face model card does not declare a separate SPDX license, so check upstream terms before redistribution. **No model weights are committed to this repository.**
+- The older `torchaudio` HDEMUCS code/checkpoint is no longer a guitar-mode requirement; v1.5 users upgrading do not need to delete it. A missing HTDemucs_6s weight is offered by the engine page's one-click repair (with progress, resume and SHA verifier).
 - Check each model/dependency's upstream terms before commercial or public redistribution. Transkun's package metadata does not declare a license in all distributions; verify the upstream repository/model card for your use.
 
 ## Excluded material

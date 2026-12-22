@@ -8,6 +8,13 @@ Transkun + Beat This! → 量化谱面 → 卷帘 / 五线谱 / 简谱 → 保�
 
 > 当前是**本机使用版**，没有公网部署，没有 HTTPS 终止、邮件验证、找回密码或 OAuth；不要把服务直接暴露到公网。
 
+## v1.6.0 / API 0.9.0（2026-12-22 上午）：混音吉他六轨隔离 + “现在怎么弹”
+
+- 针对 v1.5 反馈：吉他任务不再用 HDEMUCS `other`。`tools/guitar_isolate.py` 调 Demucs 4.1.0 HTDemucs_6s（CPU，shifts=3/seed0，权重54,885,744 B，不在包）；六轨能量 guitar≥.97 时保留 `00_audio.wav` 并沿用独奏阈值，否则将独立 guitar 轨写 `30_guitar_isolated.wav`，以混音阈值 onset.60/frame.50/min58ms/conf.55识别。对六个 stem 都跑 Basic Pitch；其他轨同 pitch、起音差≤.05s且置信度≥吉他候选80%的候选作为串音剔除（剔18/76 on final QA mix；安全回退有标志）。能量份额/门槛/阈值/剔除细节在 `30_guitar_isolation.json` 和 `20_perf_primary.json.guitar.isolation`，报告/API有字段。
+- 准确率（本地可控合成混音，非用户原曲/非留出泛化）：同一GuitarSet 58参考音分别叠加人声/钢琴/鼓/贝斯；v1.5 HDEMUCS-other→v1.6 P/R/F1 从 .507/.638/.565 到 **.828/.828/.828**；更难B .433/.448/.441→**.759/.707/.732**。纯独奏自动分支保留原音频，仍 .900/.931/.915。混音弦/品匹配音恰合约73%，是推荐非原指法；数字是压力探针，不保证任意歌曲。证据 `logs/web/GUITAR_MIXED_VALIDATION.md`、`logs/web/guitar_v160_mixed_metrics.json`。
+- 吉他卷帘上方新增显眼 `#guitarCue`：随 seek/播放逐音显示“3弦·2品 / 1弦·空弦（0）”，明确左手按哪弦哪品（靠近品丝）/空弦不用按、右手拨哪根、然后下一音；同时发声按≤55ms onset群组一起列出。钢琴页隐藏cue。试听仍钢琴采样并披露。
+- `engine_status`/`engine_repair` 现在要求并一键补全 `demucs6s_weights`（不再要求 HDEMUCS guitar 权重）；依赖锁新增 Demucs 4.1.0。API **0.9.0** `SonoraApp/0.9`，features增 `guitar_mix_isolation`、`guitar_play_hints`，guitar检查项14个。三视图弦品/量化/TabSampler/标准调弦无变调夹边界不变；`tools/guitar_page_test.py`31/31、workbench82/82、piano browser105/105、practice84/84。
+
 ## v1.5.0 / API 0.8.0（2026-12-22 凌晨）：模式「多乐器」→「转吉他谱」
 
 - 工作台第二模式从 `general` 换成 `guitar`：独奏保留原音频，混音由 HDEMUCS 仅取 `other` 声部；Guitar-tuned Basic Pitch 高置信度识别音高，TabSampler（MIT，`tools/tabsampler`）解码标准调弦六弦品位。旧 `general` 报告仍可读，但旧 `general` 值不能提交新任务。
@@ -173,8 +180,8 @@ $env:PYTHONUTF8='1'
 | [app.js](app.js) | hash 路由、账号、音频解码、草稿/标题、API 连接、转谱模式、作业轮询/取消、谱库同步/删除、首页翻转卡、内置原创示例试听、“我的谱子”、转谱报告、环境体检页、模型权重补全状态 |
 | [auth_service.py](auth_service.py) | SQLite 账号、PBKDF2、哈希会话、按用户谱库、限流与输入校验 |
 | [bridge_server.py](bridge_server.py) | 同源静态 + 账号/谱库 API + 转谱 API + job 恢复/取消/优雅停止 + `/api/v1/checkup` + 需登录的 `/api/v1/engine/repair`（0.7.0） |
-| [engine_repair.py](engine_repair.py) | 单一后台权重补全：Beat This!/HDEMUCS 固定官方源、Range 续传、字节+SHA256 校验、进度、自动/手动分类 |
-| [engine_status.py](engine_status.py) | 不导入模型的就绪探测：已安装包 + Transkun/Beat This!/HDEMUCS/Basic Pitch 权重文件；输出每模式 `ready/missing/requirements` 与缓存字节数 |
+| [engine_repair.py](engine_repair.py) | 单一后台权重补全：Beat This! + HTDemucs_6s（mirror/canonical URL fallback）、Range 续传、字节+SHA256校验、进度、自动/手动分类；v1.6不再下载HDEMUCS |
+| [engine_status.py](engine_status.py) | 不导入模型的就绪探测：已安装包 + Transkun/Beat This!/HTDemucs_6s/Basic Pitch权重文件；guitar 14项检查，输出每模式 `ready/missing/requirements` 与缓存字节数(192,583,307 B) |
 | [environment_check.py](environment_check.py) | 只读环境体检：Python/.venv/磁盘/端口 + 每模式缺失项中文“怎么修”、模型缓存与下一步建议；CLI `--json`/文本 |
 | [transcribe_job.py](transcribe_job.py) | 真实转谱流水线与新曲目产物（不覆盖 clean01 / 正式页） |
 | [smoke_test.py](smoke_test.py) | 浏览器 UI 全流程（模拟转谱 API，真实账号/核验/同步/删除）；最近 **83/83** |

@@ -17,15 +17,17 @@ beat-this==1.1.0
 music21==10.5.2
 verovio==6.4.1
 
-# 2026-12-22 guitar mode (v1.5.0).  Install basic-pitch with --no-deps:
+# 2026-12-22 guitar mode (v1.6.0).  Install basic-pitch with --no-deps:
 # its optional TensorFlow/CoreML backends are not needed; ONNX Runtime runs the
-# bundled ICASSP 2022 model on this machine.  HDEMUCS uses the already-installed
-# torchaudio 2.4.1 and downloads its 319 MB checkpoint cache on first use.
+# bundled ICASSP 2022 model on this machine.  Demucs HTDemucs_6s separates
+# the guitar stem for mixed music; its 54,885,744 B weight is auto-repaired
+# into the local model cache (not bundled in this repository or the ZIP).
 basic-pitch==0.4.0
 onnxruntime==1.32.0
 librosa==1.0.1
 resampy==0.4.3
 scikit-learn==1.10.0
+demucs==4.1.0
 
 # P2 heavy/manual (see README_dev.md; do not blindly pip install these here):
 # torch==2.4.1+cpu  torchaudio==2.4.1+cpu  (PyTorch CPU index)

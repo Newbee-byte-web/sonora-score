@@ -110,8 +110,8 @@ def main() -> int:
                 "url": base + "/beat", "bytes": len(beat_data),
                 "sha256": hashlib.sha256(beat_data).hexdigest(),
             },
-            "hdemucs_weights": {
-                "label": "HDEMUCS 声部分离权重", "relative": "torchaudio/models/hdemucs_high_trained.pt",
+            "demucs6s_weights": {
+                "label": "HTDemucs_6s 吉他六轨分离权重", "relative": "demucs_hf/models--adefossez--HTDemucs-6s/snapshots/3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors",
                 "url": base + "/hd", "bytes": len(hd_data),
                 "sha256": hashlib.sha256(hd_data).hexdigest(),
             },
@@ -119,7 +119,7 @@ def main() -> int:
         manager = EngineRepairManager(hub_dir=tmp, weights=weights)
         initial = manager.snapshot()
         check(initial["status"] == "idle" and set(initial["missingWeightIds"]) ==
-              {"beat_this_weights", "hdemucs_weights"},
+              {"beat_this_weights", "demucs6s_weights"},
               "idle snapshot reports the two missing automatic weights")
         check(initial["totalBytes"] == 0 and initial["manualRequired"] == [],
               "idle snapshot has no manual-installer requirement")
@@ -136,7 +136,7 @@ def main() -> int:
         check(done.get("finishedAt") and done.get("startedAt") and not done.get("error"),
               "completed snapshot has timestamps and no error")
         check((Path(tmp) / weights["beat_this_weights"]["relative"]).read_bytes() == beat_data and
-              (Path(tmp) / weights["hdemucs_weights"]["relative"]).read_bytes() == hd_data,
+              (Path(tmp) / weights["demucs6s_weights"]["relative"]).read_bytes() == hd_data,
               "both expected cache paths contain the downloaded bytes")
         after = engine_status.collect_engine_status(torch_hub_dir=tmp)
         check(all(mode["ready"] for mode in after["modes"]), "engine probe reports both modes ready after repair")
@@ -158,8 +158,8 @@ def main() -> int:
                 "url": base + "/beat", "bytes": len(beat_data),
                 "sha256": hashlib.sha256(beat_data).hexdigest(),
             },
-            "hdemucs_weights": {
-                "label": "HDEMUCS 声部分离权重", "relative": "torchaudio/models/hdemucs_high_trained.pt",
+            "demucs6s_weights": {
+                "label": "HTDemucs_6s 吉他六轨分离权重", "relative": "demucs_hf/models--adefossez--HTDemucs-6s/snapshots/3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors",
                 "url": base + "/hd", "bytes": len(hd_data),
                 "sha256": hashlib.sha256(hd_data).hexdigest(),
             },
@@ -189,8 +189,8 @@ def main() -> int:
                 "label": "Beat This! 节拍权重", "relative": "checkpoints/beat_this-final0.ckpt",
                 "url": base + "/beat", "bytes": len(beat_data), "sha256": "0" * 64,
             },
-            "hdemucs_weights": {
-                "label": "HDEMUCS 声部分离权重", "relative": "torchaudio/models/hdemucs_high_trained.pt",
+            "demucs6s_weights": {
+                "label": "HTDemucs_6s 吉他六轨分离权重", "relative": "demucs_hf/models--adefossez--HTDemucs-6s/snapshots/3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors",
                 "url": base + "/hd", "bytes": len(hd_data),
                 "sha256": hashlib.sha256(hd_data).hexdigest(),
             },
@@ -228,8 +228,8 @@ def main() -> int:
                 "url": base + "/beat", "bytes": len(beat_data),
                 "sha256": hashlib.sha256(beat_data).hexdigest(),
             },
-            "hdemucs_weights": {
-                "label": "HDEMUCS 声部分离权重", "relative": "torchaudio/models/hdemucs_high_trained.pt",
+            "demucs6s_weights": {
+                "label": "HTDemucs_6s 吉他六轨分离权重", "relative": "demucs_hf/models--adefossez--HTDemucs-6s/snapshots/3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors",
                 "url": base + "/hd", "bytes": len(hd_data),
                 "sha256": hashlib.sha256(hd_data).hexdigest(),
             },
@@ -248,7 +248,7 @@ def main() -> int:
     # 5) already-ready case is a no-op
     with tempfile.TemporaryDirectory(prefix="sonora-repair-ready-") as tmp:
         for rel, data in [("checkpoints/beat_this-final0.ckpt", beat_data),
-                          ("torchaudio/models/hdemucs_high_trained.pt", hd_data)]:
+                          ("demucs_hf/models--adefossez--HTDemucs-6s/snapshots/3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors", hd_data)]:
             p = Path(tmp) / rel; p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(data)
         manager = EngineRepairManager(hub_dir=tmp)
         check(manager.start()["status"] == "ready", "ready engine is a no-op with no download")

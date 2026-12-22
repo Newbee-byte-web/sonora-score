@@ -47,9 +47,10 @@ def main() -> int:
           "no-note general failure gets a specific title")
     check("15–60 秒" in f["hint"] and "钢琴模式" in f["hint"] and f["suggestedMode"] == "piano",
           "no-note failure suggests a shorter clearer clip and piano fallback")
-    f = transcribe_job.explain_job_failure("HDEMUCS 鼓点分离 失败：CUDA out of memory", "separate", "general")
-    check(f["code"] == "separation_failed" and "HDEMUCS" in f["hint"] and f["suggestedMode"] == "piano",
-          "HDEMUCS failure points to general engine readiness/log and piano fallback")
+    f = transcribe_job.explain_job_failure("HTDemucs_6s 吉他六轨分离失败：CUDA out of memory", "guitar", "guitar")
+    check(f["code"] == "separation_failed" and "HTDemucs_6s" in f["hint"] and
+          "补全" in f["hint"] and f["suggestedMode"] == "piano",
+          "HTDemucs_6s failure points to guitar engine repair/log and piano fallback")
     f = transcribe_job.explain_job_failure("音频短于 1 秒，无法转谱。", "copy", "general")
     check(f["code"] == "audio_too_short" and f["suggestedMode"] is None,
           "short-audio failure does not falsely suggest piano mode")

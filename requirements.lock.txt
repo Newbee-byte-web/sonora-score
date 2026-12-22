@@ -86,3 +86,18 @@ verovio==6.4.1
 webcolors==25.10.0
 Werkzeug==3.1.9
 absl-py==2.5.1
+
+# 2026-12-22 v1.6.0 guitar mixed-music isolation (Demucs HTDemucs_6s)
+anyio==4.16.0
+click==8.5.1
+demucs==4.1.0
+h11==0.16.0
+hf-xet==1.8.2
+httpcore2==2.18.1
+httpx2==2.18.1
+huggingface-hub==2.8.0
+julius==0.2.8
+lameenc==1.9.0
+safetensors==0.8.0
+sphn==0.2.1
+truststore==0.10.5

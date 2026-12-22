@@ -1,5 +1,14 @@
 # v1.5.0 guitar-mode validation (2026-12-22, Asia/Shanghai)
 
+> **v1.6.0 follow-up:** the mixed-music route described below (HDEMUCS `other`)
+> was replaced after user feedback by HTDemucs_6s guitar-stem isolation with
+> cross-stem bleed filtering. See
+> [`GUITAR_MIXED_VALIDATION.md`](GUITAR_MIXED_VALIDATION.md) for the new
+> measured mixed-music results and the new “现在怎么弹” cue. The solo metrics in
+> this file are still valid because the v1.6 auto branch preserves raw audio
+> for guitar energy share ≥97%; the HDEMUCS-`other` mixed baseline is retained
+> here only as historical evidence.
+
 ## What changed
 
 - The workbench's `general` (“多乐器 / 混合音乐”) choice is replaced by **`guitar`**

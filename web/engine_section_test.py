@@ -54,15 +54,15 @@ def main() -> int:
     modes = health.get("transcriptionModes") or []
     mode_by_id = {m.get("id"): m for m in modes}
     cache = health.get("engineCache") or {}
-    check(health.get("ok") is True and health.get("version") == "0.8.0", "health is ok and reports server 0.8.0")
+    check(health.get("ok") is True and health.get("version") == "0.9.0", "health is ok and reports server 0.9.0")
     check([m.get("id") for m in modes] == ["piano", "guitar"], "health reports piano and guitar in stable order")
     check(all(m.get("ready") is True and m.get("missing") == [] for m in modes),
           "both local engines report real readiness in the full test environment")
     check(mode_by_id["piano"].get("engine") == "Transkun 2 + Beat This!" and
-          mode_by_id["guitar"].get("engine") == "HDEMUCS other 声部 + Guitar-tuned Basic Pitch ONNX + TabSampler 指法解码",
+          mode_by_id["guitar"].get("engine") == "Demucs HTDemucs_6s 独立吉他轨 + Guitar-tuned Basic Pitch ONNX + TabSampler 指法解码",
           "engine names are explicit for both modes")
     check(len(mode_by_id["piano"].get("requirements", [])) == 7 and
-          len(mode_by_id["guitar"].get("requirements", [])) == 11,
+          len(mode_by_id["guitar"].get("requirements", [])) == 14,
           "health lists engine-specific requirement checks")
     items = cache.get("items") or []
     check(len(items) == 4 and all(i.get("present") is True for i in items),
@@ -82,8 +82,8 @@ def main() -> int:
         empty_modes = {m["id"]: m for m in empty["modes"]}
         check(empty_modes["piano"]["ready"] is False and "Beat This! 节拍权重" in empty_modes["piano"]["missing"],
               "empty cache makes piano missing the Beat This! weight")
-        check(empty_modes["guitar"]["ready"] is False and "HDEMUCS 声部分离权重" in empty_modes["guitar"]["missing"],
-              "empty cache makes guitar missing HDEMUCS")
+        check(empty_modes["guitar"]["ready"] is False and "HTDemucs_6s 吉他六轨分离权重" in empty_modes["guitar"]["missing"],
+              "empty cache makes guitar missing the HTDemucs_6s weight")
         check(empty["cache"]["totalBytes"] < cache["totalBytes"],
               "empty-hub probe reports a smaller real cache footprint")
 
@@ -153,16 +153,16 @@ def main() -> int:
         saved = page.evaluate("JSON.parse(localStorage.getItem('sonora.app.v1')).connection")
         check([m.get("id") for m in saved.get("modes", [])] == ["piano", "guitar"] and
               all(m.get("ready") is True for m in saved["modes"]), "successful test stores per-mode readiness")
-        check(saved.get("version") == "0.8.0" and saved.get("engineCache", {}).get("items", []).__len__() == 4,
+        check(saved.get("version") == "0.9.0" and saved.get("engineCache", {}).get("items", []).__len__() == 4,
               "successful test stores engine version and cache footprint")
         check(page.locator(".engine-state").all_inner_texts() == ["已就绪", "已就绪"],
               "both cards switch to 已就绪 after the real health probe")
         check("2/2 个模式已就绪" in page.locator("#connResult").inner_text(),
               "test result explicitly states both modes are usable")
         check(page.locator("#connectForm button[type=submit]").inner_text().strip() == "重新检测" and
-              "450.5 MB" in page.locator(".engine-cache-total").inner_text() and
+              "183.7 MB" in page.locator(".engine-cache-total").inner_text() and
               "4/4" in page.locator(".engine-cache-total").inner_text(),
-              "recheck action and real 450.5 MB / 4-of-4 cache summary appear after test")
+              "recheck action and real 183.7 MB / 4-of-4 cache summary appear after test")
 
         for i in range(page.locator(".engine-checks").count()):
             page.locator(".engine-checks").nth(i).locator("summary").click()
@@ -173,10 +173,10 @@ def main() -> int:
         guitar_ok = page.locator(".engine-card.engine-guitar .engine-checks li.ok")
         check(piano_checks.count() == 7 and piano_ok.count() == 7,
               "piano card lists seven passing checks after expansion")
-        check(guitar_checks.count() == 11 and guitar_ok.count() == 11,
-              "guitar card lists eleven passing checks after expansion")
+        check(guitar_checks.count() == 14 and guitar_ok.count() == 14,
+              "guitar card lists fourteen passing checks after expansion")
         check("Transkun 2 权重" in piano_checks.all_inner_texts().__str__() and
-              "HDEMUCS 声部分离权重" in guitar_checks.all_inner_texts().__str__(),
+              "HTDemucs_6s 吉他六轨分离权重" in guitar_checks.all_inner_texts().__str__(),
               "expanded checks name the actual model weights")
         # Collapse again for a clean showcase screenshot.
         while page.locator(".engine-checks[open]").count():
@@ -244,8 +244,8 @@ def main() -> int:
         page.evaluate("""() => {
           const s = JSON.parse(localStorage.getItem('sonora.app.v1'));
           const m = s.connection.modes.find(x => x.id === 'guitar');
-          m.ready = false; m.missing = ['HDEMUCS 声部分离权重'];
-          m.requirements = m.requirements.map(r => r.id === 'hdemucs_weights' ? {...r, ready: false} : r);
+          m.ready = false; m.missing = ['HTDemucs_6s 吉他六轨分离权重'];
+          m.requirements = m.requirements.map(r => r.id === 'demucs6s_weights' ? {...r, ready: false} : r);
           localStorage.setItem('sonora.app.v1', JSON.stringify(s));
         }""")
         page.reload(wait_until="load")
@@ -254,7 +254,7 @@ def main() -> int:
         check(page.locator(".engine-card.engine-piano .engine-state").inner_text() == "已就绪" and
               page.locator(".engine-card.engine-guitar .engine-state").inner_text() == "缺少组件",
               "missing-component state is shown per mode without hiding the healthy mode")
-        check("HDEMUCS 声部分离权重" in page.locator(".engine-card.engine-guitar .engine-missing").inner_text(),
+        check("HTDemucs_6s 吉他六轨分离权重" in page.locator(".engine-card.engine-guitar .engine-missing").inner_text(),
               "the missing engine names the exact weight it needs")
         check("1/2 个模式已就绪" in page.locator(".header-note").inner_text() or
               "1/2 个模式已就绪" in page.locator(".connect-status").inner_text(),
@@ -270,7 +270,7 @@ def main() -> int:
         page.wait_for_function("document.body.dataset.route === '/connect'", timeout=5000)
         page.wait_for_timeout(250)
         toasts = page.locator("#toastRoot").inner_text()
-        check("当前模式缺少组件" in toasts and "HDEMUCS 声部分离权重" in toasts,
+        check("当前模式缺少组件" in toasts and "HTDemucs_6s 吉他六轨分离权重" in toasts,
               "starting an unready mode explains which component is missing")
         check(not posted_jobs, "unready mode is blocked before POST /api/v1/jobs")
 

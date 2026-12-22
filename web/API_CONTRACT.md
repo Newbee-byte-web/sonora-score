@@ -1,10 +1,11 @@
-# Sonora 本机服务 API 约定 v0.8（已实现本地版）
+# Sonora 本机服务 API 约定 v0.9（已实现本地版）
 
 > 实现：`web/bridge_server.py` + `web/auth_service.py` + `web/transcribe_job.py`。
 > 默认 `http://127.0.0.1:8765`，只监听回环地址；**本机个人版，不是公网生产 API**。
 > 同一个源同时提供 `/web/`、`/dist/` 静态文件、账号/谱库和转谱作业。
 > 前端默认服务 ID：`transkun-2+beat-this`（标识整个本地桥接服务；实际模式由工作台 `transcriptionMode` 选择）。
-> 2026-12-22 凌晨 v1.5.0 / API **0.8.0**：多乐器 `general` 模式替换为 `guitar` 六线谱模式；health `transcriptionModes` 为 `piano` → `guitar`，features 增加 `guitar_transcription`、`guitar_string_fret`、`guitar_views`。`general` 不再是可提交的 `transcriptionMode`（旧的 `general` 报告仍可只读查看，旧通用谱页按原样保留）。钢琴模式与 Transkun 不变。
+> 2026-12-22 上午 v1.6.0 / API **0.9.0**：吉他模式改为 **Demucs HTDemucs_6s 六轨分离独立 guitar轨 + 其它五轨串音剔除**；六轨能量 guitar≥0.97 保留原音频，否则用 `30_guitar_isolated.wav` 与混音阈值。features 增 `guitar_mix_isolation`、`guitar_play_hints`；新增 `demucs6s_weights`（54,885,744 B，不再要求 HDEMUCS guitar权重），health version **0.9.0** / `SonoraApp/0.9`。吉他卷帘上方新增“现在怎么弹”cue（由同一 `score.guitar.positions` 派生）。
+> 2026-12-22 凌晨 v1.5.0 / API **0.8.0**：多乐器 `general` 模式替换为 `guitar` 六线谱模式；health `transcriptionModes` 为 `piano` → `guitar`，features 增加 `guitar_transcription`、`guitar_string_fret`、`guitar_views`。`general` 不再是可提交的 `transcriptionMode`（旧的 `general` 报告仍可只读查看，旧通用谱页按原样保留）。钢琴模式与 Transkun 不变。下方 HDEMUCS-other 细节是 v0.8 历史样例；v0.9 的最新字段见 v1.6 注释、`job_result.json` 与 `GUITAR_MIXED_VALIDATION.md`。
 
 ## 0. 通用约定
 
@@ -42,7 +43,7 @@ HTTP 200：
 {
   "ok": true,
   "serviceName": "sonora-local-bridge",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "engineReady": true,
   "models": [
     { "id": "transkun-2+beat-this", "name": "Transkun 2 + Beat This!",
@@ -58,17 +59,17 @@ HTTP 200：
         { "kind": "package", "id": "torch", "label": "PyTorch", "ready": true },
         { "kind": "weight", "id": "transkun_weights", "label": "Transkun 2 权重", "ready": true, "bytes": 56408978 }
       ] },
-    { "id": "guitar", "name": "吉他六线谱", "badge": "吉他 · 弦品对应",
-      "engine": "HDEMUCS other 声部 + Guitar-tuned Basic Pitch ONNX + TabSampler 指法解码", "bestFor": "清晰的原声/电吉他独奏，或以吉他为主的伴奏录音",
-      "description": "独奏保留原音频，混合录音取 HDEMUCS other 声部；Guitar-tuned Basic Pitch 识别音高，TabSampler 解码标准调弦六弦品位，出吉他卷帘、吉他五线谱与吉他简谱。",
+    { "id": "guitar", "name": "吉他六线谱", "badge": "吉他 · 六线谱",
+      "engine": "Demucs HTDemucs_6s 独立吉他轨 + Guitar-tuned Basic Pitch ONNX + TabSampler 指法解码", "bestFor": "清晰的原声/电吉他独奏，或以吉他为主/吉他可闻的混音",
+      "description": "HTDemucs_6s 六轨分出 guitar 轨，混音以其它五轨同音高/起音证据剔除串音，≥97%纯独奏保留原音频；Basic Pitch 用吉他阈值，TabSampler 推断六弦品位；页面有“现在怎么弹”弦品/双手提示与吉他三视图。",
       "ready": true, "missing": [],
       "requirements": [
-        { "kind": "package", "id": "onnxruntime", "label": "ONNX Runtime", "ready": true },
-        { "kind": "weight", "id": "hdemucs_weights", "label": "HDEMUCS 声部分离权重", "ready": true, "bytes": 334697255 }
+        { "kind": "package", "id": "demucs", "label": "Demucs HTDemucs_6s", "ready": true },
+        { "kind": "weight", "id": "demucs6s_weights", "label": "HTDemucs_6s 吉他六轨分离权重", "ready": true, "bytes": 54885744 }
       ] }
   ],
   "engineCache": {
-    "label": "本地模型权重缓存", "totalBytes": 472394818,
+    "label": "本地模型权重缓存", "totalBytes": 192583307,
     "items": [
       { "id": "transkun_weights", "label": "Transkun 2 权重", "location": "Transkun 包内默认权重",
         "present": true, "bytes": 56408978 }
@@ -81,6 +82,7 @@ HTTP 200：
   "features": ["accounts", "scores_sync", "audio_upload", "background_jobs",
                "job_cancel", "job_resume", "player_page", "midi_export",
                "guitar_transcription", "guitar_string_fret", "guitar_views",
+               "guitar_mix_isolation", "guitar_play_hints",
                "environment_checkup", "engine_repair"],
   "activeJobs": 0,
   "authRequiredForJobs": true
@@ -91,8 +93,8 @@ HTTP 200：
 - 另有 `GET /api/v1/models` → `{ok:true, models:[…]}`。
 - `activeJobs` = 当前内存中 `queued` + `processing` 数量。
 - `models` 仍只有服务连接 ID `transkun-2+beat-this`，它**不代表只能做钢琴**；真正的模式是 `transcriptionMode`（缺省 `piano`，兼容旧客户端）。两个模式共用同一个连接 ID、同一个 `/api/v1/jobs` 与 `model` 字段。
-- `transcriptionModes` 稳定顺序为 `piano` → `guitar`，每项有 `ready`（布尔，非字符串）、`missing`（用户可读的缺项名数组）、`requirements`（`kind: package|weight`，`ready`，权重还带 `bytes`）、`engine/badge/bestFor/description`。实测完整环境：piano 7 个检查项、guitar 11 个（示例 JSON 为省略版）。
-- 就绪检查由 `web/engine_status.py` 完成：只查已安装包与已知权重文件（Transkun 包内 `2.0.pt`、Beat This! Torch Hub 权重、HDEMUCS Torch Hub 权重、Basic Pitch 包内 ONNX），**不导入模型、不运行推理**。空 Torch Hub 或缺少权重时，`ready:false` 并把缺项写进 `missing`。
+- `transcriptionModes` 稳定顺序为 `piano` → `guitar`，每项有 `ready`（布尔，非字符串）、`missing`（用户可读的缺项名数组）、`requirements`（`kind: package|weight`，`ready`，权重还带 `bytes`）、`engine/badge/bestFor/description`。实测完整环境：piano 7 个检查项、guitar 14 个（示例 JSON 为省略版；新增 demucs/huggingface_hub/safetensors 与 demucs6s_weights，移除 hdemucs_weights）。
+- 就绪检查由 `web/engine_status.py` 完成：只查已安装包与已知权重文件（Transkun 包内 `2.0.pt`、Beat This! Torch Hub 权重、HTDemucs_6s 的 `torch hub/demucs_hf/.../5c90dfd2.safetensors`、Basic Pitch 包内 ONNX），**不导入模型、不运行推理**。空 Torch Hub 或缺少权重时，`ready:false` 并把缺项写进 `missing`。
 - `engineCache.totalBytes` 是当前存在的上述 4 类权重字节数之和；`items[].location` 只有相对位置标签，不返回本机绝对路径。`engineProbe.checkedAt` 是服务端本地时间（无时区）。
 - `engineReady` = 任一模式的 `ready` 为 true；界面以每模式 `ready` 为准。若所有模式都未就绪，前端连接状态可为已连上服务，但工作台会在 `POST /api/v1/jobs` 前拦截并在引擎页说明缺项。
 
@@ -122,12 +124,12 @@ Accept: application/json
 Authorization: Bearer <api key>   ; 仅在服务设置 token 时需要（或带登录 Cookie）
 ```
 
-- 与 health 一样免登录（若服务设了 `--token` 仍受 Bearer/Cookie 校验）；不写入、不启动推理、不下载权重。成功 HTTP 200，`version:"0.8.0"`，`ok:true`，`schemaVersion:1`，`generatedAt` 为服务端本地时间。
+- 与 health 一样免登录（若服务设了 `--token` 仍受 Bearer/Cookie 校验）；不写入、不启动推理、不下载权重。成功 HTTP 200，`version:"0.9.0"`，`ok:true`，`schemaVersion:1`，`generatedAt` 为服务端本地时间。
 - 核心字段：
 
 ```json
 {
-  "ok": true, "schemaVersion": 1, "version": "0.8.0", "serviceName": "sonora-local-bridge",
+  "ok": true, "schemaVersion": 1, "version": "0.9.0", "serviceName": "sonora-local-bridge",
   "summary": { "status": "ready", "title": "环境就绪，可以开始转谱", "detail": "…",
                "blocking": 0, "warnings": 0, "readyModes": 2, "totalModes": 2 },
   "environment": { "pythonVersion": "3.12.7", "pythonCompatible": true, "pythonRequirement": "3.12.x",
@@ -144,20 +146,20 @@ Authorization: Bearer <api key>   ; 仅在服务设置 token 时需要（或带�
   "modes": [{ "id": "guitar", "name": "吉他六线谱", "ready": false,
               "requirements": [{ "kind": "package", "id": "onnxruntime", "label": "ONNX Runtime",
                                  "ready": false, "fix": "关闭正在运行的 Sonora 服务窗口，双击 … 安装Sonora.cmd …" }] }],
-  "cache": { "label": "本地模型权重缓存", "totalBytes": 472394818, "cachedCount": 4, "totalCount": 4,
-             "items": [{ "id": "hdemucs_weights", "label": "HDEMUCS 声部分离权重", "present": true, "bytes": 334697255 }] },
+  "cache": { "label": "本地模型权重缓存", "totalBytes": 192583307, "cachedCount": 4, "totalCount": 4,
+             "items": [{ "id": "demucs6s_weights", "label": "HTDemucs_6s 吉他六轨分离权重", "present": true, "bytes": 54885744 }] },
   "recommendations": ["直接回到工作台开始转谱；…"],
   "note": "只读检查：不会启动推理、下载模型权重或修改文件。"
 }
 ```
 
 - `summary.status`：`ready`（环境就绪）｜`attention`（可以继续，但有提醒；如仅缺首次自动下载的权重）｜`blocked`（缺依赖/不兼容，需要修复）。`blocking/warnings` 分别给出阻断项/提醒数，`readyModes/totalModes` 是两模式就绪统计。
-- `environment` 不含绝对路径、用户名、邮箱或 token；`checks[].status` 为 `ok|warn|error`，非 ok 项和缺失的 `modes[].requirements[]` 都带中文 `fix`。缺失 weights 时按 id 区分：`beat_this_weights`/`hdemucs_weights` 可首次自动下载（提醒），`transkun_weights`/`basic_pitch_weights` 属于需修复安装（阻断）。`cache.cachedCount/totalCount` 只清点4类权重。
-- 前端路由 `#/checkup`（导航“环境体检”，访客可看）自动/手动调用同源此接口；“重新体检”重新 GET。接口错误/旧版本返回非 JSON/404 时页面显示可读错误和重试入口。公开服务 `version:0.8.0`；此前0.5客户端可不识别 `environment_checkup` feature 而忽略。
+- `environment` 不含绝对路径、用户名、邮箱或 token；`checks[].status` 为 `ok|warn|error`，非 ok 项和缺失的 `modes[].requirements[]` 都带中文 `fix`。缺失 weights 时按 id 区分：`beat_this_weights`/`demucs6s_weights` 可由引擎页一键补全（提醒），`transkun_weights`/`basic_pitch_weights` 属于需修复安装（阻断）。`cache.cachedCount/totalCount` 只清点4类权重。
+- 前端路由 `#/checkup`（导航“环境体检”，访客可看）自动/手动调用同源此接口；“重新体检”重新 GET。接口错误/旧版本返回非 JSON/404 时页面显示可读错误和重试入口。公开服务 `version:0.9.0`；此前0.5客户端可不识别 `environment_checkup` feature 而忽略。
 
 ### 1.3 模型权重补全（v0.8 新增，需登录）
 
-自动补全的只有 Torch Hub 缓存的两个权重：Beat This! 节拍权重（81,058,141 B）与 HDEMUCS 声部分离权重（334,697,255 B）。不执行 pip、不改 `.venv`，不处理缺失的 Python 包或包内权重（这些仍请关闭服务后运行 `安装Sonora.cmd`）。
+自动补全的只有缓存的两个权重：Beat This! 节拍权重（81,058,141 B）与 HTDemucs_6s 吉他六轨分离权重（54,885,744 B；相对路径 `demucs_hf/models--adefossez--HTDemucs-6s/snapshots/3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors`）。不执行 pip、不改 `.venv`，不处理缺失的 Python 包或包内权重（这些仍请关闭服务后运行 `安装Sonora.cmd`）。
 
 ```http
 GET /api/v1/engine/repair
@@ -173,15 +175,15 @@ HTTP 200 / 202（`{"ok":true,"repair":{…}}`；POST 启动成功为 202）：
 { "status": "running", "message": "正在准备下载缺失的模型权重…", "error": "",
   "phase": "preparing", "currentId": "", "currentLabel": "",
   "targets": [{ "id": "beat_this_weights", "label": "Beat This! 节拍权重", "bytes": 81058141 },
-              { "id": "hdemucs_weights", "label": "HDEMUCS 声部分离权重", "bytes": 334697255 }],
-  "completedBytes": 0, "totalBytes": 415755396,
+              { "id": "demucs6s_weights", "label": "HTDemucs_6s 吉他六轨分离权重", "bytes": 54885744 }],
+  "completedBytes": 0, "totalBytes": 135943885,
   "startedAt": "2026-12-21T20:43:14", "finishedAt": null,
-  "missingWeightIds": ["beat_this_weights", "hdemucs_weights"], "manualRequired": [] }
+  "missingWeightIds": ["beat_this_weights", "demucs6s_weights"], "manualRequired": [] }
 ```
 
 - `GET` 需要登录（未登录 401）；返回最近任务与 `missingWeightIds/manualRequired` 轻量提示，不触发下载。`status`: `idle|running|completed|failed|needs_installer|ready`。
 - `POST` 也需登录和同源 Origin。如果只缺这两个自动权重：成功启动/已在运行 → 202，`repair.status="running"`，后台下载并在 `completedBytes/totalBytes` 上报进度；重复 POST 幂等。无缺失 → 200 `status="ready"`。缺包/包内权重/Transkun 包内权重 → 409 `{"ok":false,"error":"还缺少需要安装器处理的组件：… 请关闭 Sonora 服务窗口，再双击安装Sonora.cmd。","repair":{…status:"needs_installer"…}}`，**不会假装已修复**。
-- 下载只走固定官方 URL；临时写 `.part`，支持 HTTP Range 续传，字节数必须等于预期、SHA-256 必须匹配才原子改名为缓存文件。已通过校验后 `_missing` 复查，两个模式都 ready 才置 `completed`；失败置 `failed`，保留可读 `error` 供重试。
+- 下载按固定 URL 列表（HTDemucs_6s 为 Hugging Face mirror + canonical host）并在连接/无进展时轮换；临时写 `.part`，支持 HTTP Range 续传，字节数必须等于预期、SHA-256（HTDemucs_6s 为 `d2a1745f0744721f6b8ca5bf469b67c651ea5ed1b52998cab033b2158609d411`）必须匹配才原子改名为缓存文件。已通过校验后 `_missing` 复查，两个模式都 ready 才置 `completed`；失败置 `failed`，保留可读 `error` 供重试。下一次吉他任务在本地 cache 写 `htdemucs_6s.yaml` 与 `refs/main`（pin revision）元数据，并用离线 HF 查找避免联网等待。
 - 前端转谱引擎页在已连接且报告缺失权重时显示“MODEL WEIGHT REPAIR”面板：列出缺失名称/大小、“一键补全 N 项权重”按钮、下载进度条；`running` 时按钮禁用，每 800ms 轮询 `GET`，完成后自动回到健康检查看到 `2/2 个模式已就绪`。需要安装器的缺项只给说明和环境体检入口。
 - 权重目录使用 Torch Hub 同款缓存位置（尊重 `TORCH_HOME` / `XDG_CACHE_HOME` / `~/.cache/torch`），不返回绝对路径；服务重启不保留内存中的任务进度（磁盘上已完成的权重仍在）。
 
@@ -296,8 +298,7 @@ GET /api/v1/jobs/{jobId}
 | `copy` | 3 | 保存源音频 |
 | `preprocess` | 8 | soundfile 解码/重采样 44.1k WAV |
 | `transkun` | 22 | Transkun 识别钢琴音高（耗时最长） |
-| `separate` | 22 | 仅吉他模式：HDEMUCS 得到 drums/bass/other/vocals 源能量；以吉他为主（other ≥98% 且 drum <0.5%）时保留原音频，否则用 HDEMUCS `other` 声部 `30_guitar_focus.wav` 聚焦吉他 |
-| `guitar` | 42 | 仅吉他模式：Guitar-tuned Basic Pitch ONNX → 置信度过滤 → TabSampler 可演奏性弦品解码；阈值 onset 0.70 / frame 0.40 / 最短 58 ms / 最低置信度 0.55 |
+| `guitar` | 28 | 仅吉他模式的一整个子进程：HTDemucs_6s 六轨（3 shifts, seed0）→ guitar 能量≥.97 保留 `00_audio.wav` 用独奏阈值 onset .70/frame .40，否则 `30_guitar_isolated.wav` 用混音阈值 onset .60/frame .50；最短58ms/置信度≥.55；混音再用其它五轨同音高/同起音±.05s证据剔除（≥80% amplitude）→ TabSampler。旧的 `separate` stage 在 v0.9 不再发出；旧报告可能仍含它 |
 | `notes` | 58 | 读 MIDI → 音符和踏板 JSON |
 | `beat` | 62 | Beat This! 估计节拍 |
 | `structure` | 72 | 节拍/小节/调性；Beat This! 拍位不在1..2/3/4时回退近似4/4，`timeSignatureSource` 标注 irregular fallback（短片段/非钢琴可能发生） |
@@ -326,48 +327,48 @@ GET /api/v1/jobs/{jobId}
 }
 ```
 
-吉他模式成功结果的 `transcriptionMode` 为 `"guitar"`，`transcriptionEngine` 为
-`"Guitar-tuned Basic Pitch ONNX + TabSampler string/fret decoder"`，`durationMode` 为 `"guitar-raw"`，
-并带 `guitar` 诊断：`drumEnergyShare`、`otherEnergyShare`、`separatedMix`（`30_guitar_harmonic.wav`）、
-`guitarFocus`（`30_guitar_focus.wav`）、`selectedAudio`、`guitarFocusUsed`、`drumSeparationUsed`
-（兼容别名）、`sourceEnergyShare`。`20_perf_primary.json` 的每个 note 多出 `string`（0=低E…5=高e）、
-`fret`（0..22）、`stringNumber`（1=高e…6=低E）、`confidence`、`positionPosterior`、`alternatives`；
-它是标准调弦吉他谱，不输出钢琴踏板（`pedal: []`）。`score.guitar.positions` 与 `score.code` 等长，
-按 `eventId` 对齐，含 `eventId,string,fret,stringNumber,positionPosterior,confidence,alternatives`。
-`positionPosterior` 是 Sonora 吉他预设下的未校准排序分数，不是概率置信度；同一音高的其它按法在
-`alternatives`。吉他模式也兼容含 repeat 的同音高快速音：量化后若同音高重叠，会先裁短前音或保留
-置信度较高者，并记录 `score.guitar.overlapTrimmed` / `overlapDropped`，不再让整任务失败。
-中文/非 Latin-1 曲名在导出 `44_score_export.mid` 时改用 UTF-8 元数据；ASCII 曲名的文件保持原字节。
+吉他模式成功结果的 `transcriptionMode` 为 `"guitar"`，`durationMode` 为 `"guitar-raw"`。纯独奏自动分支的 `transcriptionEngine` 可为 `"Guitar-tuned Basic Pitch ONNX + TabSampler fingering decoder"`；混音分支为 `"HTDemucs_6s + guitar-tuned Basic Pitch ONNX + TabSampler fingering decoder"`，以实际 `result.transcriptionEngine` 为准。`result.guitar` 主要字段：
+
+- `isolationUsed`（bool）、`guitarEnergyShare`（六轨 guitar 能量占比）、`selectedAudio`（`00_audio.wav` 或 `30_guitar_isolated.wav`）、`guitarFocus`（混音时 `30_guitar_isolated.wav`，独奏为 null）、`sourceEnergyShare`（`drums,bass,other,vocals,guitar,piano` 归一化能量）、`parameters`（实际 onsetThreshold/frameThreshold/minimumNoteMs/minimumConfidence）、`crossStemFilter`（enabled/ratio/onsetToleranceSec/guitarBefore/rejected/retained/safeguardFallback/rejectedNotes）。
+- `isolation` 是完整模型/哈希/revision、shifts=3、randomSeed=0、separationSeconds、detectedGuitarStemNotes、confidenceKeptCount/placedNoteCount 和 purityThreshold .97 的诊断对象；也原样写入 `20_perf_primary.json.guitar.isolation` 与 `30_guitar_isolation.json`。
+- `guitarFocusUsed`/`drumSeparationUsed` 仍给出且等于 `isolationUsed`（兼容旧读者）；`drumEnergyShare` 是六轨 drums 占比，`otherEnergyShare` 是除 guitar 外五轨合计（兼容名，不代表 HDEMUCS other）。v1.5 旧报告字段仍 readable：`selected`可能为 `30_guitar_focus.wav`，`drumSeparationThreshold` .005 等旧值只出现在旧报告，v0.9 新报告不再写该旧阈值。
+
+`20_perf_primary.json` 的每个 note 多出 `string`（0=低E…5=高e）、`fret`（0..22）、`stringNumber`（1=高e…6=低E）、`confidence`、`positionPosterior`、`alternatives`；它是标准调弦吉他谱，不输出钢琴踏板（`pedal: []`）。`score.guitar.positions` 与 `score.code` 等长，按 `eventId` 对齐，含 `eventId,string,fret,stringNumber,positionPosterior,confidence,alternatives`。`positionPosterior` 是 Sonora 吉他预设下的未校准排序分数，不是概率置信度；同一音高的其它按法在 `alternatives`。吉他模式也兼容含 repeat 的同音高快速音：量化后若同音高重叠，会先裁短前音或保留置信度较高者，并记录 `score.guitar.overlapTrimmed` / `overlapDropped`，不再让整任务失败。中文/非 Latin-1 曲名在导出 `44_score_export.mid` 时改用 UTF-8 元数据；ASCII 曲名的文件保持原字节。
 
 **结构化转谱报告**（成功结果带 `report`，schemaVersion 1；完整示例随真实任务落盘到 `job_result.json`）：
 
 ```json
 "report": {
   "schemaVersion": 1, "mode": "guitar", "modeLabel": "吉他六线谱",
-  "engine": "HDEMUCS other-stem + Guitar-tuned Basic Pitch + TabSampler", "engineDetail": "Guitar-tuned Basic Pitch ONNX + TabSampler string/fret decoder",
-  "experimental": false, "sourceFilename": "GuitarSet_05_Jazz1_solo_probe.wav", "sourceFormat": "WAV",
+  "engine": "Demucs HTDemucs_6s guitar-stem + cross-stem bleed filter + Guitar-tuned Basic Pitch + TabSampler",
+  "engineDetail": "HTDemucs_6s + guitar-tuned Basic Pitch ONNX + TabSampler fingering decoder",
+  "experimental": false, "sourceFilename": "mixed_vocal_piano_drums_bass_guitar.wav", "sourceFormat": "WAV",
   "inputAudio": {
-    "selected": "00_audio.wav", "label": "原始预处理音频（00_audio.wav；检测为以吉他为主，未替换声部）",
-    "drumSeparationUsed": false, "guitarFocusUsed": false, "guitarFocus": "30_guitar_focus.wav",
-    "drumEnergyShare": 0.000004, "otherEnergyShare": 0.999652,
-    "drumSeparationThreshold": 0.005, "sourceEnergyShare": {"drums": 0.000004, "other": 0.999652}
+    "selected": "30_guitar_isolated.wav",
+    "label": "Demucs HTDemucs_6s 独立 guitar 轨（30_guitar_isolated.wav；其它五轨不入谱，同音高/同起音串音会剔除）",
+    "isolationUsed": true, "isolationModel": "Demucs HTDemucs_6s", "isolationPurityThreshold": 0.97,
+    "guitarEnergyShare": 0.618801, "guitarFocusUsed": true, "guitarFocus": "30_guitar_isolated.wav",
+    "drumSeparationUsed": true, "drumEnergyShare": 0.152062, "otherEnergyShare": 0.381199,
+    "sourceEnergyShare": {"drums": 0.152062, "bass": 0.022758, "other": 0.090431,
+                          "vocals": 0.104889, "guitar": 0.618801, "piano": 0.011059},
+    "crossStemFilter": {"enabled": true, "ratio": 0.8, "onsetToleranceSec": 0.05,
+                        "guitarBefore": 76, "rejected": 18, "retained": 58,
+                        "safeguardFallback": false, "rejectedNotes": ["…最多30条…"]}
   },
-  "audioDurationSec": 22.147, "runtimeSeconds": 20.14,
-  "stageSeconds": {"preprocess": 0.52, "separate": 8.33, "guitar": 3.8, "notes": 0.0, "beat": 4.52, "staff": 1.02, "page": 0.27},
-  "noteCount": 60, "measureCount": 9, "bpm": 103.45, "key": "D minor", "keySig": "1=D (minor)",
-  "rhythm": {
-    "status": "regular", "isRegular": true, "usedFallback4": false,
-    "timeSignature": "2/4", "timeSignatureSource": "Beat This! beat positions 1..N repeating (N observed = 2)",
-    "sourceModel": "Beat This! final0 (CPU, installed beat-this 1.1.0)",
-    "observedBeatCount": 20, "inferredBeatCount": 3, "pickupBeats": 1,
-    "extendedBeyondAudio": 1.62, "warnings": []
-  },
-  "limitations": ["吉他模式采用高精度阈值 … 很轻或很短的音可能漏检 …", "弦/品为推荐按法，不保证原演奏者按法 …", "仅支持标准调弦、无变调夹、≤22品 …", "混合录音用 HDEMUCS other 声部，仍可能含其它伴奏 …"]
+  "audioDurationSec": 22.147, "runtimeSeconds": 48.81,
+  "stageSeconds": {"preprocess": 1.02, "guitar": 35.92, "notes": 0.0, "beat": 6.55, "staff": 1.27, "page": 1.27},
+  "noteCount": 58, "measureCount": 19, "bpm": 150.0, "key": "C major", "keySig": "1=C",
+  "rhythm": {"status": "approximate_meter", "isRegular": false, "usedFallback4": true,
+             "timeSignature": "3/4", "warnings": ["…模型估计/回退警告…"]},
+  "limitations": ["吉他是从混音中识别的一个声部…先由 Demucs HTDemucs_6s 分出独立吉他轨…本次移除 18 个疑似串音候选…",
+                  "吉他音高阈值 onset 0.60 / frame 0.50 / 最短 58 ms / 置信度 ≥ 0.55…",
+                  "弦/品由标准调弦与可演奏性打分解码推荐，不保证是原演奏者实际按法…",
+                  "仅支持标准调弦、无变调夹、≤22品…", "混音分离与串音剔除仍是统计模型，不能保证零误音…"]
 }
 ```
 
 - `report.rhythm.status` ∈ `regular` | `irregular_fallback_4_4` | `approximate_meter`。后两者 `isRegular:false`、`usedFallback4:true`，`warnings[]` 里带 `code/title/detail`（友好说明）；原始 `timeSignatureSource` 和 `sourceModel` 仍保留。`observedBeatCount`、`inferredBeatCount`（系统补的拍）与 `pickupBeats` 来自 `41_structure.json`。
-- `report.inputAudio.guitarFocusUsed` 只在吉他模式给出；false 时 `selected` 为原始 `00_audio.wav`（以吉他为主），true 时为 HDEMUCS `other` 声部 `30_guitar_focus.wav`。`drumEnergyShare` / `otherEnergyShare` 是源能量占比（0..1），`drumSeparationThreshold` 为 0.005；`sourceEnergyShare` 是 HDEMUCS 源分离估计，不是准确率。`drumSeparationUsed` 是兼容别名，与 `guitarFocusUsed` 相同。
+- v0.9 的 `report.inputAudio`：`selected:"00_audio.wav"` + `isolationUsed:false` 仅在六轨 guitar 能量≥.97 的纯独奏保护分支；`selected:"30_guitar_isolated.wav"` + `isolationUsed:true` 表示混音实际用了独立吉他轨。`sourceEnergyShare` 是六个 HTDemucs_6s 源归一化能量估计（0..1），不是音高准确率；`crossStemFilter` 记录串音剔除的阈值/数量/样本；`guitarFocusUsed` / `drumSeparationUsed` 只是兼容别名，`guitarFocus` 在独奏为 `null`。v1.5 旧报告仍可读：如果 `guitarEnergyShare` 不存在，前端按旧 HDEMUCS-other 字段解释（`selected:"30_guitar_focus.wav"` 等）。
 - `report` 会随成功谱项目保存到 `/api/scores` 的 payload（额外字段原样保存），另外项目顶层写入 `sourceJobId`；旧任务/旧谱可能没有 report，界面不伪造。
 - `report.stageSeconds` 是本次实际子进程耗时（秒，可能随环境变化）；`runtimeSeconds` 是从保存输入到成谱的总墙钟。`noteCount/measureCount` 来自量化谱。
 
@@ -432,7 +433,9 @@ Cookie: sonora_session=…
   00_source.*                  上传的原始文件（若前端转 WAV，则为 00_source.wav）
   00_audio.wav                 44.1 kHz 立体声 PCM16
   00_meta.json                 源信息、裁剪/时长、内容摘要
-  20_perf_primary.mid/.json    钢琴：Transkun 演奏 MIDI 与音符/踏板；吉他：Basic Pitch 音符 + string/fret + confidence/alternatives
+  20_perf_primary.mid/.json    钢琴：Transkun 演奏 MIDI 与音符/踏板；吉他：Basic Pitch 音符 + string/fret + confidence/alternatives + isolation 诊断
+  30_guitar_isolated.wav       仅混音分支：HTDemucs_6s guitar stem（纯独奏保留原音频，不写/guitarFocus=null）
+  30_guitar_isolation.json     HTDemucs_6s 六轨能量/份额/模型/purity/阈值/候选/串音剔除明细
   41_beats.txt / 41_structure.json    Beat This! 拍与小节
   42/43 MIDI、43_score_hands.musicxml、60_score_code.json、60_quantize_map.json
   60_roll_quantized_A.json / 61_roll_raw.json / 61_roll_pedal.json / 60_roll.json(=C)
@@ -444,9 +447,9 @@ dist/jobs/<scoreId>.mid         新谱面 MIDI
 
 - **不写** `dist/跟弹学习页_v2.html`、`dist/跟弹学习页_v2.mid`、`docs/index.html`、`docs/跟弹学习页_v2.mid`、`曲目/clean01/`。
 - 下载建议名：`Sonora_<scoreId>_score.mid`（`build_page.py --midi-filename`）。
-- 吉他模式额外写出 `30_guitar_separation.json`（HDEMUCS 声源能量 + guitarFocus 元数据）、`30_guitar_harmonic.wav`（兼容保留的和声混音）、`30_guitar_focus.wav`（HDEMUCS `other` 声部）和 `20_guitar_tab.json`（包含每个音的 pitch/confidence/string/fret/positionPosterior/alternatives 与阈值、丢音统计）。`20_perf_primary.json.guitar.parameters` 记录 onset/frame/minNoteMs/minimumConfidence；`tuning` 是 `[40,45,50,55,59,64]`，`maxFret` 22，`stringLabels` 从低E到高e。
+- 吉他模式 v0.9 写出 `30_guitar_isolation.json`（HTDemucs_6s 模型repo/revision/权重路径约定、shifts=3/randomSeed=0、六轨 energy/share、guitarEnergyShare、purityThreshold .97、isolationUsed、selectedAudio、实际阈值、guitarStemRawDetected、confidenceKeptCount/placedNoteCount、crossStemFilter）和（仅混音分支）`30_guitar_isolated.wav`（44.1k PCM16 guitar stem）；纯独奏不产生新声部文件，`20_perf_primary.json.guitar.isolation.isolationUsed=false`。`20_guitar_tab.json` 包含每个音的 pitch/confidence/string/fret/positionPosterior/alternatives 与阈值、丢音统计。`20_perf_primary.json.guitar.parameters` 记录实际 onset/frame/minNoteMs/minimumConfidence；`tuning` 是 `[40,45,50,55,59,64]`，`maxFret` 22，`stringLabels` 从低E到高e。`30_guitar_focus.wav`/`30_guitar_separation.json` 是 v1.5 历史产物；新任务不再写或选择它们。
 - 吉他模式的 `60_roll.json`、`60_roll_quantized_A.json`、`61_roll_raw.json`、`61_roll_pedal.json` 中每个 note 都有 `string`/`fret`/`stringNumber`（与 `60_score_code.json.guitar.positions[eventId]` 对齐），顶层有 `transcriptionMode:"guitar"` 与 `guitar` 元数据。`60_staff_pages.json` 是 **单个 Treble8vb 吉他高音谱号**：`clef:"Treble8vb"`, `writtenPitchOffsetSemitones:12`, `notesOnBottom:0`, `staffKind:"guitar_octave_transposing_treble"`；实际谱面音高比发声音高高一个八度，每个音带 MusicXML technical string/fret 与 `G2` 形式（弦名+品）的歌词标注。
-- 吉他跟弹模板的三个视图共用同一份 `score.guitar.positions`：卷帘 6 列（左→右低E、A、D、G、B、高e），音块内写品位，底部 `#keys` Canvas 改画 6 弦 × 0..22 品吉他指板并在发声音上画金色点；`五线谱` tab 实际显示吉他高音谱号8vb单谱表与弦品小字；`简谱` tab 保留数字音级/时值并加金色弦品标签。`viewtabs` 文案为六线谱 / 吉他五线谱 / 吉他简谱；吉他模式隐藏钢琴左右手控件，试听仍使用现有 Salamander 钢琴采样（音高正确，不是真实吉他音色，界面和报告已说明）。
+- 吉他跟弹模板的三个视图共用同一份 `score.guitar.positions`：卷帘 6 列（左→右低E、A、D、G、B、高e），音块内写品位（0=空弦），底部 `#keys` Canvas 改画 6 弦 × 0..22 品吉他指板并在发声音上画金色点；`#guitarCue` 在卷帘上方随播放/seek 显示 `data-mode=next|current`、`data-positions="1:8,..."` 和中文双手指引（左手按哪弦哪品/空弦不用按、右手拨哪根、然后下一音）；只是对同一位置的文字解释，不新增/猜测手别。`五线谱` tab 实际显示吉他高音谱号8vb单谱表与弦品小字；`简谱` tab 保留数字音级/时值并加金色弦品标签。`viewtabs` 文案为六线谱 / 吉他五线谱 / 吉他简谱；吉他模式隐藏钢琴左右手控件，试听仍使用现有 Salamander 钢琴采样（音高正确，不是真实吉他音色，界面和报告已说明）。钢琴页该 cue 元素 `hidden`。
 - 吉他模式不支持变调夹、降弦/特殊定弦、超过 22 品；非标准录音不保证准确。弦/品为可演奏性推荐，不是原演奏者指法的金标。
 - 上传文件名取 basename；静态服务只允许 `/web/`、`/dist/` 白名单且检查 realpath 在根内；URL 路径需 `unquote` 后再判。
 - 钢琴新歌卷帘使用 **C（raw Transkun 时长 + CC64 踏板）**；吉他模式卷帘用原始吉他音符时长（`guitar-raw`，无踏板）。五线谱/简谱/吉他弦品均来自 PPQ 480 量化谱。无人工校对，质量取决于模型与音频。
@@ -467,7 +470,7 @@ dist/jobs/<scoreId>.mid         新谱面 MIDI
 10. `tools/build_page.py --id <id> --out dist/jobs/<id>.html --midi-filename Sonora_<id>_score.mid`。
 
 - 每个 subprocess 有 1800s 上限和 0.25s poll；`cancel_event` 置位时 `terminate()`，3s 后 `kill()` → `JobCancelled`。
-- 吉他模式顺序：`separate_stems.py --out 30_guitar_harmonic.wav --stats 30_guitar_separation.json --guitar-out 30_guitar_focus.wav`（HDEMUCS）→ `guitar_transcribe.py --audio <00_audio.wav 或 30_guitar_focus.wav>`（Basic Pitch + 置信度过滤 + TabSampler，写20_perf_primary.json/.mid）→ Beat This!/build_structure/build_score/build_staff/export_midi/build_page 同 piano。选音频规则：源能量中 drums<0.005 且 other≥0.98 时保留原音频；否则用 other 聚焦声部。吉他模式不运行 `midi_to_notes.py`（`guitar_transcribe.py` 已写带弦品的演奏 JSON），无钢琴踏板，`durationMode:"guitar-raw"`。
+- 吉他模式 v0.9 顺序：`guitar_transcribe.py --id <id> --audio 00_audio.wav --auto-isolate`（一个子进程内 HTDemucs_6s 六轨 + guitar能量门槛/原始或独立轨道选择 + 六轨 Basic Pitch 候选 + 其它五轨串音剔除 + TabSampler，写20_perf_primary.json/.mid、30_guitar_isolation.json、混音时30_guitar_isolated.wav）→ Beat This!/build_structure/build_score/build_staff/export_midi/build_page 同 piano。`transcribe_job` 不再调用 `separate_stems.py`；它是旧普通/吉他 HDEMUCS 研究 helper，不能用于 v1.6 吉他任务。吉他模式不运行 `midi_to_notes.py`，无钢琴踏板，`durationMode:"guitar-raw"`。
 - `build_page.py --midi-filename` 与 `preprocess.py --why` 是可选参数，默认行为未变；官方 clean01 构建不变。
 - 现有工具可能因平台/模型状态产生不同音数/耗时；不改写官方产物是硬约束。
 

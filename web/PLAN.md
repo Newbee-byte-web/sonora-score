@@ -4,6 +4,8 @@
 > 真实 Transkun + Beat This! 转谱、取消/重启恢复、同源服务、CSP 与集成验收均已走通。
 > “完成”指**受信本机环境**；公网部署、HTTPS、邮件/OAuth、找回密码与人工校对不在本轮。
 
+> **2026-12-22 v1.6.0 / API 0.9.0（当前）**：反馈“不清楚怎么弹 + 混音准确度不高”。混音改为 Demucs HTDemucs_6s 六轨隔离（独立 guitar 轨 + 同音高/起音 ±.05s 的其它五轨串音剔除），guitar 能量≥.97 保留原音频；3 shifts/seed0，混合阈值 onset.60/frame.50/min58ms/conf.55；六轨能量/候选门槛/剔除数入 report。三视图共用弦品数据，吉他卷帘上方新增随播放/seek更新的“现在怎么弹”cue（当前/下一音的弦+品、左右手动作、空弦/和弦/然后）。`engine_status`/`engine_repair` 改要求并补全 HTDemucs_6s 权重；不要求 HDEMUCS。准确率见 `logs/web/GUITAR_MIXED_VALIDATION.md`：本地可控合成混音 A 的 v1.5→v1.6 吉他 pitch F1 .565→.828、更难B .441→.732；纯独奏仍保留原路径 .915。**合成压力探针、同轨调参，不是用户原曲/留出泛化**；弦品仍约73%匹配恰合且为推荐指法，非原演奏者金标。API **0.9.0**、`SonoraApp/0.9`，guitar 14项就绪检查；旧 v0.8 报告只读兼容。旧HDEMUCS-other细节为历史记录，不再用于吉他任务。
+
 > **2026-12-22 v1.5.0 / API 0.8.0**：工作台 `general` 多乐器模式已被 `guitar` 六线谱模式替换。实现采用 Guitar-tuned Basic Pitch → TabSampler（MIT vendored）弦品解码 → 吉他量化（保留弦品，处理同音高重叠）→ 三视图吉他化（六弦列卷帘/指板、Treble8vb 单谱表五线谱、带弦品的简谱）。支持边界为标准调弦、无变调夹、≤22品；弦/品是推荐指法而非原演奏者金标；混音只取 HDEMUCS other 声部且拍号/调性仍是模型估计。实现/验收细节见 `logs/web/GUITAR_MODE_VALIDATION.md` 与 `API_CONTRACT.md`。
 
 ## 目标

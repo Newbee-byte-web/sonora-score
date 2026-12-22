@@ -66,6 +66,13 @@ def main() -> int:
     svg = "\n".join(staff.get("pages", []))
     check(svg.count("verse") >= len(score["code"]) and "Gtr" in svg and "Guitar" in svg,
           "guitar-clef SVG carries a string/fret lyric for every score note")
+    playable = sorted(
+        [n for n in roll.get("notes", [])
+         if isinstance(n.get("string"), int) and isinstance(n.get("fret"), int)],
+        key=lambda n: (n.get("onMs", 0), n.get("pitch", 0)),
+    )
+    first_note = playable[0]
+    open_note = next((n for n in playable if n.get("fret") == 0), None)
 
     try:
         from playwright.sync_api import sync_playwright
@@ -97,6 +104,42 @@ def main() -> int:
               "bottom canvas is the six-string 0..22 fretboard")
         check(page.locator("#windowInfo").inner_text().startswith("六弦标准调弦"),
               "guitar roll header explains strings/frets")
+        check(page.locator("#guitarCue").is_visible() and
+              "左手按哪里" in page.locator("#guitarCue").inner_text() and
+              "右手拨哪根" in page.locator("#guitarCue").inner_text(),
+              "guitar roll has a prominent 现在怎么弹 left-hand/right-hand cue")
+        page.evaluate("() => { const s=document.getElementById('seek'); s.value='0'; s.dispatchEvent(new Event('input',{bubbles:true})); }")
+        page.wait_for_timeout(120)
+        first_string = 6 - first_note["string"]
+        first_text = f"{first_string}弦 · " + ("空弦（0）" if first_note["fret"] == 0 else f"{first_note['fret']}品")
+        cue = page.locator("#guitarCue")
+        if first_note.get("onMs", 0) > 0:
+            check(cue.get_attribute("data-mode") == "next" and
+                  "下一个：" in page.locator("#guitarCueMain").inner_text() and
+                  first_text in page.locator("#guitarCueMain").inner_text(),
+                  "before the first attack the cue clearly previews its string and fret")
+        page.evaluate("(v) => { const s=document.getElementById('seek'); s.value=String(v); s.dispatchEvent(new Event('input',{bubbles:true})); }",
+                      first_note["onMs"] + 25)
+        page.wait_for_timeout(160)
+        check(cue.get_attribute("data-mode") == "current" and
+              first_text in page.locator("#guitarCueMain").inner_text() and
+              f"{first_string}:{first_note['fret']}" in (cue.get_attribute("data-positions") or "") and
+              "左手" in page.locator("#guitarCueHelp").inner_text() and
+              "右手" in page.locator("#guitarCueHelp").inner_text() and
+              "然后：" in page.locator("#guitarCueNext").inner_text(),
+              "during a note the cue gives exact fret, hand action and what comes next")
+        if open_note is not None:
+            page.evaluate("(v) => { const s=document.getElementById('seek'); s.value=String(v); s.dispatchEvent(new Event('input',{bubbles:true})); }",
+                          open_note["onMs"] + 20)
+            page.wait_for_timeout(160)
+            open_string = 6 - open_note["string"]
+            check(f"{open_string}弦 · 空弦（0）" in page.locator("#guitarCueMain").inner_text() and
+                  "左手不用按" in page.locator("#guitarCueHelp").inner_text() and
+                  "右手直接拨响" in page.locator("#guitarCueHelp").inner_text(),
+                  "an open-string note is explicitly explained as no left-hand press")
+            page.evaluate("(v) => { const s=document.getElementById('seek'); s.value=String(v); s.dispatchEvent(new Event('input',{bubbles:true})); }",
+                          first_note["onMs"] + 25)
+            page.wait_for_timeout(120)
         page.screenshot(path=str(args.screenshots / "guitar_roll_1440.png"), full_page=True)
 
         page.locator('.viewtab[data-view="staff"]').click()
@@ -141,8 +184,14 @@ def main() -> int:
         page.set_viewport_size({"width": 390, "height": 844})
         page.wait_for_timeout(300)
         check(page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1") and
-              page.locator("#roll").get_attribute("data-layout") == "guitar-six-string-lanes",
-              "guitar roll/fretboard renders without overflow at 390px")
+              page.locator("#roll").get_attribute("data-layout") == "guitar-six-string-lanes" and
+              page.locator("#guitarCue").is_visible(),
+              "guitar roll/fretboard and play cue render without overflow at 390px")
+        page.set_viewport_size({"width": 320, "height": 740})
+        page.wait_for_timeout(220)
+        check(page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1") and
+              page.locator("#guitarCue").is_visible(),
+              "guitar play cue stays inside the narrow 320px viewport")
         page.screenshot(path=str(args.screenshots / "guitar_roll_390.png"), full_page=True)
         check(len(page_errors) == 0, "no uncaught JS errors during guitar view switching")
         browser.close()

@@ -43,8 +43,7 @@ ALLOWED_EXTENSIONS = {".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".oga",
                       ".opus", ".wma", ".aiff", ".aif", ".amr", ".webm", ".mp4"}
 TRANSCRIPTION_MODES = ("piano", "guitar")
 PIANO_MODEL_LABEL = "Transkun V2 (pip transkun 2.0.1 default checkpoint)"
-GUITAR_MODEL_LABEL = "Guitar-tuned Basic Pitch ONNX + TabSampler string/fret decoder"
-DRUM_SEPARATION_THRESHOLD = 0.005
+GUITAR_MODEL_LABEL = "HTDemucs_6s + guitar-tuned Basic Pitch ONNX + TabSampler string/fret decoder"
 
 
 class JobError(RuntimeError):
@@ -76,11 +75,12 @@ def explain_job_failure(message: str, stage: str = "", mode: str = "piano") -> d
                 "如果原文件其实以钢琴为主，请改用钢琴模式。") if general else (
                 "先换一段更清晰、音量更大的钢琴录音；如果原文件以吉他为主，请在工作台改用“转吉他谱”模式。")
         return result("no_pitched_notes", "没有识别到有音高的声部", hint, "piano" if general else None)
-    if "hdemucs" in low:
+    if "htdemucs_6s" in low or "demucs" in low or "hdemucs" in low:
         return result(
-            "separation_failed", "去鼓分离没有完成",
-            "吉他模式先用 HDEMUCS 判断是否有鼓并提取以吉他为主的 other 声部。先到转谱引擎页确认“吉他六线谱”已就绪，并查看最近转谱日志；"
-            "也可以改用钢琴模式重试。",
+            "separation_failed", "吉他六轨分离没有完成",
+            "吉他模式用 Demucs HTDemucs_6s 分出独立 guitar 轨，再过滤其它轨串音。"
+            "先到转谱引擎页确认“吉他六线谱”已就绪并补全 HTDemucs_6s 权重；查看最近转谱日志；"
+            "如仍失败，可以改用钢琴模式重试。",
             "piano" if general else None,
         )
     if "basic pitch" in low:
@@ -349,49 +349,20 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
 
         guitar_stage = None
         if mode == "guitar":
-            # A guitar-only recording is kept untouched (HDEMUCS can colour a
-            # clean instrument).  For a band mix, the other stem is the one that
-            # normally carries the guitar; it is much cleaner for a guitar task
-            # than the old bass+other+vocals general mix.
-            report("separate", 22, "HDEMUCS 正在判断独奏或混合录音并提取吉他聚焦声部")
+            # HTDemucs_6s separates a dedicated guitar stem from vocals, bass,
+            # drums, piano and other instruments.  A pure-guitar source is
+            # detected from the six-stem energy and keeps the untouched input;
+            # mixed sources are transcribed from the guitar stem and receive a
+            # cross-stem bleed check before fingering.
+            report("guitar", 28,
+                   "Demucs HTDemucs_6s 六轨分离 → 吉他音高/弦品解码（混音自动去串音，可能稍等 10–60 秒）")
             t0 = time.monotonic()
-            _run("HDEMUCS 吉他声部提取", _python_tool("separate_stems.py") + [
-                "--id", score_id, "--out", "30_guitar_harmonic.wav",
-                "--stats", "30_guitar_separation.json", "--guitar-out", "30_guitar_focus.wav",
-            ], log_path, env, cancel_event=cancel_event)
-            stage_times["separate"] = round(time.monotonic() - t0, 2)
-            stem_meta_path = folder / "30_guitar_separation.json"
-            if not stem_meta_path.exists():
-                raise JobError("HDEMUCS 没有写出吉他/声部分离结果。")
-            stem_meta = json.loads(stem_meta_path.read_text(encoding="utf-8"))
-            shares = stem_meta.get("sourceEnergyShare", {})
-            drum_share = float(shares.get("drums", 0.0))
-            other_share = float(shares.get("other", 0.0))
-            # "other" carries the guitar in the four-stem model.  Use it when
-            # other instruments are materially present; otherwise retain the
-            # untouched input to avoid any separation colour.
-            use_focus = drum_share >= DRUM_SEPARATION_THRESHOLD or other_share < 0.98
-            guitar_audio = "30_guitar_focus.wav" if use_focus else "00_audio.wav"
-            guitar_stage = {
-                "engine": "HDEMUCS other-stem isolation + guitar-tuned Basic Pitch ONNX + TabSampler",
-                "drumEnergyShare": round(drum_share, 6),
-                "otherEnergyShare": round(other_share, 6),
-                "separatedMix": "30_guitar_harmonic.wav",
-                "guitarFocus": "30_guitar_focus.wav",
-                "selectedAudio": guitar_audio,
-                # Kept for older report readers; it means "isolated audio used".
-                "drumSeparationUsed": use_focus,
-                "guitarFocusUsed": use_focus,
-                "sourceEnergyShare": shares,
-            }
-            report("guitar", 42, "Guitar-tuned Basic Pitch 识别音高，TabSampler 推断弦与品")
-            t0 = time.monotonic()
-            _run("吉他音高与弦品解码", _python_tool("guitar_transcribe.py") + [
-                "--id", score_id, "--audio", guitar_audio,
+            _run("吉他六轨隔离与音高/弦品解码", _python_tool("guitar_transcribe.py") + [
+                "--id", score_id, "--audio", "00_audio.wav", "--auto-isolate",
             ], log_path, env, cancel_event=cancel_event)
             stage_times["guitar"] = round(time.monotonic() - t0, 2)
             engine_label = GUITAR_MODEL_LABEL
-            engine_runtime = stage_times.get("separate", 0.0) + stage_times["guitar"]
+            engine_runtime = stage_times["guitar"]
         else:
             report("transkun", 22, "Transkun 正在识别钢琴音符")
             t0 = time.monotonic()
@@ -420,7 +391,36 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
         if not perf.get("notes"):
             if mode == "guitar":
                 raise JobError("吉他模式没有识别到足够明确的音符。请换一段更清晰、以吉他为主的录音。")
-            raise JobError("没有识别到音符。请换一段更清晰的钢琴录音。")
+                raise JobError("没有识别到音符。请换一段更清晰的钢琴录音。")
+        if mode == "guitar":
+            gmeta = perf.get("guitar") or {}
+            iso = gmeta.get("isolation") or {}
+            if not iso.get("sourceEnergyShare"):
+                raise JobError("HTDemucs_6s 没有写出吉他六轨隔离结果。")
+            shares = iso.get("sourceEnergyShare", {})
+            use_isolated = bool(iso.get("isolationUsed"))
+            guitar_stage = {
+                "engine": "Demucs HTDemucs_6s guitar-stem isolation + cross-stem bleed filter + guitar-tuned Basic Pitch + TabSampler",
+                "isolation": iso,
+                "isolationUsed": use_isolated,
+                "guitarEnergyShare": round(float(shares.get("guitar", 0.0)), 6),
+                "sourceEnergyShare": shares,
+                "selectedAudio": iso.get("selectedAudio", "00_audio.wav"),
+                "guitarFocus": "30_guitar_isolated.wav" if use_isolated else None,
+                # Old report readers: these now mean "the isolated guitar stem
+                # was actually used" and "guitar-focused source", respectively.
+                "guitarFocusUsed": use_isolated,
+                "drumSeparationUsed": use_isolated,
+                # Compatibility numeric aliases: drums energy and all non-guitar
+                # energy in the six-stem decomposition.
+                "drumEnergyShare": round(float(shares.get("drums", 0.0)), 6),
+                "otherEnergyShare": round(
+                    sum(float(v) for k, v in shares.items() if k != "guitar"), 6),
+                "crossStemFilter": iso.get("crossStemFilter"),
+                "parameters": gmeta.get("parameters"),
+            }
+            engine_label = perf.get("model", GUITAR_MODEL_LABEL)
+            engine_runtime = float(perf.get("runtimeSeconds") or stage_times["guitar"])
         perf["transcriptionMode"] = mode
         (folder / "20_perf_primary.json").write_text(
             json.dumps(perf, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -506,15 +506,33 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
             result["guitar"] = guitar_stage
             result["durationMode"] = "guitar-raw"
             selected_audio_label = (
-                "HDEMUCS other 声部（30_guitar_focus.wav；含鼓/贝斯/人声的混合录音）"
+                "Demucs HTDemucs_6s 独立 guitar 轨（30_guitar_isolated.wav；"
+                "其它五轨不入谱，同音高/同起音串音会剔除）"
                 if guitar_stage["guitarFocusUsed"] else
-                "原始预处理音频（00_audio.wav；检测为以吉他为主，未替换声部）")
-            report_engine = "HDEMUCS other-stem + Guitar-tuned Basic Pitch + TabSampler"
+                "原始预处理音频（00_audio.wav；六轨能量显示吉他 ≥97%，保留原音频、不替换声部）")
+            report_engine = "Demucs HTDemucs_6s guitar-stem + cross-stem bleed filter + Guitar-tuned Basic Pitch + TabSampler"
+            gp = guitar_stage.get("parameters") or {}
+            filter_info = guitar_stage.get("crossStemFilter") or {}
+            if guitar_stage["guitarFocusUsed"]:
+                isolation_text = (
+                    f"先由 Demucs HTDemucs_6s 分出独立吉他轨（guitar 能量占比 {guitar_stage['guitarEnergyShare']:.1%}）。"
+                    "其它五轨（人声/鼓/贝斯/钢琴/其它）不进入谱面；同音高、起音相差 ≤0.05s 且其它轨置信度 "
+                    "≥ 吉他轨 80% 的音会被剔除，以减少串音误音。"
+                    f"本次移除 {filter_info.get('rejected', 0)} 个疑似串音候选。"
+                )
+            else:
+                isolation_text = (
+                    f"Demucs HTDemucs_6s 六轨能量显示吉他轨占 {guitar_stage['guitarEnergyShare']:.1%}"
+                    "（达到 ≥97% 的独奏保护阈值），因此保留原音频识别，不替换声部。"
+                )
             report_limitations = [
-                "吉他模式采用高精度阈值（onset 0.70 / frame 0.40 / 最短 58 ms / 置信度 ≥ 0.55）优先减少泛音误音；很轻或很短的音可能漏检，请对照原音频。",
+                "吉他是从混音中识别的一个声部：主要伴奏为吉他的录音才有意义；以钢琴/合成器/歌声/鼓为主的录音不应期待吉他谱正确。" + isolation_text,
+                f"吉他音高阈值（onset {gp.get('onsetThreshold', 0.70):.2f} / frame {gp.get('frameThreshold', 0.40):.2f} / "
+                f"最短 {gp.get('minimumNoteMs', 58):g} ms / 置信度 ≥ {gp.get('minimumConfidence', 0.55):.2f}）"
+                "优先减少泛音误音；很轻或很短的音可能漏检，请对照原音频。",
                 "弦/品由标准调弦与可演奏性打分解码推荐（posterior 为排序分数，非校准概率），不保证是原演奏者的实际按法；每个音的备选位置随数据保留。",
                 "仅支持标准调弦 E-A-D-G-B-e，无变调夹；超过 22 品或特殊定弦/变调夹录音会漏音或移位。",
-                "乐队混音使用 HDEMUCS 的 other 声部聚焦吉他，仍可能含其它伴奏；拍号、小节线与调性为模型估计，不是人工定谱。",
+                "混音分离与串音剔除仍是统计模型，不能保证零误音或每段录音都提升；拍号、小节线与调性为模型估计，不是人工定谱。",
             ]
         else:
             selected_audio_label = "原始预处理音频（00_audio.wav）"
@@ -535,10 +553,14 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
                 "drumSeparationUsed": guitar_stage["guitarFocusUsed"] if guitar_stage is not None else None,
                 "guitarFocusUsed": guitar_stage["guitarFocusUsed"] if guitar_stage is not None else None,
                 "guitarFocus": guitar_stage["guitarFocus"] if guitar_stage is not None else None,
+                "isolationUsed": guitar_stage.get("isolationUsed") if guitar_stage is not None else None,
+                "isolationModel": "Demucs HTDemucs_6s" if guitar_stage is not None else None,
+                "isolationPurityThreshold": (guitar_stage.get("isolation") or {}).get("purityThreshold") if guitar_stage is not None else None,
+                "guitarEnergyShare": guitar_stage.get("guitarEnergyShare") if guitar_stage is not None else None,
                 "drumEnergyShare": guitar_stage["drumEnergyShare"] if guitar_stage is not None else None,
                 "otherEnergyShare": guitar_stage["otherEnergyShare"] if guitar_stage is not None else None,
-                "drumSeparationThreshold": DRUM_SEPARATION_THRESHOLD if guitar_stage is not None else None,
                 "sourceEnergyShare": guitar_stage.get("sourceEnergyShare") if guitar_stage is not None else None,
+                "crossStemFilter": guitar_stage.get("crossStemFilter") if guitar_stage is not None else None,
             },
             "audioDurationSec": round(duration, 3),
             "runtimeSeconds": result["runtimeSeconds"],

@@ -28,9 +28,9 @@ MODE_DISPLAY = {
     },
     "guitar": {
         "badge": "吉他 · 六线谱",
-        "engine": "HDEMUCS other 声部 + Guitar-tuned Basic Pitch ONNX + TabSampler 指法解码",
+        "engine": "Demucs HTDemucs_6s 独立吉他轨 + Guitar-tuned Basic Pitch ONNX + TabSampler 指法解码",
         "bestFor": "清晰的原声/电吉他独奏，或以吉他为主的伴奏录音",
-        "description": "以吉他为主的独奏保留原音频，混合录音提取 HDEMUCS other 声部；Basic Pitch 采用吉他高精度阈值，TabSampler 推断六弦品位，输出吉他卷帘、高音谱号八度低吉他五线谱与弦品简谱。",
+        "description": "Demucs HTDemucs_6s 六轨分离独立吉他轨，混音再按其它五轨同音高/同起音证据去掉串音；检测吉他能量 ≥97% 的纯独奏保留原音频。Basic Pitch 用吉他阈值，TabSampler 推断六弦品位，输出带“现在怎么弹”的六线谱卷帘与指板、吉他五线谱和弦品简谱。",
     },
 }
 
@@ -40,6 +40,9 @@ PACKAGE_LABELS = {
     "transkun": "Transkun 2",
     "beat_this": "Beat This!",
     "basic_pitch": "Basic Pitch",
+    "demucs": "Demucs HTDemucs_6s",
+    "huggingface_hub": "Hugging Face Hub",
+    "safetensors": "safetensors",
     "onnxruntime": "ONNX Runtime",
     "librosa": "librosa",
     "music21": "music21",
@@ -51,14 +54,18 @@ PACKAGE_LABELS = {
 # the lock file and by an actual transcribe attempt.
 MODE_PACKAGES = {
     "piano": ("torch", "transkun", "beat_this", "music21", "verovio"),
-    "guitar": ("torch", "torchaudio", "basic_pitch", "onnxruntime", "librosa",
-                "beat_this", "music21", "verovio"),
+    "guitar": ("torch", "torchaudio", "demucs", "huggingface_hub", "safetensors",
+                "basic_pitch", "onnxruntime", "librosa", "beat_this", "music21", "verovio"),
 }
 
 MODE_WEIGHTS = {
     "piano": ("transkun_weights", "beat_this_weights"),
-    "guitar": ("hdemucs_weights", "basic_pitch_weights", "beat_this_weights"),
+    "guitar": ("demucs6s_weights", "basic_pitch_weights", "beat_this_weights"),
 }
+DEMUCS6S_RELATIVE = (
+    "demucs_hf/models--adefossez--HTDemucs-6s/snapshots/"
+    "3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors"
+)
 
 
 def _torch_hub_dir(torch_hub_dir: str | Path | None = None) -> Path:
@@ -115,7 +122,7 @@ def _weight_items(hub: Path) -> list[dict]:
     transkun_pt = transkun_dir / "pretrained" / "2.0.pt" if transkun_dir else None
     transkun_conf = transkun_dir / "pretrained" / "2.0.conf" if transkun_dir else None
     beat_ckpt = hub / "checkpoints" / "beat_this-final0.ckpt"
-    hdemucs_ckpt = hub / "torchaudio" / "models" / "hdemucs_high_trained.pt"
+    demucs6s_ckpt = hub / DEMUCS6S_RELATIVE
     basic_pitch_onnx = (basic_pitch_dir / "saved_models" / "icassp_2022" / "nmp.onnx"
                         if basic_pitch_dir else None)
 
@@ -130,8 +137,9 @@ def _weight_items(hub: Path) -> list[dict]:
             "paths": [beat_ckpt], "primary": beat_ckpt,
         },
         {
-        "id": "hdemucs_weights", "label": "HDEMUCS 声部分离权重", "location": "Torch Hub 缓存",
-            "paths": [hdemucs_ckpt], "primary": hdemucs_ckpt,
+            "id": "demucs6s_weights", "label": "HTDemucs_6s 吉他六轨分离权重",
+            "location": "Torch Hub / demucs_hf 缓存", "paths": [demucs6s_ckpt],
+            "primary": demucs6s_ckpt,
         },
         {
             "id": "basic_pitch_weights", "label": "Basic Pitch ONNX 模型", "location": "Basic Pitch 包内",

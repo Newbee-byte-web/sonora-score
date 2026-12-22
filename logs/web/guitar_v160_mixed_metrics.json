@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "testData": "local QA only; GuitarSet audio/JAMS and synthetic mixes are not in public ZIP/Git",
+  "groundTruth": {
+    "track": "05_Jazz1-130-D_solo_mic",
+    "referenceNotes": 58,
+    "durationSec": 22.147,
+    "license": "GuitarSet / CC BY 4.0 (local research copy)"
+  },
+  "metric": "mir_eval transcription, onset tolerance 50ms, pitch tolerance 0.5 semitone, offset ignored; string/fret compared on one-to-one onset+pitch matches",
+  "soloAuto": {
+    "notes": 60,
+    "TP": 54,
+    "FP": 6,
+    "FN": 4,
+    "precision": 0.9,
+    "recall": 0.931,
+    "f1": 0.9153,
+    "stringFretExact": 41,
+    "stringFretExactOfMatched": 75.9,
+    "meanAbsFretError": 1.13
+  },
+  "mixA": {
+    "description": "GuitarSet target + looped original piano demo + Zira English speech + real drum/bass stems scaled to audible levels; local synthetic mix",
+    "rawDirect": {
+      "notes": 59,
+      "TP": 27,
+      "FP": 32,
+      "FN": 31,
+      "precision": 0.4576,
+      "recall": 0.4655,
+      "f1": 0.4615,
+      "stringFretExact": 18,
+      "stringFretExactOfMatched": 66.7,
+      "meanAbsFretError": 1.56
+    },
+    "previousV150_HDEMUCS_other": {
+      "notes": 73,
+      "TP": 37,
+      "FP": 36,
+      "FN": 21,
+      "precision": 0.5068,
+      "recall": 0.6379,
+      "f1": 0.5649,
+      "stringFretExact": 28,
+      "stringFretExactOfMatched": 75.7,
+      "meanAbsFretError": 1.11
+    },
+    "finalV160_HTDemucs6s_apiJob": {
+      "notes": 58,
+      "TP": 48,
+      "FP": 10,
+      "FN": 10,
+      "precision": 0.8276,
+      "recall": 0.8276,
+      "f1": 0.8276,
+      "stringFretExact": 35,
+      "stringFretExactOfMatched": 72.9,
+      "meanAbsFretError": 1.27
+    },
+    "finalJob": {
+      "jobId": "job_20261222_111833_8d90f8",
+      "scoreId": "web_20261222_111833_1c44",
+      "runtimeSeconds": 48.81,
+      "stageSeconds": {
+        "preprocess": 1.02,
+        "guitar": 35.92,
+        "notes": 0.0,
+        "beat": 6.55,
+        "staff": 1.27,
+        "page": 1.27
+      },
+      "guitarEnergyShare": 0.618801,
+      "shifts": 3,
+      "randomSeed": 0,
+      "filter": {
+        "guitarBefore": 76,
+        "rejected": 18,
+        "retained": 58,
+        "safeguardFallback": false
+      },
+      "parameters": {
+        "onsetThreshold": 0.6,
+        "frameThreshold": 0.5,
+        "minimumNoteMs": 58.0,
+        "minimumConfidence": 0.55
+      },
+      "sourceEnergyShare": {
+        "drums": 0.152062,
+        "bass": 0.022758,
+        "other": 0.090431,
+        "vocals": 0.104889,
+        "guitar": 0.618801,
+        "piano": 0.011059
+      }
+    }
+  },
+  "mixBHarder": {
+    "description": "same guitar GT; different TTS vocal segment and rotated piano phase, quieter guitar (-2dB) and louder accompaniment",
+    "previousV150_HDEMUCS_other": {
+      "P": 0.433,
+      "R": 0.448,
+      "F1": 0.441,
+      "notes": 60
+    },
+    "finalV160": {
+      "variant": "B harder (new vocal segment, rotated piano, guitar -2dB, accompaniment louder)",
+      "P": 0.759,
+      "R": 0.707,
+      "F1": 0.732,
+      "predNotes": 54,
+      "matched": 41,
+      "exactStringFret": 30,
+      "exactStringFretOfMatchedPct": 73.2,
+      "meanAbsFret": 1.22,
+      "isolationUsed": true,
+      "guitarEnergyShare": 0.407123,
+      "crossStem": {
+        "guitarBefore": 70,
+        "rejected": 16,
+        "retained": 54
+      },
+      "seconds": 23.1,
+      "shifts": 3,
+      "seed": 0
+    }
+  },
+  "seedSweepNote": "fixed single-shift seed sweep F1 range .780–.852; selected production shifts=3, seed=0 for reproducible averaging, F1 .828 on mixA. All tuning/selection is on same-probe local QA, not held-out generalization."
+}

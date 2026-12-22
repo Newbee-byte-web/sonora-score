@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """Download missing auto-downloadable model weights for the local engine page.
 
-Only the two Torch Hub cache files are handled here.  Bundled package weights
-and Python packages still need the installer, so this module never runs pip
-while the bridge is serving from its own .venv.
+Only the known cache files are handled here (Beat This! and the six-stem
+HTDemucs_6s guitar checkpoint).  Bundled package weights and Python packages
+still need the installer, so this module never runs pip while the bridge is
+serving from its own .venv.
 """
 
 from __future__ import annotations
@@ -29,12 +30,17 @@ WEIGHT_INFO = {
         "bytes": 81_058_141,
         "sha256": "8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331",
     },
-    "hdemucs_weights": {
-        "label": "HDEMUCS 去鼓权重",
-        "relative": "torchaudio/models/hdemucs_high_trained.pt",
-        "url": "https://download.pytorch.org/torchaudio/models/hdemucs_high_trained.pt",
-        "bytes": 334_697_255,
-        "sha256": "a004b2790d73ffeaa535db458a1a79b539dfdbafbccc31f275d07e632ebd7816",
+    "demucs6s_weights": {
+        "label": "HTDemucs_6s 吉他六轨分离权重",
+        "relative": engine_status.DEMUCS6S_RELATIVE,
+        # The Hugging Face mirror is usually fastest from the product's main
+        # network region; failure/no progress rotates to the canonical host.
+        "urls": [
+            "https://hf-mirror.com/adefossez/HTDemucs-6s/resolve/3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors",
+            "https://huggingface.co/adefossez/HTDemucs-6s/resolve/3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors",
+        ],
+        "bytes": 54_885_744,
+        "sha256": "d2a1745f0744721f6b8ca5bf469b67c651ea5ed1b52998cab033b2158609d411",
     },
 }
 
@@ -205,6 +211,8 @@ class EngineRepairManager:
         if part.exists() and part.stat().st_size > expected:
             part.unlink()
         no_progress = 0
+        url_idx = 0
+        urls = list(info.get("urls") or [info["url"]])
         last_error = ""
         while True:
             existing = part.stat().st_size if part.exists() else 0
@@ -217,7 +225,7 @@ class EngineRepairManager:
             session = self.session_factory()
             try:
                 try:
-                    response = session.get(info["url"], headers=headers, stream=True,
+                    response = session.get(urls[url_idx % len(urls)], headers=headers, stream=True,
                                            timeout=(15, 60), allow_redirects=True)
                     with response:
                         if response.status_code == 416 and existing:
@@ -265,6 +273,8 @@ class EngineRepairManager:
                 no_progress = 0
             else:
                 no_progress += 1
+                if len(urls) > 1:
+                    url_idx += 1
             if after >= expected:
                 break
             if no_progress >= 4:

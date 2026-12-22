@@ -97,8 +97,8 @@
       bestFor: '清晰的钢琴独奏录音'
     },
     guitar: {
-      index: '02', name: '吉他六线谱', badge: '吉他 · 弦品对应', engine: 'HDEMUCS other 声部 + Guitar-tuned Basic Pitch ONNX + TabSampler 指法解码',
-      description: '独奏保留原始音频；混合录音聚焦 HDEMUCS other 声部。Basic Pitch 用吉他高精度阈值，TabSampler 推断六弦品位，出吉他卷帘、吉他五线谱和吉他简谱。',
+      index: '02', name: '吉他六线谱', badge: '吉他 · 弦品对应', engine: 'Demucs HTDemucs_6s 独立吉他轨 + Guitar-tuned Basic Pitch ONNX + TabSampler 指法解码',
+      description: 'Demucs 六轨分离出独立吉他轨，混音再过滤其它轨串音；纯吉他保留原始音频。Basic Pitch 用吉他阈值，TabSampler 推断六弦品位，出吉他卷帘、有“现在怎么弹”的提示、吉他五线谱和吉他简谱。',
       bestFor: '清晰的原声/电吉他独奏，或以吉他为主的伴奏录音'
     }
   };
@@ -586,7 +586,7 @@
       <div class="mode-picker-head"><span id="modePickerLabel">选择转谱模式</span><small>选对类型，转得更准</small></div>
       <div class="mode-options">${option('piano', '钢琴独奏', 'Transkun 2 · 更精细')}${option('guitar', '转吉他谱', '六线谱 · 弦与品')}</div>
       <p class="mode-hint">${mode === 'guitar'
-        ? '适合以吉他为主的独奏或伴奏录音：Guitar-tuned Basic Pitch 高置信度识别音高，TabSampler 推断六弦与品位，出六线谱卷帘、吉他五线谱与吉他简谱。标准调弦、无变调夹。'
+        ? '适合吉他可闻的独奏或混音：HTDemucs_6s 分出独立吉他轨并剔除其它轨串音，Basic Pitch 识别音高，TabSampler 推断六弦品位；卷帘上方会直接提示“现在怎么弹”。标准调弦、无变调夹。'
         : '适合纯钢琴录音：保留踏板延音与更细的演奏细节。'}</p>
     </div>`;
   }
@@ -610,6 +610,7 @@
     const general = report.mode === 'general' || report.mode === 'guitar' || report.experimental === true;
     const guitarMode = report.mode === 'guitar';
     const audio = report.inputAudio && typeof report.inputAudio === 'object' ? report.inputAudio : {};
+    const sixStem = guitarMode && Number.isFinite(Number(audio.guitarEnergyShare));
     const rhythm = report.rhythm && typeof report.rhythm === 'object' ? report.rhythm : {};
     const warnings = Array.isArray(rhythm.warnings) ? rhythm.warnings.filter(w => w && w.title) : [];
     const limitations = Array.isArray(report.limitations) ? report.limitations.filter(Boolean) : [];
@@ -623,8 +624,8 @@
       ? warnings.map(w => `<p class="report-warning-detail">${esc(w.detail || '')}</p>`).join('')
       : '<p class="report-ok-line">Beat This! 的拍位标签按固定顺序重复，本次没有触发不规则拍位回退。</p>';
     const stageLabels = {
-      copy: '保存音频', preprocess: '预处理', separate: guitarMode ? 'HDEMUCS 吉他聚焦声部' : 'HDEMUCS 去鼓',
-      general: 'Basic Pitch 识别', guitar: '吉他音高 + 弦品解码', transkun: 'Transkun 2 识别',
+      copy: '保存音频', preprocess: '预处理', separate: '旧版 HDEMUCS 声部隔离',
+      general: 'Basic Pitch 识别', guitar: sixStem ? 'HTDemucs_6s 隔离 + 吉他音高/弦品解码' : '吉他音高 + 弦品解码', transkun: 'Transkun 2 识别',
       notes: '音符与踏板提取', beat: 'Beat This! 节拍', structure: '拍号与小节',
       score: '量化谱面', roll: '构建卷帘', staff: '绘制吉他五线谱', midi: '导出 MIDI', page: '构建跟弹页'
     };
@@ -633,15 +634,15 @@
     const stagesHtml = stages.length
       ? `<details class="report-stages"><summary><span>各阶段耗时</span><b>${stages.length} 个阶段</b></summary><ul>${stages.map(([key, sec]) => `<li><span>${esc(stageLabels[key] || key)}</span><b>${esc(formatDurationWords(Number(sec)))}</b></li>`).join('')}</ul></details>`
       : '';
-    const energyNames = { drums: '鼓', bass: '贝斯', other: guitarMode ? 'other 声部（通常为吉他）' : '其它和声', vocals: '人声' };
+    const energyNames = { drums: '鼓', bass: '贝斯', other: sixStem ? '其它（非吉他/非钢琴）' : guitarMode ? 'other 声部（通常为吉他）' : '其它和声', vocals: '人声', guitar: '吉他（独立轨）', piano: '钢琴' };
     const energyRows = audio.sourceEnergyShare && typeof audio.sourceEnergyShare === 'object'
       ? Object.entries(audio.sourceEnergyShare).filter(([, v]) => Number.isFinite(Number(v))).map(([key, v]) => `<li><span>${esc(energyNames[key] || key)}</span><b>${esc(formatShare(v))}</b></li>`).join('')
       : '';
     const energyHtml = energyRows
-      ? `<details class="report-energy"><summary><span>查看 HDEMUCS 声源能量估计</span></summary><ul>${energyRows}</ul><p>以上为模型对源音频的能量估计，不是音准或记谱准确率。</p></details>`
+      ? `<details class="report-energy"><summary><span>查看 ${sixStem ? 'Demucs HTDemucs_6s 六轨' : 'HDEMUCS'} 声源能量估计</span></summary><ul>${energyRows}</ul><p>以上为模型对源音频的能量估计，不是音准或记谱准确率。</p></details>`
       : '';
     const drumLabel = guitarMode
-      ? (drumUsed ? '已用 HDEMUCS other 声部聚焦吉他' : '以吉他为主 · 保留原始音频')
+      ? (sixStem ? (drumUsed ? '已用独立吉他轨 · 已过滤其它轨串音' : '六轨判断吉他 ≥97% · 保留原始音频') : (drumUsed ? '已用 HDEMUCS other 声部聚焦吉他' : '以吉他为主 · 保留原始音频'))
       : general ? (drumUsed ? '已用去鼓混音' : '未去鼓 · 使用原音频') : '不适用（钢琴独奏）';
     const runtime = Number(report.runtimeSeconds);
     const totalSeconds = Number.isFinite(runtime) ? runtime : stages.reduce((sum, [, sec]) => sum + Number(sec), 0);
@@ -665,8 +666,8 @@
         <div class="report-fact"><span>引擎</span><b>${esc(report.engine || '—')}</b></div>
         <div class="report-fact report-fact-wide"><span>输入文件</span><b>${esc(report.sourceFilename || project.title || '—')}</b></div>
         <div class="report-fact report-fact-wide"><span>所选音频</span><b>${esc(audio.label || '—')}</b></div>
-        <div class="report-fact"><span>${guitarMode ? '是否使用吉他聚焦声部' : '是否触发去鼓'}</span><b class="${general ? (drumUsed ? 'report-yes' : 'report-no') : ''}">${esc(drumLabel)}</b></div>
-        <div class="report-fact"><span>${guitarMode ? 'HDEMUCS 声源能量占比' : '鼓能量占比'}</span><b>${general ? esc(hasDrumShare ? formatShare(audio.drumEnergyShare) : '—') : '不适用'}${general && hasDrumShare ? `<small>鼓占比 · 阈值 ${esc(thresholdShare)}</small>` : ''}${guitarMode && hasOtherShare ? `<small>other 声部 ${esc(formatShare(audio.otherEnergyShare))}</small>` : ''}</b></div>
+        <div class="report-fact"><span>${guitarMode ? '是否使用独立吉他轨' : '是否触发去鼓'}</span><b class="${general ? (drumUsed ? 'report-yes' : 'report-no') : ''}">${esc(drumLabel)}</b></div>
+        <div class="report-fact"><span>${guitarMode ? (sixStem ? 'HTDemucs_6s 六轨能量' : 'HDEMUCS 声源能量占比') : '鼓能量占比'}</span><b>${guitarMode && sixStem ? `吉他 ${esc(formatShare(audio.guitarEnergyShare))}<small>独奏保护阈值 ${esc(formatShare(Number(audio.isolationPurityThreshold) || 0.97))}</small>` : general ? esc(hasDrumShare ? formatShare(audio.drumEnergyShare) : '—') : '不适用'}${!guitarMode && general && hasDrumShare ? `<small>鼓占比 · 阈值 ${esc(thresholdShare)}</small>` : ''}${guitarMode && !sixStem && hasOtherShare ? `<small>other 声部 ${esc(formatShare(audio.otherEnergyShare))}</small>` : ''}</b></div>
         <div class="report-fact"><span>总耗时</span><b>${esc(formatDurationWords(totalSeconds))}</b></div>
         <div class="report-fact"><span>识别音符 / 小节</span><b>${esc(String(report.noteCount ?? '—'))} 音 · ${esc(String(report.measureCount ?? '—'))} 小节</b></div>
         <div class="report-fact"><span>速度 / 调性</span><b>♩ ${esc(String(report.bpm ?? '—'))} · ${esc(report.key || '—')}</b></div>
@@ -700,7 +701,7 @@
     const stageLabel = job.stageLabel || (isError ? '转谱失败' : isCancelled ? '已取消' : status === 'queued' ? '已排队，等待转谱槽位' : '正在准备音频');
     const guitarMode = job.transcriptionMode === 'guitar';
     const generalMode = guitarMode || job.transcriptionMode === 'general';
-    const steps = [['准备', '上传与解码'], ['听音', guitarMode ? '吉他聚焦声部 + 音高/弦品' : generalMode ? '去鼓 + Basic Pitch' : 'Transkun 识别钢琴'], ['小节', 'Beat This! 节拍与量化'], ['成谱', guitarMode ? '六线谱、吉他五线谱与页面' : '谱面、五线谱与页面']];
+        const steps = [['准备', '上传与解码'], ['听音', guitarMode ? 'Demucs 六轨隔离 + 吉他音高/弦品' : generalMode ? '去鼓 + Basic Pitch' : 'Transkun 识别钢琴'], ['小节', 'Beat This! 节拍与量化'], ['成谱', guitarMode ? '六线谱、吉他五线谱与页面' : '谱面、五线谱与页面']];
     const doneIndex = percent >= 100 ? 4 : percent >= 86 ? 3 : percent >= 62 ? 2 : percent >= 8 ? 1 : 0;
     const stepsHtml = steps.map(([label, note], i) => `<li class="${i < doneIndex ? 'done' : i === doneIndex && !isStopped ? 'active' : ''}" data-step="${i}"><b>${esc(label)}</b><span>${esc(note)}</span></li>`).join('');
     const failure = job.failure && typeof job.failure === 'object' ? job.failure : null;
@@ -873,7 +874,7 @@
 
   const AUTO_REPAIR_INFO = {
     beat_this_weights: { label: 'Beat This! 节拍权重', bytes: 81058141 },
-    hdemucs_weights: { label: 'HDEMUCS 声部分离权重', bytes: 334697255 }
+    demucs6s_weights: { label: 'HTDemucs_6s 吉他六轨分离权重', bytes: 54885744 }
   };
 
   function engineRepairNeeds() {

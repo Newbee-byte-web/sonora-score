@@ -144,6 +144,14 @@ footer { color: #7183a2; font-size: 12px; padding: 8px 2px 0; }
 .jp-beats { display: block; font-size: 9px; line-height: 1.15; color: #7186a8; font-weight: 400; text-align: center; font-variant-numeric: tabular-nums; }
 .jp-pos { display: block; margin-top: 3px; padding: 1px 5px; border: 1px solid rgba(255,224,102,.48); border-radius: 5px; color: #ffe7a0; background: rgba(255,224,102,.07); font-size: 10px; font-weight: 650; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .jp-empty { color: #6f819d; font-size: 12px; padding: 10px 0; }
+.guitar-cue { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; margin: 0 0 10px; padding: 10px 14px; border: 1px solid rgba(255,224,102,.38); border-left: 4px solid #ffe066; border-radius: 10px; background: linear-gradient(90deg, rgba(255,224,102,.11), rgba(70,215,190,.06)); }
+.guitar-cue[hidden] { display: none; }
+.guitar-cue-copy { min-width: 0; }
+.guitar-cue-label { display: block; color: #ffd166; font-size: 11px; font-weight: 700; letter-spacing: .10em; margin-bottom: 1px; }
+.guitar-cue-main { display: block; color: #fff1ae; font-size: clamp(22px, 3.2vw, 36px); line-height: 1.2; font-weight: 800; overflow-wrap: anywhere; }
+.guitar-cue-help { margin: 3px 0 0; color: #d7e4f8; font-size: 13px; line-height: 1.45; }
+.guitar-cue-next { flex: 0 1 auto; max-width: 42%; padding: 6px 10px; border-radius: 8px; background: rgba(110,205,255,.10); color: #b9dcff; font-size: 13px; line-height: 1.4; text-align: right; }
+.guitar-cue-next:empty { display: none; }
 body.guitar-instrument #keys { height: 154px; }
 @media (max-width: 700px) {
   .wrap { padding: 18px 12px 28px; }
@@ -151,6 +159,9 @@ body.guitar-instrument #keys { height: 154px; }
   #roll { height: 430px; }
   #keys { height: 104px; }
   body.guitar-instrument #keys { height: 126px; }
+  .guitar-cue { display: block; padding: 9px 11px; }
+  .guitar-cue-main { font-size: 25px; }
+  .guitar-cue-next { max-width: none; margin-top: 6px; text-align: left; }
   .spacer { flex-basis: 100%; height: 0; }
 }
 @media (max-width: 960px) {
@@ -232,6 +243,14 @@ body.guitar-instrument #keys { height: 154px; }
 
       <div id="rollView" class="viewpane" role="tabpanel" aria-label="卷帘视图">
         <div class="canvas-title"><span><b id="rollTitle">卷帘</b> · <span id="rollHint">12 秒窗口 · 方块向下落向琴键</span></span><span id="windowInfo"></span></div>
+        <div id="guitarCue" class="guitar-cue" aria-live="polite" aria-atomic="true" hidden>
+          <div class="guitar-cue-copy">
+            <span class="guitar-cue-label">现在怎么弹 · 左手按哪里 / 右手拨哪根</span>
+            <strong id="guitarCueMain" class="guitar-cue-main"></strong>
+            <p id="guitarCueHelp" class="guitar-cue-help"></p>
+          </div>
+          <div id="guitarCueNext" class="guitar-cue-next"></div>
+        </div>
         <canvas id="roll" aria-label="钢琴卷帘：方块从上向下落向琴键，横向为音高"></canvas>
         <div id="keysWrap" class="keys-wrap" role="group" aria-label="88 键钢琴键盘">
           <canvas id="keys" aria-label="88 键钢琴键盘，正在响的键会高亮"></canvas>
@@ -311,6 +330,7 @@ body.guitar-instrument #keys { height: 154px; }
     if (!(stringIndex >= 0 && stringIndex < 6)) return '';
     return GUITAR_LABELS[stringIndex] + String(fret);
   }
+  var GUITAR_STRING_NAMES = ['6弦（低音 E）', '5弦（A）', '4弦（D）', '3弦（G）', '2弦（B）', '1弦（高音 e）'];
 
   var notes = data.notes.map(function (n) {
     return { on: n.onMs / 1000, off: n.offMs / 1000, pitch: n.pitch, vel: n.vel, hand: n.hand || '',
@@ -340,7 +360,8 @@ body.guitar-instrument #keys { height: 154px; }
     document.querySelector('.viewtab[data-view="staff"]').textContent = '吉他五线谱';
     document.querySelector('.viewtab[data-view="jianpu"]').textContent = '吉他简谱';
     $('rollTitle').textContent = '六线谱卷帘';
-    $('rollHint').textContent = '12 秒窗口 · 六列分别为低 E、A、D、G、B、高 e 弦；块内数字为品，向下落到指板';
+    $('rollHint').textContent = '12 秒窗口 · 六列分别为低 E、A、D、G、B、高 e 弦；块内数字为品（0＝空弦），向下落到指板';
+    $('guitarCue').hidden = false;
     $('rollView').setAttribute('aria-label', '吉他六线谱卷帘视图');
     $('roll').setAttribute('aria-label', '吉他六线谱卷帘：六列从低E弦到高e弦，块内数字为品，方块向下落到指板');
     $('keysWrap').setAttribute('aria-label', '六弦吉他指板，从上到下为高 e、B、G、D、A、低 E 弦，横轴为 0–22 品');
@@ -375,7 +396,7 @@ body.guitar-instrument #keys { height: 154px; }
   document.body.dataset.handCoverage = String(handCoverage);
   document.body.dataset.handData = hasHands ? 'full' : (handCoverage ? 'partial' : 'missing');
   if (isGuitar) {
-    $('handsNote').textContent = '吉他模式：按弦与品定位（每个音标注弦名+品），不使用钢琴左右手；弦/品是按标准调弦与可演奏性推断的推荐按法，不一定等同原演奏者指法。';
+    $('handsNote').textContent = '吉他模式：看卷帘上方的“现在怎么弹”即可照着按弦、拨弦；0 是空弦不用按。弦/品是按标准调弦与可演奏性推断的推荐按法，不一定等同原演奏者指法。';
   } else if (hasHands) {
     $('handsNote').textContent = '手别数据完整：可在双手 / 左手 / 右手间切换；单手模式过滤卷帘、键盘、声音与续播定位，五线谱 / 简谱保留完整参考。';
   } else {
@@ -710,6 +731,88 @@ body.guitar-instrument #keys { height: 154px; }
     laneLabels: ['6 E', '5 A', '4 D', '3 G', '2 B', '1 e']
   };
 
+  var guitarCueKey = '';
+  function updateGuitarCue(t) {
+    if (!isGuitar) return;
+    var playable = [];
+    for (var i = 0; i < notes.length; i++) {
+      var n = notes[i];
+      if (handFilter !== 'all' && n.hand !== handFilter) continue;
+      if (Number.isInteger(n.string) && n.string >= 0 && n.string <= 5 &&
+          Number.isInteger(n.fret) && n.fret >= 0 && n.fret <= 22) playable.push(n);
+    }
+    var latestOn = null, nextOn = null, hasSounding = false;
+    for (var j = 0; j < playable.length; j++) {
+      var p = playable[j];
+      if (p.on <= t + 0.001) {
+        if (latestOn === null || p.on > latestOn) latestOn = p.on;
+        if (t < p.off) hasSounding = true;
+      } else if (nextOn === null || p.on < nextOn) {
+        nextOn = p.on;
+      }
+    }
+    // A sustained note from an earlier pluck is not a new chord.  If nothing
+    // currently sounds, cue the next attack; otherwise group notes attacked
+    // together (allow 55 ms for slightly rolled chords).
+    var showingNext = !hasSounding && nextOn !== null;
+    var focusOn = showingNext ? nextOn : latestOn;
+    var group = [], followingOn = null;
+    if (focusOn !== null) {
+      for (var k = 0; k < playable.length; k++) {
+        var g = playable[k];
+        if (Math.abs(g.on - focusOn) <= 0.055) group.push(g);
+        else if (g.on > focusOn + 0.055 && (followingOn === null || g.on < followingOn)) followingOn = g.on;
+      }
+    }
+    var following = [];
+    if (followingOn !== null) {
+      for (var f = 0; f < playable.length; f++) {
+        if (Math.abs(playable[f].on - followingOn) <= 0.055) following.push(playable[f]);
+      }
+    }
+    function byStringThenFret(a, b) {
+      return (a.string - b.string) || (a.fret - b.fret) || (a.pitch - b.pitch);
+    }
+    group.sort(byStringThenFret);
+    following.sort(byStringThenFret);
+    function shortPosition(n) {
+      return (6 - n.string) + '弦 · ' + (n.fret === 0 ? '空弦（0）' : n.fret + '品');
+    }
+    function fullString(n) { return GUITAR_STRING_NAMES[n.string]; }
+    function instruction() {
+      if (!group.length) return '这一段没有可弹的弦品数据，请切换到六线谱卷帘对照。';
+      if (group.length === 1) {
+        var one = group[0];
+        if (one.fret === 0) return '左手不用按：这是空弦音。右手直接拨响' + fullString(one) + '。';
+        return '左手按住' + fullString(one) + '第' + one.fret + '品（靠近品丝，不要压在品丝上）；右手拨响这一根弦。';
+      }
+      var fretted = [], open = [];
+      for (var q = 0; q < group.length; q++) {
+        if (group[q].fret === 0) open.push(fullString(group[q]));
+        else fretted.push(fullString(group[q]) + '第' + group[q].fret + '品');
+      }
+      var out = '';
+      if (fretted.length) out += '左手同时按住：' + fretted.join('、') + '。';
+      if (open.length) out += open.join('、') + '是空弦，不用按左手。';
+      return out + '右手拨响这些弦（可同时拨，也可依次拨响）。';
+    }
+    var mainText = group.length ? (showingNext ? '下一个：' : '') + group.map(shortPosition).join('  ＋  ') : '等待第一个音';
+    var nextText = following.length ? '然后：' + following.map(shortPosition).join('  ＋  ') : '';
+    var key = (showingNext ? 'next' : 'now') + '|' + group.map(function (n) {
+      return n.string + ':' + n.fret + ':' + n.on;
+    }).join(',') + '|' + following.map(function (n) { return n.string + ':' + n.fret; }).join(',');
+    if (key === guitarCueKey) return;
+    guitarCueKey = key;
+    $('guitarCueMain').textContent = mainText;
+    $('guitarCueHelp').textContent = instruction();
+    $('guitarCueNext').textContent = nextText;
+    var cue = $('guitarCue');
+    cue.dataset.mode = showingNext ? 'next' : 'current';
+    cue.dataset.positions = group.map(function (n) { return (6 - n.string) + ':' + n.fret; }).join(',');
+    document.body.dataset.guitarCue = cue.dataset.mode;
+    document.body.dataset.guitarCuePositions = cue.dataset.positions;
+  }
+
   function drawGuitarRoll(t) {
     // Vertical lanes are the six physical strings (low E left -> high e right);
     // a block's vertical size is its duration and its printed integer is the fret.
@@ -819,6 +922,7 @@ body.guitar-instrument #keys { height: 154px; }
     document.body.dataset.rollDirection = 'falling';
     rollCanvas.dataset.layout = 'guitar-six-string-lanes';
     rollCanvas.dataset.fretEncoding = 'printed-number';
+    updateGuitarCue(t);
   }
 
   function drawGuitarFretboard(t) {

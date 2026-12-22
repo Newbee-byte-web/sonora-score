@@ -26,5 +26,6 @@ models_cache/
 *.pth
 *.pt
 *.ckpt
+*.safetensors
 *.onnx
 *.tflite

@@ -72,14 +72,14 @@
       </div>
       <div class="feature-grid">
         <article class="feature"><span class="f-icon">◉</span><h3>真实转谱流水线</h3><p>Transkun / Basic Pitch → Beat This! 节拍 → PPQ 480 量化 → 五线谱 → MIDI → 单文件跟弹页。引擎页报告双模式就绪与缓存；完成谱还带结构化转谱报告，拍号近似/拍位回退会明确 warning。</p><span class="f-tag">END-TO-END</span></article>
-        <article class="feature"><span class="f-icon">⌁</span><h3>两种音乐模式</h3><p>钢琴独奏用 Transkun；吉他独奏或吉他伴奏改用新的“转吉他谱”：Guitar-tuned Basic Pitch 音高识别 → TabSampler 弦品解码 → 六线谱、吉他五线谱与吉他简谱。连接 ID 与模式分开说明。</p><span class="f-tag">PIANO + GUITAR</span></article>
+        <article class="feature"><span class="f-icon">⌁</span><h3>两种音乐模式</h3><p>钢琴独奏用 Transkun；吉他独奏或吉他混音用“转吉他谱”：Demucs HTDemucs_6s 六轨分出独立吉他轨、剔除人声/钢琴/鼓/贝斯等轨串音 → Guitar-tuned Basic Pitch → TabSampler 弦品解码 → 六线谱、吉他五线谱与吉他简谱；“现在怎么弹”直接告诉你左手按哪弦哪品、右手拨哪根。连接 ID 与模式分开说明。</p><span class="f-tag">PIANO + GUITAR</span></article>
         <article class="feature"><span class="f-icon">▤</span><h3>跟弹也要练得顺</h3><p>三种读谱视图同步播放。新跟弹页有 30–100% 变速、3-2-1 倒计时、可选节拍器、A-B 循环与暂停后就近续播；下载谱面 MIDI。左右手模式只在有完整可信手别时解锁，不会按音高猜。</p><span class="f-tag">PRACTICE DECK</span></article>
-        <article class="feature"><span class="f-icon">◈</span><h3>一键安装，缺权重也能补</h3><p>双击 <code>安装Sonora.cmd</code>：检查 Python、装 CPU 依赖、检测缓存与端口并自动打开；环境体检用中文说清缺什么、怎么修。缺 Beat This!/HDEMUCS 时引擎页有一键补全和进度条。本地账号、草稿与失败重试仍不离开本机。</p><span class="f-tag">ONE-CLICK SETUP</span></article>
+        <article class="feature"><span class="f-icon">◈</span><h3>一键安装，缺权重也能补</h3><p>双击 <code>安装Sonora.cmd</code>：检查 Python、装 CPU 依赖、检测缓存与端口并自动打开；环境体检用中文说清缺什么、怎么修。缺 Beat This!/HTDemucs_6s 时引擎页有一键补全、断点续传、SHA校验和进度条。本地账号、草稿与失败重试仍不离开本机。</p><span class="f-tag">ONE-CLICK SETUP</span></article>
       </div>
     </section>
 
     <section id="modes" class="wrap section">
-      <div class="section-head compact"><div><p class="eyebrow">PICK A MODE</p><h2>先选对耳朵。</h2></div><p>默认钢琴模式更精细；吉他独奏或以吉他为主的录音选“转吉他谱”。两者都在工作台的同一张上传卡里切换。</p></div>
+      <div class="section-head compact"><div><p class="eyebrow">PICK A MODE</p><h2>先选对耳朵。</h2></div><p>默认钢琴模式更精细；吉他独奏或吉他确实可闻的混音选“转吉他谱”。两者都在工作台的同一张上传卡里切换。</p></div>
       <div class="mode-grid">
         <article class="mode-card piano">
           <div class="mode-top"><span class="mode-number">01</span><span class="pill">默认 · 更精细</span></div>
@@ -91,18 +91,18 @@
         <article class="mode-card guitar">
           <div class="mode-top"><span class="mode-number">02</span><span class="pill warm">吉他 · 六线谱</span></div>
           <h3>转吉他谱</h3>
-          <p><b>Guitar-tuned Basic Pitch → TabSampler</b>：高置信度识别音高，把每个音放到标准调弦六弦的弦与品；卷帘用六条弦列+品数，底部变成指板，五线谱用单个吉他高音谱号8vb，简谱同音加弦品小签。</p>
+          <p><b>Demucs HTDemucs_6s → Guitar-tuned Basic Pitch → TabSampler</b>：六轨分离独立吉他轨，混音再用其它轨的同音高/同起音证据过滤串音；高置信度识别音高，把每个音放到标准调弦六弦的弦与品。卷帘用六条弦列+品数，底部变成指板，五线谱用单个吉他高音谱号8vb，简谱同音加弦品小签；上方“现在怎么弹”逐音显示弦/品，并说明左手按哪里、右手拨哪根和下一音。</p>
           <div class="staff" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-          <span class="mode-note">适合：清晰的吉他独奏、以吉他为主的伴奏录音；标准调弦、无变调夹、≤22品</span>
+          <span class="mode-note">适合：清晰的吉他独奏、吉他可闻且占主导的混音；标准调弦、无变调夹、≤22品</span>
         </article>
       </div>
-      <p class="fineprint">自动初稿不等于精修谱面：吉他的弦/品是按标准调弦与可演奏性推断的推荐按法，不是原演奏者指法金标；音高阈值优先减少泛音误音，也可能漏掉很轻或很短的音。混合录音只取 HDEMUCS 的 other 声部（可能仍含其它伴奏）；特殊定弦、变调夹、超过22品不支持。试听仍用钢琴采样，不是真实吉他音色。拍号、小节线与调性仍是模型估计，报告会明确提醒这些边界。</p>
+      <p class="fineprint">自动初稿不等于精修谱面：吉他的弦/品是按标准调弦与可演奏性推断的推荐按法，不是原演奏者指法金标；音高阈值优先减少泛音误音，也可能漏掉很轻或很短的音。混音在本地合成压力探针 A 的吉他音高 F1 由 v1.5 的 .565 提到 .828，更难变体 B 由 .441 提到 .732；这些是同一公开 GuitarSet 轨叠加人声/钢琴/鼓/贝斯的本地 QA 样本，<b>不是用户原曲、不是留出泛化保证</b>，真实歌曲可能更差；弦品仍约73%匹配恰合，不是原指法金标。以钢琴/合成器/歌声为主、吉他听不清的录音不适合此模式；特殊定弦、变调夹、超过22品不支持。试听仍用钢琴采样，不是真实吉他音色。拍号、小节线与调性仍是模型估计，报告会明确提醒这些边界。</p>
     </section>
 
     <section id="start" class="wrap section">
       <div class="section-head compact"><div><p class="eyebrow">GET STARTED</p><h2>四步，开弹。</h2></div><p>下载 → 双击安装 → 环境体检 → 导入你的音频。</p></div>
       <div class="steps">
-        <article class="step"><span class="step-n">01</span><h3>下载并解压</h3><p>从 <a href="https://github.com/Newbee-byte-web/sonora-score/releases/latest">Releases</a> 取 <code>sonora-score-v1.4.1.zip</code>，解压到例如 <code>D:\Sonora</code>。</p></article>
+        <article class="step"><span class="step-n">01</span><h3>下载并解压</h3><p>从 <a href="https://github.com/Newbee-byte-web/sonora-score/releases/latest">Releases</a> 取 <code>sonora-score-v1.6.0.zip</code>，解压到例如 <code>D:\Sonora</code>。</p></article>
         <article class="step"><span class="step-n">02</span><h3>双击安装</h3><p>需要 Windows 11 与 Python 3.12（没装安装器会给出下载地址）。双击 <code>安装Sonora.cmd</code>：自动检查 Python、创建 <code>.venv</code>、装 CPU 依赖，再检测模型缓存与端口。</p></article>
         <article class="step"><span class="step-n">03</span><h3>自动启动 + 环境体检</h3><p>安装器自动启动本地服务并打开 <code>127.0.0.1:8765/web/#/checkup</code>。绿色即可用；黄色/红色会逐项说明缺什么、怎么修。以后启动只要双击 <code>StartSonora.cmd</code>；连上“转谱引擎”后可在缺权重时直接点“一键补全”。</p></article>
         <article class="step"><span class="step-n">04</span><h3>登录 → 试听示例 → 开弹</h3><p>用 <code>demo@sonora.app</code> / <code>demo1234</code> 登录，工作台可先试听随包的原创示例，在谱库打开它带练琴面板的示例页；也可点“测试连接”后上传你有权使用的音频，完成后查看转谱报告、调速度、设 A-B 循环。</p></article>

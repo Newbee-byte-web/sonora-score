@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""HDEMUCS stems for the guitar workflow (plus the legacy harmonic mix).
+"""Legacy/research-only HDEMUCS stem helper (not used by v1.6 guitar jobs).
 
-The default harmonic output is still ``bass + other + vocals`` for backwards
-compatibility.  Guitar mode also writes the HDEMUCS ``other`` stem: it normally
-contains the guitar and is a much narrower input than all pitched stems.  A
-guitar-only recording is kept raw by the caller (no stem replacement).
+The default harmonic output is ``bass + other + vocals``.  v1.5 guitar jobs
+used the ``other`` stem; v1.6 guitar jobs instead call ``guitar_isolate.py``
+with Demucs HTDemucs_6s and a dedicated guitar stem.  This file remains for
+old-baseline reproduction and manual research only.
 
 Reads  曲目/<id>/00_audio.wav (44.1 kHz WAV made by preprocess.py)
 Writes 曲目/<id>/30_general_mix.wav and 30_general_mix.json (default); with
-       --guitar-out also writes the isolated other-stem WAV.
+       --guitar-out also writes the old HDEMUCS other-stem WAV (baseline only).
 
 The 319 MB HDEMUCS checkpoint is provided by the installed torchaudio package
 and is fetched into its normal cache on first use.
@@ -167,7 +167,7 @@ def main() -> int:
     parser.add_argument("--out", default="30_general_mix.wav")
     parser.add_argument("--stats", default="30_general_mix.json")
     parser.add_argument("--guitar-out", default=None,
-                        help="Optional path for the isolated HDEMUCS other stem used by guitar mode.")
+    help="Legacy baseline only: optional path for the old HDEMUCS other stem (v1.6 guitar jobs use guitar_isolate.py).")
     parser.add_argument("--segment-seconds", type=float, default=30.0)
     parser.add_argument("--overlap-seconds", type=float, default=3.0)
     args = parser.parse_args()

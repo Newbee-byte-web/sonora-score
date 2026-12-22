@@ -206,7 +206,9 @@ def main() -> int:
         )
         chosen_mode = page.evaluate("JSON.parse(localStorage.getItem('sonora.app.v1')).transcriptionMode")
         check(chosen_mode == "guitar", "choosing guitar mode persists in local state")
-        check("六弦与品位" in page.locator(".mode-hint").inner_text(), "guitar mode explains six-string fret assignment")
+        check("六弦品位" in page.locator(".mode-hint").inner_text() and
+              "现在怎么弹" in page.locator(".mode-hint").inner_text(),
+              "guitar mode explains six-string fret assignment and the play cue")
 
         # Connection state is normally obtained on the connect page (covered by
         # smoke_test.py).  This isolated acceptance test seeds the equivalent
@@ -233,7 +235,7 @@ def main() -> int:
         check(page.locator(".file-name strong").inner_text() == CLIP.name, "chosen clip appears in the upload panel")
         page.locator("[data-action='start-transcribe']").click()
         page.wait_for_selector("#jobView", timeout=15000)
-        check("吉他聚焦声部 + 音高/弦品" in page.locator("#jobSteps").inner_text() and
+        check("Demucs 六轨隔离 + 吉他音高/弦品" in page.locator("#jobSteps").inner_text() and
               "Transkun 识别钢琴" not in page.locator("#jobSteps").inner_text(),
               "job progress uses the guitar-mode listening label")
         page.wait_for_function(
@@ -258,22 +260,26 @@ def main() -> int:
             result = (job or {}).get("result") or {}
             check(result.get("transcriptionMode") == "guitar" and result.get("noteCount", 0) > 0,
                   "guitar-mode result reports real notes and its mode")
-            check("drumEnergyShare" in (result.get("guitar") or {}),
-                  "result records HDEMUCS source-separation stats")
+            ginfo = result.get("guitar") or {}
+            check(ginfo.get("isolationUsed") is False and
+                  ginfo.get("guitarEnergyShare", 0) >= 0.97 and
+                  "guitar" in (ginfo.get("sourceEnergyShare") or {}),
+                  "result records HTDemucs_6s six-stem stats and keeps raw pure guitar")
             report = result.get("report") or {}
             report_audio = report.get("inputAudio") or {}
             check(report.get("schemaVersion") == 1 and report.get("mode") == "guitar" and
                   report.get("experimental") is False,
                   "guitar result includes a structured experimental report")
-            check(report.get("engine") == "HDEMUCS other-stem + Guitar-tuned Basic Pitch + TabSampler" and
+            check(report.get("engine") == "Demucs HTDemucs_6s guitar-stem + cross-stem bleed filter + Guitar-tuned Basic Pitch + TabSampler" and
                   report.get("modeLabel") == "吉他六线谱",
                   "report names the actual guitar engine and mode label")
-            check(report.get("sourceFilename") == CLIP.name and report_audio.get("selected") in
-                  ("00_audio.wav", "30_guitar_focus.wav"),
+            check(report.get("sourceFilename") == CLIP.name and report_audio.get("selected") ==
+                  "00_audio.wav",
                   "report records source filename and which audio was selected")
             check(report_audio.get("guitarFocusUsed") == (result.get("guitar") or {}).get("guitarFocusUsed") and
-                  report_audio.get("drumEnergyShare") == (result.get("guitar") or {}).get("drumEnergyShare"),
-                  "report carries real drum-separation decision and energy share")
+                  report_audio.get("guitarEnergyShare") == (result.get("guitar") or {}).get("guitarEnergyShare") and
+                  report_audio.get("isolationUsed") is False,
+                  "report carries the real six-stem purity decision and guitar energy share")
             check(isinstance(report.get("runtimeSeconds"), (int, float)) and report.get("runtimeSeconds", 0) > 0 and
                   isinstance(report.get("stageSeconds"), dict) and report.get("stageSeconds"),
                   "report carries runtime and per-stage timing")
@@ -309,7 +315,7 @@ def main() -> int:
             check(page.locator(".report-head h2").inner_text() == "转谱报告" and
                   "吉他六线谱初稿：音高、节奏与弦/品均为本地模型推断，请对照原音频。" in page.locator(".report-banner").inner_text(),
                   "report modal shows the fixed guitar-mode and no-drum-score warning")
-            check("HDEMUCS other-stem + Guitar-tuned Basic Pitch + TabSampler" in page.locator(".report-grid").inner_text() and
+            check("Demucs HTDemucs_6s guitar-stem + cross-stem bleed filter + Guitar-tuned Basic Pitch + TabSampler" in page.locator(".report-grid").inner_text() and
                   "总耗时" in page.locator(".report-grid").inner_text() and
                   page.locator(".report-grid .report-fact").count() == 10,
                   "report modal gathers mode, engine, audio, share, runtime and note facts")
@@ -318,9 +324,10 @@ def main() -> int:
             check(page.locator(".report-rhythm-state").inner_text() == state_expected and
                   page.locator(".report-warning-detail").count() == len(rhythm.get("warnings") or []),
                   "report rhythm section reflects regular vs approximate/fallback warnings")
-            check("鼓占比 · 阈值 0.5%" in page.locator(".report-grid").inner_text() and
+            check("HTDemucs_6s 六轨能量" in page.locator(".report-grid").inner_text() and
+                  "独奏保护阈值 97%" in page.locator(".report-grid").inner_text() and
                   page.locator("[data-action='rerun-with-piano']").count() == 1,
-                  "report shows the de-drum threshold and a rerun-with-piano entry")
+                  "report shows six-stem energy, purity threshold and a rerun-with-piano entry")
             clear_toasts(page)
             page.wait_for_timeout(80)
             page.screenshot(path=str(OUT / "53-guitar-transcription-report.png"))

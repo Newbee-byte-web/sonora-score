@@ -23,11 +23,11 @@ import engine_status
 CHECKUP_SCHEMA_VERSION = 1
 MIN_FREE_DISK_BYTES = 2 * 1024 ** 3
 PYTHON_REQUIREMENT = "3.12.x"
-AUTO_WEIGHTS = {"beat_this_weights", "hdemucs_weights"}
+AUTO_WEIGHTS = {"beat_this_weights", "demucs6s_weights"}
 
 _WEIGHT_FIXES = {
     "beat_this_weights": "可在转谱引擎页点“一键补全”，或首次转谱会自动下载 Beat This! 节拍权重（约 77 MB）。保持联网，下载后点“重新体检”。",
-    "hdemucs_weights": "可在转谱引擎页点“一键补全”，或首次使用吉他模式会自动下载 HDEMUCS 声部分离权重（约 319 MB）。保持联网，下载后点“重新体检”。",
+    "demucs6s_weights": "可在转谱引擎页点“一键补全”自动下载 HTDemucs_6s 吉他六轨分离权重（约 52.3 MB；六轨中仅 guitar 轨进入谱面）。保持联网，下载后点“重新体检”。",
     "transkun_weights": "Transkun 2 权重文件不完整。关闭服务后双击项目根目录的 安装Sonora.cmd 修复依赖。",
     "basic_pitch_weights": "Basic Pitch ONNX 模型文件不完整。关闭服务后双击项目根目录的 安装Sonora.cmd 修复依赖。",
 }
