@@ -49,6 +49,14 @@ WEIGHT_INFO = {
         # Plain FP32 ONNX export derived from the official GuitarSet-finetuned
         # checkpoint.  The release asset is not bundled in the source ZIP.
         "urls": [
+            # Public release-asset API URL first: with Accept octet-stream it
+            # redirects to the GitHub CDN and was fastest/reliable in a local
+            # live probe. Mirrors are transport only; the same SHA256 below is
+            # enforced for whichever URL succeeds. Direct GitHub can be slow or
+            # unreachable on some networks (the first live one-URL repair timed
+            # out); keep it and the mirrors as fallbacks.
+            "https://api.github.com/repos/Newbee-byte-web/sonora-score/releases/assets/920576395",
+            "https://ghproxy.net/https://github.com/Newbee-byte-web/sonora-score/releases/download/v1.7.0/synthtab_guitarset_fp32.onnx",
             "https://github.com/Newbee-byte-web/sonora-score/releases/download/v1.7.0/synthtab_guitarset_fp32.onnx",
         ],
         "bytes": 52_567_478,
@@ -231,7 +239,8 @@ class EngineRepairManager:
             if existing == expected:
                 break
             before = existing
-            headers = {"User-Agent": "Sonora-local-repair/1"}
+            headers = {"User-Agent": "Sonora-local-repair/1",
+                       "Accept": "application/octet-stream"}
             if existing:
                 headers["Range"] = f"bytes={existing}-"
             session = self.session_factory()

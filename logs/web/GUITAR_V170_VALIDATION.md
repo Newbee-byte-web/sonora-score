@@ -146,6 +146,14 @@ guitar recording with vocals/drums is still a mixed input and goes to fallback.
 - Final ZIP extracted into a fresh QA-only directory with fresh DB on port8882:
   portability **30/30**, workbench **83/83** with a real pure-guitar job, guitar
   page **34/34** as above. Logs: root `release_v170_*.log` (copied from package).
+- **Real one-click repair from the published Release:** in a temporary hub
+  pre-filled only with the other weights, the SynthTab weight was missing and
+  the manager downloaded all **52,567,478 B** in **137.4 s** (network-dependent;
+  no progress guarantee), SHA256 matched `52a81db…b308ae`, and guitar became
+  ready. The first single-URL live probe hit `github.com` connect timeouts; the
+  shipped URL list now starts with the public release-asset API/CDN endpoint
+  (`Accept: application/octet-stream`) with SHA-checked mirror/direct fallbacks.
+  Test evidence: `guitar_v170_real_synthtab_repair_result.json` (author-local).
 - Other engine/repair/cache UI suites updated for the new fifth weight and pass
   (see final publication log). Public ZIP extraction rerun is recorded there.
 
