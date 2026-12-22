@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "source": "one openly licensed GuitarSet track (05_Jazz1-130-D_solo_mic), local validation only; audio/annotation are not published in this repo",
+  "tuning": [
+    40,
+    45,
+    50,
+    55,
+    59,
+    64
+  ],
+  "gtNotes": 58,
+  "predictedNotes": 60,
+  "parameters": {
+    "onsetThreshold": 0.7,
+    "frameThreshold": 0.4,
+    "minimumNoteMs": 58.0,
+    "minimumConfidence": 0.55
+  },
+  "pitchMirEval": {
+    "onsetToleranceSec": 0.05,
+    "pitchToleranceSemitones": 0.5,
+    "offsetRatio": null,
+    "precision": 0.9,
+    "recall": 0.931,
+    "f1": 0.9153,
+    "matchedNotes": 54
+  },
+  "stringFretAmongMatched": {
+    "exact": 41,
+    "matched": 54,
+    "accuracy": 0.7593,
+    "meanAbsFretError": 1.13
+  },
+  "rawTabSamplerDefaultSameNotes": {
+    "exact": 4,
+    "meanAbsFretError": 6.04
+  },
+  "tuningNote": "Sonora acoustic preset was selected on this same one track, so string/fret accuracy is not an independent held-out result. Pitch result uses default guitar thresholds from the same pipeline; not a general accuracy guarantee.",
+  "audioSha256": "957fd5a4a98c8b9f804b44a664e521dd6268c4e892cce1a0eeb5364dec52afa9",
+  "jamsSha256": "a29056c9fb0e6b4bee228cc6f17480e93750a54f375cbcc87edd4bef7b8e5c30"
+}

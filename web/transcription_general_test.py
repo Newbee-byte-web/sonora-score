@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Fast regression checks for the general-transcription robustness fixes.
+"""Fast regression checks for the general transcription and guitar mode validation fixes.
 
 No model inference: builds a synthetic short-clip folder, runs build_structure.py
 twice (irregular and regular Beat This! beat positions), checks the 4/4 fallback
@@ -75,7 +75,7 @@ def main() -> int:
         rejected_id = f"test_invalid_mode_{nonce}"
         try:
             transcribe_job.transcribe_new_audio(ROOT / "logs" / "web" / "Bridge E2E 15s.wav",
-                                                score_id=rejected_id, mode="guitar")
+                                                score_id=rejected_id, mode="kazoo")
         except transcribe_job.JobError as exc:
             rejected = "不支持的转谱模式" in str(exc)
         check(rejected and not (ROOT / "曲目" / rejected_id).exists(),

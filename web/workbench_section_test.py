@@ -4,7 +4,7 @@
 Covers: equal-height alignment of the three top blocks, the recent-score
 strip (playable bundled original demo on the left + latest generated score on the
 right), real audio playback/progress/notes, navigation cleanup, the new
-transcription-mode picker, a real general-mode job on a 15s clip with a
+transcription-mode picker, a real guitar-mode job on a 15s clip with a
 Chinese title, mobile layout and reduced-motion behavior.
 
 Run against an isolated server:
@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "logs" / "web"
 BASE = os.environ.get("SONORA_BASE", "http://127.0.0.1:8765/web/").rstrip("/") + "/"
 API = BASE.rsplit("/web/", 1)[0]
-CLIP = OUT / "Bridge E2E 15s.wav"
+CLIP = OUT / "GuitarSet_05_Jazz1_solo_probe.wav"
 
 if str(ROOT / "web") not in sys.path:
     sys.path.insert(0, str(ROOT / "web"))
@@ -75,7 +75,7 @@ def main() -> int:
     password = "WorkbenchSection123"
     seed_id = f"web_workbench_seed_{nonce}"
     seed_title = "上一张生成谱 " + nonce[-5:]
-    job_title = "中文歌名 · 通用转谱 " + nonce[-5:]
+    job_title = "中文歌名 · 吉他六线谱 " + nonce[-5:]
 
     api = Client(API)
     status, body, _ = api.request("/api/auth/register", {
@@ -195,18 +195,18 @@ def main() -> int:
         page.wait_for_function("document.body.dataset.route === '/app'", timeout=5000)
         page.wait_for_timeout(500)
 
-        # ---- mode picker: piano default, general persists across reload ----
+        # ---- mode picker: piano default, guitar persists across reload ----
         check(page.locator("input[name='transcriptionModeInput']:checked").get_attribute("value") == "piano",
               "piano-only mode is the default transcription choice")
         check("纯钢琴" in page.locator(".mode-hint").inner_text(), "default mode explains when to use Transkun")
-        page.locator(".mode-option").filter(has_text="多乐器 / 混合音乐").click()
+        page.locator(".mode-option").filter(has_text="转吉他谱").click()
         page.wait_for_function(
-            "document.querySelector(\"input[name='transcriptionModeInput'][value='general']\").checked",
+            "document.querySelector(\"input[name='transcriptionModeInput'][value='guitar']\").checked",
             timeout=5000,
         )
         chosen_mode = page.evaluate("JSON.parse(localStorage.getItem('sonora.app.v1')).transcriptionMode")
-        check(chosen_mode == "general", "choosing general mode persists in local state")
-        check("鼓点" in page.locator(".mode-hint").inner_text(), "general mode explains the drum-separation pass")
+        check(chosen_mode == "guitar", "choosing guitar mode persists in local state")
+        check("六弦与品位" in page.locator(".mode-hint").inner_text(), "guitar mode explains six-string fret assignment")
 
         # Connection state is normally obtained on the connect page (covered by
         # smoke_test.py).  This isolated acceptance test seeds the equivalent
@@ -222,10 +222,10 @@ def main() -> int:
         page.wait_for_timeout(700)
         clear_toasts(page)
         check("ONLINE" in page.locator(".sidebar-stack").inner_text(), "workbench reflects the connected local model")
-        check(page.locator("input[name='transcriptionModeInput']:checked").get_attribute("value") == "general",
-              "general mode remains selected after reload")
+        check(page.locator("input[name='transcriptionModeInput']:checked").get_attribute("value") == "guitar",
+              "guitar mode remains selected after reload")
 
-        # ---- real general-mode job through the UI, Chinese title included ----
+        # ---- real guitar-mode job through the UI, Chinese title included ----
         page.locator("#fileInput").set_input_files(str(CLIP))
         page.wait_for_selector(".file-view", timeout=25000)
         page.wait_for_selector("#jobTitleInput", timeout=10000)
@@ -233,46 +233,46 @@ def main() -> int:
         check(page.locator(".file-name strong").inner_text() == CLIP.name, "chosen clip appears in the upload panel")
         page.locator("[data-action='start-transcribe']").click()
         page.wait_for_selector("#jobView", timeout=15000)
-        check("去鼓 + Basic Pitch" in page.locator("#jobSteps").inner_text() and
+        check("吉他聚焦声部 + 音高/弦品" in page.locator("#jobSteps").inner_text() and
               "Transkun 识别钢琴" not in page.locator("#jobSteps").inner_text(),
-              "job progress uses the general-mode listening label")
+              "job progress uses the guitar-mode listening label")
         page.wait_for_function(
             "() => { const s = JSON.parse(localStorage.getItem('sonora.app.v1')); return !!(s.activeJob && s.activeJob.jobId); }",
             timeout=20000,
         )
         active = page.evaluate("JSON.parse(localStorage.getItem('sonora.app.v1')).activeJob")
-        check(active.get("transcriptionMode") == "general", "the submitted active job records general mode")
+        check(active.get("transcriptionMode") == "guitar", "the submitted active job records guitar mode")
         page.wait_for_function(
             "() => document.body.dataset.route === '/library' || !!document.querySelector('#jobView.is-error')",
             timeout=300000,
         )
         if page.locator("#jobView.is-error").count():
-            print("WORKBENCH GENERAL JOB ERROR:", page.locator("#jobView").inner_text()[:1200])
-            check(False, "real general-mode job with a Chinese title completes through the UI")
+            print("WORKBENCH GUITAR JOB ERROR:", page.locator("#jobView").inner_text()[:1200])
+            check(False, "real guitar-mode job with a Chinese title completes through the UI")
         else:
-            check(True, "real general-mode job with a Chinese title completes through the UI")
+            check(True, "real guitar-mode job with a Chinese title completes through the UI")
             status, job, _ = api.request("/api/v1/jobs/" + active["jobId"])
             check(status == 200 and job.get("status") == "ready" and
-                  job.get("transcriptionMode") == "general",
-                  "server job is ready with transcriptionMode=general")
+                  job.get("transcriptionMode") == "guitar",
+                  "server job is ready with transcriptionMode=guitar")
             result = (job or {}).get("result") or {}
-            check(result.get("transcriptionMode") == "general" and result.get("noteCount", 0) > 0,
-                  "general-mode result reports real notes and its mode")
-            check("drumEnergyShare" in (result.get("general") or {}),
+            check(result.get("transcriptionMode") == "guitar" and result.get("noteCount", 0) > 0,
+                  "guitar-mode result reports real notes and its mode")
+            check("drumEnergyShare" in (result.get("guitar") or {}),
                   "result records HDEMUCS source-separation stats")
             report = result.get("report") or {}
             report_audio = report.get("inputAudio") or {}
-            check(report.get("schemaVersion") == 1 and report.get("mode") == "general" and
-                  report.get("experimental") is True,
-                  "general result includes a structured experimental report")
-            check(report.get("engine") == "HDEMUCS + Basic Pitch ONNX" and
-                  report.get("modeLabel") == "多乐器 / 混合音乐（实验）",
-                  "report names the actual general engine and mode label")
+            check(report.get("schemaVersion") == 1 and report.get("mode") == "guitar" and
+                  report.get("experimental") is False,
+                  "guitar result includes a structured experimental report")
+            check(report.get("engine") == "HDEMUCS other-stem + Guitar-tuned Basic Pitch + TabSampler" and
+                  report.get("modeLabel") == "吉他六线谱",
+                  "report names the actual guitar engine and mode label")
             check(report.get("sourceFilename") == CLIP.name and report_audio.get("selected") in
-                  ("00_audio.wav", "30_general_mix.wav"),
+                  ("00_audio.wav", "30_guitar_focus.wav"),
                   "report records source filename and which audio was selected")
-            check(report_audio.get("drumSeparationUsed") == (result.get("general") or {}).get("drumSeparationUsed") and
-                  report_audio.get("drumEnergyShare") == (result.get("general") or {}).get("drumEnergyShare"),
+            check(report_audio.get("guitarFocusUsed") == (result.get("guitar") or {}).get("guitarFocusUsed") and
+                  report_audio.get("drumEnergyShare") == (result.get("guitar") or {}).get("drumEnergyShare"),
                   "report carries real drum-separation decision and energy share")
             check(isinstance(report.get("runtimeSeconds"), (int, float)) and report.get("runtimeSeconds", 0) > 0 and
                   isinstance(report.get("stageSeconds"), dict) and report.get("stageSeconds"),
@@ -284,32 +284,32 @@ def main() -> int:
                   isinstance(rhythm.get("warnings"), list) and isinstance(rhythm.get("timeSignatureSource"), str),
                   "report classifies rhythm state and keeps its raw source explanation")
             check(isinstance(report.get("limitations"), list) and len(report.get("limitations", [])) >= 2,
-                  "general report keeps fixed limitation reminders")
+                  "guitar report keeps fixed limitation reminders")
             score_id = result.get("scoreId", "")
             check(bool(score_id) and (ROOT / "dist" / "jobs" / f"{score_id}.html").is_file() and
                   (ROOT / "dist" / "jobs" / f"{score_id}.mid").is_file(),
-                  "general-mode job wrote its player page and downloadable MIDI")
+                  "guitar-mode job wrote its player page and downloadable MIDI")
             check((ROOT / "曲目" / score_id / "44_score_export.mid").is_file(),
-                  "general-mode Chinese-title score cleared the MIDI export stage")
+                  "guitar-mode Chinese-title score cleared the MIDI export stage")
             page.wait_for_function(
                 "(t) => [...document.querySelectorAll('.project-card h3')].some(h => h.textContent === t)",
                 arg=job_title, timeout=12000,
             )
             check(page.locator(".project-card").filter(has_text=job_title).count() == 1,
-                  "completed general-mode score appears in the library")
-            check("通用转谱" in page.locator(".project-card").filter(has_text=job_title).locator(".project-cover-label").inner_text(),
-                  "library card marks the score as 通用转谱")
+                  "completed guitar-mode score appears in the library")
+            check("吉他六线谱" in page.locator(".project-card").filter(has_text=job_title).locator(".project-cover-label").inner_text(),
+                  "library card marks the score as 吉他六线谱")
             report_button = page.locator(".project-card").filter(has_text=job_title).locator("[data-action='open-report']")
-            check(report_button.count() == 1, "completed general card exposes 查看转谱报告")
+            check(report_button.count() == 1, "completed guitar card exposes 查看转谱报告")
             report_button.click()
             page.wait_for_selector(".report-grid", timeout=5000)
             page.wait_for_timeout(150)
             check(page.locator(".modal").evaluate("e => e.scrollTop") == 0,
                   "report modal opens scrolled to its heading and warning, not to the actions at the bottom")
             check(page.locator(".report-head h2").inner_text() == "转谱报告" and
-                  "实验模式：输出的是钢琴缩谱初稿，不包含鼓谱。" in page.locator(".report-banner").inner_text(),
-                  "report modal shows the fixed general-mode and no-drum-score warning")
-            check("HDEMUCS + Basic Pitch ONNX" in page.locator(".report-grid").inner_text() and
+                  "吉他六线谱初稿：音高、节奏与弦/品均为本地模型推断，请对照原音频。" in page.locator(".report-banner").inner_text(),
+                  "report modal shows the fixed guitar-mode and no-drum-score warning")
+            check("HDEMUCS other-stem + Guitar-tuned Basic Pitch + TabSampler" in page.locator(".report-grid").inner_text() and
                   "总耗时" in page.locator(".report-grid").inner_text() and
                   page.locator(".report-grid .report-fact").count() == 10,
                   "report modal gathers mode, engine, audio, share, runtime and note facts")
@@ -318,12 +318,12 @@ def main() -> int:
             check(page.locator(".report-rhythm-state").inner_text() == state_expected and
                   page.locator(".report-warning-detail").count() == len(rhythm.get("warnings") or []),
                   "report rhythm section reflects regular vs approximate/fallback warnings")
-            check("去鼓阈值 0.5%" in page.locator(".report-grid").inner_text() and
+            check("鼓占比 · 阈值 0.5%" in page.locator(".report-grid").inner_text() and
                   page.locator("[data-action='rerun-with-piano']").count() == 1,
                   "report shows the de-drum threshold and a rerun-with-piano entry")
             clear_toasts(page)
             page.wait_for_timeout(80)
-            page.screenshot(path=str(OUT / "53-general-transcription-report.png"))
+            page.screenshot(path=str(OUT / "53-guitar-transcription-report.png"))
             page.keyboard.press("Escape")
             page.wait_for_timeout(200)
             page.locator("a.nav-link[href='#/app']").click()
@@ -331,9 +331,9 @@ def main() -> int:
             page.wait_for_timeout(500)
             check(page.locator(".recent-score-card h3").inner_text() == job_title,
                   "latest generated score becomes the right recent tile, newest first")
-            check(page.locator(".recent-score-card .project-cover-label").inner_text() == "通用转谱",
-                  "latest recent tile keeps the general-mode badge")
-            page.screenshot(path=str(OUT / "39-workbench-general-complete.png"), full_page=True)
+            check(page.locator(".recent-score-card .project-cover-label").inner_text() == "吉他六线谱",
+                  "latest recent tile keeps the guitar-mode badge")
+            page.screenshot(path=str(OUT / "39-workbench-guitar-complete.png"), full_page=True)
             # The recent completed card also exposes the report; rerun with the stored audio.
             check(page.locator(".recent-score-card [data-action='open-report']").count() == 1,
                   "latest completed score card also exposes the report")
@@ -355,7 +355,7 @@ def main() -> int:
             status, new_job, _ = api.request("/api/v1/jobs/" + new_job_id)
             check(status == 200 and new_job.get("transcriptionMode") == "piano" and
                   new_job.get("rerunOf") == active["jobId"],
-                  "rerun API created a distinct piano job from the completed general job")
+                  "rerun API created a distinct piano job from the completed guitar job")
             check(new_job.get("reusedAudio") == "00_audio.wav" and new_job.get("sourceFilename") == CLIP.name,
                   "piano rerun reuses the server-side WAV and preserves the source filename")
             page.screenshot(path=str(OUT / "54-piano-rerun-from-report.png"), full_page=True)
@@ -408,7 +408,7 @@ def main() -> int:
               "mobile transcription report has no horizontal overflow")
         check(mpage.locator("[data-action='rerun-with-piano']").is_visible(),
               "mobile report keeps the piano rerun entry reachable")
-        mpage.screenshot(path=str(OUT / "55-general-transcription-report-mobile.png"))
+        mpage.screenshot(path=str(OUT / "55-guitar-transcription-report-mobile.png"))
         mpage.keyboard.press("Escape")
         check(not merrors, f"no uncaught JavaScript errors on mobile ({len(merrors)})")
         mctx.close()

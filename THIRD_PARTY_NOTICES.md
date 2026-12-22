@@ -9,6 +9,12 @@ Sonora 的原创源代码与界面不包含下列组件的源代码；运行时�
 - Source: <https://github.com/Tonejs/audio/tree/master/salamander> (commit `869b6f8d9cddb47d966238c012041480b1ce517a`)
 - Files: `assets/piano/salamander/*.mp3` (30 root samples, single velocity layer) + `manifest.json` + original upstream README
 
+## Vendored source — TabSampler guitar fingering decoder
+
+- **TabSampler** — Copyright (c) 2026 Ege Ayhan, **MIT License**; source: <https://github.com/Afillex/TabSampler>
+- Files: `tools/tabsampler/**` (upstream `src/tabsampler` Python snapshot; full license in `tools/tabsampler/LICENSE`, provenance in `tools/tabsampler/SONORA_PROVENANCE.md`).
+- Local change: `tools/tabsampler/decoder_acoustic.yaml` is a Sonora acoustic-guitar preset derived from upstream `configs/decoder_clean.yaml` (stronger mid-neck/low-region weights). The code performs probabilistic candidate scoring, Viterbi/forward-backward decoding and emits recommended string/fret alternatives. It is not an audio model; no TabSampler audio or dataset is included. Position scores are an uncalibrated ranking after our preset change.
+
 ## Python packages used at runtime
 
 Most of these are installed with `requirements.lock.txt`; the project should be used with the license files shipped in their respective distributions.

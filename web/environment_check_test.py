@@ -82,8 +82,8 @@ def main() -> int:
     # ---- real checkup API ----
     response = requests.get(API + "/api/v1/checkup", timeout=20)
     live = response.json()
-    check(response.status_code == 200 and live.get("ok") is True and live.get("version") == "0.7.0",
-          "GET /api/v1/checkup returns 200 with service version 0.7.0")
+    check(response.status_code == 200 and live.get("ok") is True and live.get("version") == "0.8.0",
+          "GET /api/v1/checkup returns 200 with service version 0.8.0")
     check(live.get("summary", {}).get("status") == "ready" and
           live.get("summary", {}).get("readyModes") == 2 and live.get("summary", {}).get("blocking") == 0,
           "real environment is ready in both modes")
@@ -100,24 +100,24 @@ def main() -> int:
     check(live.get("cache", {}).get("cachedCount") == 4 and
           live.get("cache", {}).get("totalBytes") == 472394818,
           "model cache is read-only detected (4 files, 450.5 MB)")
-    check(any(mode.get("id") == "general" and len(mode.get("requirements", [])) == 11 for mode in live.get("modes", [])),
+    check(any(mode.get("id") == "guitar" and len(mode.get("requirements", [])) == 11 for mode in live.get("modes", [])),
           "both mode requirement inventories are returned")
     live_blob = json.dumps(live, ensure_ascii=False)
     check(str(ROOT) not in live_blob and "C:\\Users" not in live_blob and "E:\\" not in live_blob,
           "checkup API does not leak absolute paths")
     health = requests.get(API + "/api/v1/health", timeout=20).json()
-    check(health.get("version") == "0.7.0" and "environment_checkup" in health.get("features", []) and
+    check(health.get("version") == "0.8.0" and "environment_checkup" in health.get("features", []) and
           "engine_repair" in health.get("features", []),
-          "health advertises version 0.7.0 plus environment_checkup and engine_repair")
+          "health advertises version 0.8.0 plus environment_checkup and engine_repair")
 
     # ---- pure built-in cases: blocked, warning-only, and text output ----
     _, missing = make_missing_snapshot("blocked")
     check(missing["summary"]["status"] == "blocked" and missing["summary"]["blocking"] == 1,
           "missing ONNX package is classified as a blocking problem once")
-    gen = next(mode for mode in missing["modes"] if mode["id"] == "general")
+    gen = next(mode for mode in missing["modes"] if mode["id"] == "guitar")
     missing_reqs = {req["id"]: req for req in gen["requirements"] if not req["ready"]}
     check(gen["ready"] is False and "onnxruntime" in missing_reqs and "hdemucs_weights" in missing_reqs,
-          "the affected general mode lists missing package and weight requirements")
+          "the affected guitar mode lists missing package and weight requirements")
     check("安装Sonora.cmd" in missing_reqs["onnxruntime"].get("fix", "") and
           "自动下载" in missing_reqs["hdemucs_weights"].get("fix", "") and
           "319 MB" in missing_reqs["hdemucs_weights"].get("fix", ""),
@@ -126,7 +126,7 @@ def main() -> int:
           any("安装Sonora.cmd" in item for item in missing["recommendations"]) and
           any("HDEMUCS" in item for item in missing["recommendations"]),
           "recommendations aggregate the two next steps without duplicate package text")
-    check(missing["cache"]["cachedCount"] == 3 and "HDEMUCS 去鼓权重" in
+    check(missing["cache"]["cachedCount"] == 3 and "HDEMUCS 声部分离权重" in
           next(item["label"] for item in missing["cache"]["items"] if not item["present"]),
           "cache list reflects the missing HDEMUCS weight")
     text = environment_check.format_checkup_text(missing)
@@ -138,8 +138,8 @@ def main() -> int:
     check(attention["summary"]["status"] == "attention" and attention["summary"]["blocking"] == 0 and
           attention["summary"]["warnings"] == 1,
           "missing auto-download weight alone is an attention reminder, not a blocker")
-    check("首次使用通用模式" in attention["recommendations"][0],
-          "attention recommendation explains that the first general run downloads the weight")
+    check("首次使用吉他模式" in attention["recommendations"][0],
+          "attention recommendation explains that the first guitar run downloads the weight")
 
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", headless=True)
@@ -221,18 +221,18 @@ def main() -> int:
         bpage.wait_for_selector('.checkup-result[data-checkup-status="blocked"]', timeout=10000)
         bpage.wait_for_timeout(200)
         check(bpage.locator(".checkup-summary h2").inner_text() == "还缺运行组件，先按提示修复" and
-              bpage.locator(".checkup-mode[data-checkup-mode='general'].is-missing").count() == 1 and
+              bpage.locator(".checkup-mode[data-checkup-mode='guitar'].is-missing").count() == 1 and
               bpage.locator(".checkup-mode[data-checkup-mode='piano'].is-ok").count() == 1,
               "blocked state names the affected mode while keeping the ready mode")
-        general_details = bpage.locator(".checkup-mode[data-checkup-mode='general'] .checkup-requirements")
-        check(general_details.get_attribute("open") is not None and
-              general_details.locator("li.is-missing").count() == 2 and
-              "ONNX Runtime" in general_details.inner_text() and
-              "安装Sonora.cmd" in general_details.inner_text(),
-              "blocked general requirements auto-open and show the package fix")
-        check("HDEMUCS 去鼓权重" in general_details.inner_text() and
-              "319 MB" in general_details.inner_text() and
-              "首次使用通用模式" in general_details.inner_text(),
+        guitar_details = bpage.locator(".checkup-mode[data-checkup-mode='guitar'] .checkup-requirements")
+        check(guitar_details.get_attribute("open") is not None and
+              guitar_details.locator("li.is-missing").count() == 2 and
+              "ONNX Runtime" in guitar_details.inner_text() and
+              "安装Sonora.cmd" in guitar_details.inner_text(),
+              "blocked guitar requirements auto-open and show the package fix")
+        check("HDEMUCS 声部分离权重" in guitar_details.inner_text() and
+              "319 MB" in guitar_details.inner_text() and
+              "首次使用吉他模式" in guitar_details.inner_text(),
               "missing weight row explains the auto-download path and size")
         check(bpage.locator(".checkup-next-list li").count() == 2 and
               any("安装Sonora.cmd" in t for t in bpage.locator(".checkup-next-list li").all_inner_texts()) and

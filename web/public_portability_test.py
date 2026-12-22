@@ -43,8 +43,8 @@ def main() -> int:
     except Exception as exc:
         print("health request failed:", exc)
         return 2
-    check(health.get("version") == "0.7.0" and health.get("ok") is True,
-          "repaired service reports ok and version 0.7.0")
+    check(health.get("version") == "0.8.0" and health.get("ok") is True,
+          "repaired service reports ok and version 0.8.0")
     check("engine_repair" in health.get("features", []) and
           "environment_checkup" in health.get("features", []),
           "health advertises engine_repair and environment_checkup")
@@ -165,7 +165,7 @@ def main() -> int:
                     r.get("ready") for r in mode.get("requirements", []))
                 mode["missing"] = [] if mode["ready"] else (
                     ["Beat This! 节拍权重"] if mode.get("id") == "piano" else
-                    ["HDEMUCS 去鼓权重", "Beat This! 节拍权重"])
+                    ["HDEMUCS 声部分离权重", "Beat This! 节拍权重"])
             for item in data.get("engineCache", {}).get("items", []):
                 if item.get("id") in ("beat_this_weights", "hdemucs_weights"):
                     item["present"] = bool(repaired)
@@ -178,7 +178,7 @@ def main() -> int:
 
         target_list = [
             {"id": "beat_this_weights", "label": "Beat This! 节拍权重", "bytes": 81058141},
-            {"id": "hdemucs_weights", "label": "HDEMUCS 去鼓权重", "bytes": 334697255},
+            {"id": "hdemucs_weights", "label": "HDEMUCS 声部分离权重", "bytes": 334697255},
         ]
         total = sum(x["bytes"] for x in target_list)
         repair = {
@@ -231,7 +231,7 @@ def main() -> int:
         banner = page.locator("#engineRepair").inner_text()
         check("可一键补全" in banner and "一键补全 2 项权重" in banner,
               "missing weights show a prominent one-click repair action")
-        check("Beat This! 节拍权重" in banner and "HDEMUCS 去鼓权重" in banner and
+        check("Beat This! 节拍权重" in banner and "HDEMUCS 声部分离权重" in banner and
               "77.3 MB" in banner and "319.2 MB" in banner,
               "repair banner names both missing weights and their total size")
         page.screenshot(path=str(OUT / "80-public-fixed-missing-weights.png"), full_page=True)

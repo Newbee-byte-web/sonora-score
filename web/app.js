@@ -81,7 +81,7 @@
   const PROVIDERS = {
     'local-bridge': {
       title: 'Sonora 本地转谱服务', short: '本地转谱', badge: '推荐',
-      desc: '连接本机运行的 Sonora 转谱服务：同一连接下使用钢琴独奏或多乐器 / 混合音乐模式。',
+      desc: '连接本机运行的 Sonora 转谱服务：同一连接下使用钢琴独奏或吉他六线谱模式。',
       baseUrl: 'http://127.0.0.1:8765', model: 'transkun-2+beat-this'
     },
     custom: {
@@ -96,10 +96,10 @@
       description: 'Transkun 2 识别钢琴音符，Beat This! 估计节拍；保留踏板与钢琴细节，量化到五线谱、卷帘与 MIDI。',
       bestFor: '清晰的钢琴独奏录音'
     },
-    general: {
-      index: '02', name: '多乐器 / 混合音乐（实验）', badge: '实验 · 多乐器', engine: 'HDEMUCS + Basic Pitch ONNX',
-      description: 'HDEMUCS 先分离鼓点，再由 Basic Pitch ONNX 做乐器无关的音高识别；输出钢琴缩谱初稿。',
-      bestFor: '人声、吉他、弦乐、乐队等非钢琴音频'
+    guitar: {
+      index: '02', name: '吉他六线谱', badge: '吉他 · 弦品对应', engine: 'HDEMUCS other 声部 + Guitar-tuned Basic Pitch ONNX + TabSampler 指法解码',
+      description: '独奏保留原始音频；混合录音聚焦 HDEMUCS other 声部。Basic Pitch 用吉他高精度阈值，TabSampler 推断六弦品位，出吉他卷帘、吉他五线谱和吉他简谱。',
+      bestFor: '清晰的原声/电吉他独奏，或以吉他为主的伴奏录音'
     }
   };
 
@@ -128,7 +128,15 @@
     if (!Array.isArray(state.drafts)) state.drafts = [];
     if (!('connection' in state)) state.connection = null;
     if (!('activeJob' in state)) state.activeJob = null;
-    if (!['piano', 'general'].includes(state.transcriptionMode)) state.transcriptionMode = 'piano';
+    if (state.transcriptionMode === 'general') state.transcriptionMode = 'guitar';
+    if (!['piano', 'guitar'].includes(state.transcriptionMode)) state.transcriptionMode = 'piano';
+    if (state.connection && Array.isArray(state.connection.modes) &&
+        state.connection.modes.some(m => m && m.id === 'general')) {
+      state.connection.status = 'saved';
+      state.connection.modes = [];
+      delete state.connection.engineCache;
+      delete state.connection.engineProbe;
+    }
     if (state.sessionEmail && !state.accounts.some(a => a.email === state.sessionEmail)) state.sessionEmail = null;
     for (const account of state.accounts) delete account.passwordHash;
     state.version = 2;
@@ -565,7 +573,7 @@
   }
 
   function selectedTranscriptionMode() {
-    return state.transcriptionMode === 'general' ? 'general' : 'piano';
+    return state.transcriptionMode === 'guitar' ? 'guitar' : 'piano';
   }
 
   function transcriptionModePickerHtml() {
@@ -576,9 +584,9 @@
     </label>`;
     return `<div class="mode-picker" role="group" aria-labelledby="modePickerLabel">
       <div class="mode-picker-head"><span id="modePickerLabel">选择转谱模式</span><small>选对类型，转得更准</small></div>
-      <div class="mode-options">${option('piano', '钢琴独奏', 'Transkun 2 · 更精细')}${option('general', '多乐器 / 混合音乐', 'Basic Pitch · 实验')}</div>
-      <p class="mode-hint">${mode === 'general'
-        ? '适合人声、吉他、弦乐与乐队录音：先分离鼓点，再把有音高的声部转成钢琴缩谱初稿，耗时更长。'
+      <div class="mode-options">${option('piano', '钢琴独奏', 'Transkun 2 · 更精细')}${option('guitar', '转吉他谱', '六线谱 · 弦与品')}</div>
+      <p class="mode-hint">${mode === 'guitar'
+        ? '适合以吉他为主的独奏或伴奏录音：Guitar-tuned Basic Pitch 高置信度识别音高，TabSampler 推断六弦与品位，出六线谱卷帘、吉他五线谱与吉他简谱。标准调弦、无变调夹。'
         : '适合纯钢琴录音：保留踏板延音与更细的演奏细节。'}</p>
     </div>`;
   }
@@ -599,13 +607,15 @@
     const project = visibleProjects(currentAccount()).find(p => p.id === projectId);
     const report = project && project.report;
     if (!project || !report) { toast('这份谱没有保存转谱报告（可能是旧版本生成的）。', 'error'); return; }
-    const general = report.mode === 'general' || report.experimental === true;
+    const general = report.mode === 'general' || report.mode === 'guitar' || report.experimental === true;
+    const guitarMode = report.mode === 'guitar';
     const audio = report.inputAudio && typeof report.inputAudio === 'object' ? report.inputAudio : {};
     const rhythm = report.rhythm && typeof report.rhythm === 'object' ? report.rhythm : {};
     const warnings = Array.isArray(rhythm.warnings) ? rhythm.warnings.filter(w => w && w.title) : [];
     const limitations = Array.isArray(report.limitations) ? report.limitations.filter(Boolean) : [];
-    const drumUsed = audio.drumSeparationUsed === true;
+    const drumUsed = audio.guitarFocusUsed === true || audio.drumSeparationUsed === true;
     const hasDrumShare = Number.isFinite(Number(audio.drumEnergyShare));
+    const hasOtherShare = Number.isFinite(Number(audio.otherEnergyShare));
     const usedFallback = rhythm.usedFallback4 === true;
     const rhythmClass = rhythm.isRegular === true ? 'is-ok' : warnings.length ? 'is-warn' : 'is-muted';
     const rhythmTitle = warnings[0]?.title || (rhythm.isRegular === true ? '拍位规律' : '没有拍位说明');
@@ -613,23 +623,26 @@
       ? warnings.map(w => `<p class="report-warning-detail">${esc(w.detail || '')}</p>`).join('')
       : '<p class="report-ok-line">Beat This! 的拍位标签按固定顺序重复，本次没有触发不规则拍位回退。</p>';
     const stageLabels = {
-      copy: '保存音频', preprocess: '预处理', separate: 'HDEMUCS 去鼓', general: 'Basic Pitch 识别',
-      transkun: 'Transkun 2 识别', notes: '音符与踏板提取', beat: 'Beat This! 节拍', structure: '拍号与小节',
-      score: '量化谱面', roll: '构建卷帘', staff: '绘制五线谱', midi: '导出 MIDI', page: '构建跟弹页'
+      copy: '保存音频', preprocess: '预处理', separate: guitarMode ? 'HDEMUCS 吉他聚焦声部' : 'HDEMUCS 去鼓',
+      general: 'Basic Pitch 识别', guitar: '吉他音高 + 弦品解码', transkun: 'Transkun 2 识别',
+      notes: '音符与踏板提取', beat: 'Beat This! 节拍', structure: '拍号与小节',
+      score: '量化谱面', roll: '构建卷帘', staff: '绘制吉他五线谱', midi: '导出 MIDI', page: '构建跟弹页'
     };
     const stages = report.stageSeconds && typeof report.stageSeconds === 'object'
       ? Object.entries(report.stageSeconds).filter(([, sec]) => Number.isFinite(Number(sec))) : [];
     const stagesHtml = stages.length
       ? `<details class="report-stages"><summary><span>各阶段耗时</span><b>${stages.length} 个阶段</b></summary><ul>${stages.map(([key, sec]) => `<li><span>${esc(stageLabels[key] || key)}</span><b>${esc(formatDurationWords(Number(sec)))}</b></li>`).join('')}</ul></details>`
       : '';
-    const energyNames = { drums: '鼓', bass: '贝斯', other: '其它和声', vocals: '人声' };
+    const energyNames = { drums: '鼓', bass: '贝斯', other: guitarMode ? 'other 声部（通常为吉他）' : '其它和声', vocals: '人声' };
     const energyRows = audio.sourceEnergyShare && typeof audio.sourceEnergyShare === 'object'
       ? Object.entries(audio.sourceEnergyShare).filter(([, v]) => Number.isFinite(Number(v))).map(([key, v]) => `<li><span>${esc(energyNames[key] || key)}</span><b>${esc(formatShare(v))}</b></li>`).join('')
       : '';
     const energyHtml = energyRows
       ? `<details class="report-energy"><summary><span>查看 HDEMUCS 声源能量估计</span></summary><ul>${energyRows}</ul><p>以上为模型对源音频的能量估计，不是音准或记谱准确率。</p></details>`
       : '';
-    const drumLabel = general ? (drumUsed ? '已用去鼓混音' : '未去鼓 · 使用原音频') : '不适用（钢琴独奏）';
+    const drumLabel = guitarMode
+      ? (drumUsed ? '已用 HDEMUCS other 声部聚焦吉他' : '以吉他为主 · 保留原始音频')
+      : general ? (drumUsed ? '已用去鼓混音' : '未去鼓 · 使用原音频') : '不适用（钢琴独奏）';
     const runtime = Number(report.runtimeSeconds);
     const totalSeconds = Number.isFinite(runtime) ? runtime : stages.reduce((sum, [, sec]) => sum + Number(sec), 0);
     const thresholdShare = Number.isFinite(Number(audio.drumSeparationThreshold)) ? formatShare(Number(audio.drumSeparationThreshold)) : '0.5%';
@@ -638,8 +651,8 @@
     if (project.link) actions.push(`<a class="btn" href="${esc(project.link)}" target="_blank" rel="noopener">打开跟弹页 ${icon('outer')}</a>`);
     actions.push(`<button class="btn ghost" type="button" data-action="close-modal">关闭</button>`);
     openModal(`<div class="modal-head report-head"><div><span class="eyebrow">TRANSCRIPTION REPORT</span><h2 data-modal-autofocus tabindex="-1">转谱报告</h2><p class="report-project-title">${esc(project.title)}</p></div></div>
-      <div class="report-summary"><span class="tag ${general ? 'report-tag-experimental' : 'good'}">${general ? '通用转谱 · 实验模式' : '钢琴独奏'}</span><span class="tag">${esc(report.modeLabel || (general ? '多乐器 / 混合音乐（实验）' : '钢琴独奏'))}</span></div>
-      <div class="report-banner ${general ? 'is-experimental' : ''}"><strong>${general ? '实验模式：输出的是钢琴缩谱初稿，不包含鼓谱。' : '钢琴独奏自动初稿。'}</strong>${limitations.length ? `<ul class="report-limits">${limitations.map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : ''}</div>
+      <div class="report-summary"><span class="tag ${guitarMode ? 'good' : general ? 'report-tag-experimental' : 'good'}">${guitarMode ? '吉他六线谱 · 弦品对应' : general ? '通用转谱 · 实验模式' : '钢琴独奏'}</span><span class="tag">${esc(report.modeLabel || (guitarMode ? '吉他六线谱' : general ? '多乐器 / 混合音乐（实验）' : '钢琴独奏'))}</span></div>
+      <div class="report-banner ${general && !guitarMode ? 'is-experimental' : ''}"><strong>${guitarMode ? '吉他六线谱初稿：音高、节奏与弦/品均为本地模型推断，请对照原音频。' : general ? '实验模式：输出的是钢琴缩谱初稿，不包含鼓谱。' : '钢琴独奏自动初稿。'}</strong>${limitations.length ? `<ul class="report-limits">${limitations.map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : ''}</div>
       <section class="report-rhythm ${rhythmClass}">
         <div class="report-rhythm-head"><div><span class="eyebrow">RHYTHM CHECK</span><h3>节奏与拍号</h3></div><span class="report-rhythm-state">${esc(rhythmTitle)}</span></div>
         <p class="report-meter">${esc(rhythm.timeSignature || '—')}${usedFallback ? ' · 近似 4/4 网格' : ''}${rhythm.sourceModel ? ' · ' + esc(rhythm.sourceModel) : ''}</p>
@@ -648,12 +661,12 @@
         ${rhythm.timeSignatureSource ? `<details class="report-tech"><summary><span>查看拍号判断的原始说明</span></summary><p>${esc(rhythm.timeSignatureSource)}</p></details>` : ''}
       </section>
       <div class="report-grid">
-        <div class="report-fact"><span>转谱模式</span><b>${esc(report.modeLabel || (general ? '多乐器 / 混合音乐（实验）' : '钢琴独奏'))}</b></div>
+        <div class="report-fact"><span>转谱模式</span><b>${esc(report.modeLabel || (guitarMode ? '吉他六线谱' : general ? '多乐器 / 混合音乐（实验）' : '钢琴独奏'))}</b></div>
         <div class="report-fact"><span>引擎</span><b>${esc(report.engine || '—')}</b></div>
         <div class="report-fact report-fact-wide"><span>输入文件</span><b>${esc(report.sourceFilename || project.title || '—')}</b></div>
         <div class="report-fact report-fact-wide"><span>所选音频</span><b>${esc(audio.label || '—')}</b></div>
-        <div class="report-fact"><span>是否触发去鼓</span><b class="${general ? (drumUsed ? 'report-yes' : 'report-no') : ''}">${esc(drumLabel)}</b></div>
-        <div class="report-fact"><span>鼓能量占比</span><b>${general ? esc(hasDrumShare ? formatShare(audio.drumEnergyShare) : '—') : '不适用'}${general && hasDrumShare ? `<small>去鼓阈值 ${esc(thresholdShare)}</small>` : ''}</b></div>
+        <div class="report-fact"><span>${guitarMode ? '是否使用吉他聚焦声部' : '是否触发去鼓'}</span><b class="${general ? (drumUsed ? 'report-yes' : 'report-no') : ''}">${esc(drumLabel)}</b></div>
+        <div class="report-fact"><span>${guitarMode ? 'HDEMUCS 声源能量占比' : '鼓能量占比'}</span><b>${general ? esc(hasDrumShare ? formatShare(audio.drumEnergyShare) : '—') : '不适用'}${general && hasDrumShare ? `<small>鼓占比 · 阈值 ${esc(thresholdShare)}</small>` : ''}${guitarMode && hasOtherShare ? `<small>other 声部 ${esc(formatShare(audio.otherEnergyShare))}</small>` : ''}</b></div>
         <div class="report-fact"><span>总耗时</span><b>${esc(formatDurationWords(totalSeconds))}</b></div>
         <div class="report-fact"><span>识别音符 / 小节</span><b>${esc(String(report.noteCount ?? '—'))} 音 · ${esc(String(report.measureCount ?? '—'))} 小节</b></div>
         <div class="report-fact"><span>速度 / 调性</span><b>♩ ${esc(String(report.bpm ?? '—'))} · ${esc(report.key || '—')}</b></div>
@@ -685,18 +698,20 @@
     const percent = Math.max(0, Math.min(100, Math.round(Number(job.progress) || 0)));
     const statusText = isError ? '未完成' : isCancelled ? '已取消' : status === 'queued' ? '排队中' : status === 'preparing' ? '准备中' : '转谱中';
     const stageLabel = job.stageLabel || (isError ? '转谱失败' : isCancelled ? '已取消' : status === 'queued' ? '已排队，等待转谱槽位' : '正在准备音频');
-    const generalMode = job.transcriptionMode === 'general';
-    const steps = [['准备', '上传与解码'], ['听音', generalMode ? '去鼓 + Basic Pitch' : 'Transkun 识别钢琴'], ['小节', 'Beat This! 节拍与量化'], ['成谱', '谱面、五线谱与页面']];
+    const guitarMode = job.transcriptionMode === 'guitar';
+    const generalMode = guitarMode || job.transcriptionMode === 'general';
+    const steps = [['准备', '上传与解码'], ['听音', guitarMode ? '吉他聚焦声部 + 音高/弦品' : generalMode ? '去鼓 + Basic Pitch' : 'Transkun 识别钢琴'], ['小节', 'Beat This! 节拍与量化'], ['成谱', guitarMode ? '六线谱、吉他五线谱与页面' : '谱面、五线谱与页面']];
     const doneIndex = percent >= 100 ? 4 : percent >= 86 ? 3 : percent >= 62 ? 2 : percent >= 8 ? 1 : 0;
     const stepsHtml = steps.map(([label, note], i) => `<li class="${i < doneIndex ? 'done' : i === doneIndex && !isStopped ? 'active' : ''}" data-step="${i}"><b>${esc(label)}</b><span>${esc(note)}</span></li>`).join('');
     const failure = job.failure && typeof job.failure === 'object' ? job.failure : null;
     const stoppedMessage = isError
-      ? (failure?.title || (generalMode ? '通用转谱没有完成' : '这次转谱没有完成'))
+      ? (failure?.title || (guitarMode ? '吉他转谱没有完成' : generalMode ? '通用转谱没有完成' : '这次转谱没有完成'))
       : '本次转谱已取消';
     const stoppedDetail = isError ? (job.error || '未知错误，请查看最近转谱日志。') : '音频草稿仍然保留，可以再试一次。';
     const stoppedHint = isError
-      ? (failure?.hint || (generalMode
-        ? '先核对转谱引擎页的通用模式是否就绪，再查看最近转谱日志；也可以换一段 15–60 秒、音量更清楚的片段。'
+      ? (failure?.hint || (guitarMode
+        ? '先核对转谱引擎页的吉他六线谱模式是否就绪；用一段 15–60 秒、以吉他为主、音量清楚的录音再试。'
+        : generalMode ? '先核对转谱引擎页的通用模式是否就绪，再查看最近转谱日志；也可以换一段 15–60 秒、音量更清楚的片段。'
         : '可以先查看最近转谱日志，或换一段更清晰的录音再试。'))
       : '';
     const tryPiano = isError && generalMode && failure?.suggestedMode === 'piano';
@@ -710,7 +725,7 @@
       <div class="job-progress-track" role="progressbar" aria-label="转谱进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><div class="job-progress-fill" id="jobBar" style="width:${percent}%"></div></div>
       <ol class="job-steps" id="jobSteps">${stepsHtml}</ol>
       ${stopped}
-      <div class="job-foot">${job.jobId ? `<span class="file-pill">${esc(job.jobId)}</span>` : '<span class="file-pill">准备中</span>'}<span class="file-pill">${generalMode ? 'Basic Pitch · 通用' : 'Transkun 2 · 钢琴'}</span><span class="file-pill">${esc(job.model || 'transkun-2+beat-this')}</span>${job.jobId ? '<a class="text-link" href="#/library">去谱库等待 →</a>' : ''}</div>
+      <div class="job-foot">${job.jobId ? `<span class="file-pill">${esc(job.jobId)}</span>` : '<span class="file-pill">准备中</span>'}<span class="file-pill">${guitarMode ? '吉他六线谱' : generalMode ? 'Basic Pitch · 通用' : 'Transkun 2 · 钢琴'}</span><span class="file-pill">${esc(job.model || 'transkun-2+beat-this')}</span>${job.jobId ? '<a class="text-link" href="#/library">去谱库等待 →</a>' : ''}</div>
     </div>`;
   }
 
@@ -858,7 +873,7 @@
 
   const AUTO_REPAIR_INFO = {
     beat_this_weights: { label: 'Beat This! 节拍权重', bytes: 81058141 },
-    hdemucs_weights: { label: 'HDEMUCS 去鼓权重', bytes: 334697255 }
+    hdemucs_weights: { label: 'HDEMUCS 声部分离权重', bytes: 334697255 }
   };
 
   function engineRepairNeeds() {
@@ -1071,7 +1086,7 @@
         ? `<details class="checkup-requirements"${ready ? '' : ' open'}><summary><span>检查项</span><b>${passed}/${requirements.length}</b></summary><ul>${rows}</ul></details>`
         : '<p class="checkup-empty">服务没有返回这个模式的检查项。</p>';
       return `<article class="checkup-mode checkup-mode-${esc(mode.id || 'mode')} ${ready ? 'is-ok' : 'is-missing'}" data-checkup-mode="${esc(mode.id || '')}">
-        <div class="checkup-mode-head"><div><span class="eyebrow">${mode.id === 'piano' ? 'PIANO SOLO' : mode.id === 'general' ? 'GENERAL MUSIC' : 'TRANSCRIPTION MODE'}</span><h3>${esc(mode.name || mode.id || '转谱模式')}</h3></div>
+        <div class="checkup-mode-head"><div><span class="eyebrow">${mode.id === 'piano' ? 'PIANO SOLO' : mode.id === 'guitar' ? 'GUITAR TAB' : 'TRANSCRIPTION MODE'}</span><h3>${esc(mode.name || mode.id || '转谱模式')}</h3></div>
           <span class="checkup-mode-state">${ready ? '已就绪' : '缺 ' + missingCount + ' 项'}</span></div>
         <p class="checkup-mode-engine">${esc(mode.engine || '')}</p>
         ${details}
@@ -1156,10 +1171,10 @@
     const repairInner = engineRepairInnerHtml();
     const radios = Object.entries(PROVIDERS).map(([key, p]) => `<label class="provider-option ${key === provider ? 'selected' : ''}"><input type="radio" name="connProvider" value="${key}" ${key === provider ? 'checked' : ''}><span><strong>${esc(p.title)} <span class="tag ${key === 'local-bridge' ? 'good' : ''}">${esc(p.badge)}</span></strong><small>${esc(p.desc)}</small></span></label>`).join('');
     return `<div class="app-view route-in"><div class="app-main container">
-      <header class="app-header reveal"><div><span class="eyebrow">ENGINE ROOM · 转谱引擎</span><h1>两位引擎，<br>各擅其长。</h1><p>钢琴独奏与多乐器模式共用同一个本地连接。先看哪种引擎就绪，再用适合这段声音的那一种；具体模式仍在工作台选择。</p></div><span class="header-note"><span class="dot-live"></span>当前工作台：${esc(currentEngine.name)}</span></header>
+      <header class="app-header reveal"><div><span class="eyebrow">ENGINE ROOM · 转谱引擎</span><h1>两位引擎，<br>各擅其长。</h1><p>钢琴独奏与吉他六线谱共用同一个本地连接。先看哪种引擎就绪，再用适合这段声音的那一种；具体模式仍在工作台选择。</p></div><span class="header-note"><span class="dot-live"></span>当前工作台：${esc(currentEngine.name)}</span></header>
       <section class="engine-section" aria-label="转谱引擎就绪状态">
         <div class="engine-grid-head"><div><span class="eyebrow">CHECK THE ENGINE</span><h2>引擎就绪状态</h2></div><span>点下方“测试连接”读取；检测不会启动推理</span></div>
-        <div class="engine-grid">${engineCardHtml('piano')}${engineCardHtml('general')}</div>
+        <div class="engine-grid">${engineCardHtml('piano')}${engineCardHtml('guitar')}</div>
       </section>
       <section id="engineRepair" class="engine-repair" aria-live="polite" ${repairInner ? '' : 'hidden'}>${repairInner}</section>
       <div class="connect-layout">
@@ -1170,7 +1185,7 @@
         <section class="panel connect-form-panel reveal d2"><span class="eyebrow">CONNECTION</span><h2 style="margin-top:10px">连接配置</h2><p>填写服务信息并测试。密钥只放在当前标签页会话，不会写进账号或 localStorage。</p>
           <form id="connectForm" class="form-stack" novalidate>
             <div class="form-row"><div class="field"><label for="connBase">Base URL</label><div class="input-wrap">${icon('link', 'field-icon')}<input id="connBase" name="baseUrl" type="url" spincheck="false" placeholder="http://127.0.0.1:8765" value="${esc(base)}" required></div></div><div class="field"><label for="connKey">API 密钥 <span class="muted" style="font-weight:400">（可选）</span></label><div class="input-wrap">${icon('key', 'field-icon')}<input id="connKey" name="apiKey" type="password" autocomplete="off" placeholder="本地服务可留空" value="${esc(apiKey)}"></div></div></div>
-            <div class="field" style="margin-top:15px"><label for="connModel">服务模型 ID</label><div class="input-wrap">${icon('spark', 'field-icon')}<input id="connModel" name="model" type="text" list="modelOptions" value="${esc(model)}" placeholder="transkun-2+beat-this"><datalist id="modelOptions"><option value="transkun-2+beat-this">Sonora 本地桥接（钢琴 + 通用）</option></datalist></div><span class="hint">这是连接 ID，不是转谱模式：钢琴独奏与多乐器模式共用 <code>transkun-2+beat-this</code>，模式在工作台选择。</span></div>
+            <div class="field" style="margin-top:15px"><label for="connModel">服务模型 ID</label><div class="input-wrap">${icon('spark', 'field-icon')}<input id="connModel" name="model" type="text" list="modelOptions" value="${esc(model)}" placeholder="transkun-2+beat-this"><datalist id="modelOptions"><option value="transkun-2+beat-this">Sonora 本地桥接（钢琴 + 吉他）</option></datalist></div><span class="hint">这是连接 ID，不是转谱模式：钢琴独奏与吉他六线谱共用 <code>transkun-2+beat-this</code>，模式在工作台选择。</span></div>
             <div class="form-actions"><button class="btn primary" type="submit">${state.connection?.status === 'connected' ? `重新检测 ${icon('refresh')}` : `测试连接 ${icon('link')}`}</button><button class="btn" type="button" data-action="save-connection">保存配置</button><span class="result" id="connResult" role="status"></span>${state.connection?.status === 'connected' ? `<button class="btn ghost danger" type="button" data-action="disconnect">断开</button>` : ''}</div>
           </form>
           <div class="connect-status ${status.connected ? '' : 'off'}"><span class="status-glyph">${icon(status.connected ? 'check' : 'link')}</span><div><strong>${esc(status.title)}${status.connected ? ' · ' + esc(state.connection.model || '') : ''}</strong><p>${esc(status.detail)}${state.connection?.lastTestedAt ? ' · ' + esc(formatDate(state.connection.lastTestedAt)) : ''}</p></div></div>
@@ -1901,7 +1916,7 @@
     const project = {
       id: res.scoreId, title: res.title, artist: res.artist || '我的录音',
       durationSec: res.durationSec, noteCount: res.noteCount, measureCount: res.measureCount,
-      bpm: res.bpm, key: res.key, badge: job.transcriptionMode === 'general' ? '通用转谱' : '本机转谱', status: 'ready',
+      bpm: res.bpm, key: res.key, badge: job.transcriptionMode === 'guitar' ? '吉他六线谱' : job.transcriptionMode === 'general' ? '通用转谱' : '钢琴转谱', status: 'ready',
       createdAt: new Date().toISOString().slice(0, 10), sourceType: 'upload',
       ownerEmail: job.ownerEmail, link: res.playerUrl, midi: res.midiUrl, buildId: res.buildId,
       transcriptionMode: job.transcriptionMode || 'piano',
@@ -2101,7 +2116,7 @@
     const project = visibleProjects(currentAccount()).find(p => p.id === projectId);
     const account = currentAccount();
     const conn = state.connection;
-    if (!project || !project.sourceJobId || project.report?.mode !== 'general') {
+    if (!project || !project.sourceJobId || !['general', 'guitar'].includes(project.report?.mode)) {
       toast('这份报告没有可用的钢琴复跑记录。', 'error');
       return;
     }
@@ -2277,7 +2292,7 @@
       $$('.provider-option').forEach(o => o.classList.toggle('selected', o.querySelector('input')?.checked));
     }
     if (event.target.name === 'transcriptionModeInput') {
-      state.transcriptionMode = event.target.value === 'general' ? 'general' : 'piano';
+      state.transcriptionMode = event.target.value === 'guitar' ? 'guitar' : 'piano';
       saveState();
       if (routeParts().path === '/app') {
         renderRoute();

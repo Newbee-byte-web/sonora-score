@@ -15,7 +15,7 @@ import os
 from pathlib import Path
 
 
-MODE_ORDER = ("piano", "general")
+MODE_ORDER = ("piano", "guitar")
 
 # Display metadata mirrored in the front-end.  The health response is the
 # source of truth for `ready`/`missing`; these fields only describe intent.
@@ -26,11 +26,11 @@ MODE_DISPLAY = {
         "bestFor": "清晰的钢琴独奏录音",
         "description": "Transkun 2 识别钢琴音符，Beat This! 估计节拍；保留踏板与钢琴细节，量化到五线谱、卷帘与 MIDI。",
     },
-    "general": {
-        "badge": "实验 · 多乐器",
-        "engine": "HDEMUCS + Basic Pitch ONNX",
-        "bestFor": "人声、吉他、弦乐、乐队等非钢琴音频",
-        "description": "HDEMUCS 先分离鼓点，再由 Basic Pitch ONNX 做乐器无关的音高识别；输出钢琴缩谱初稿。",
+    "guitar": {
+        "badge": "吉他 · 六线谱",
+        "engine": "HDEMUCS other 声部 + Guitar-tuned Basic Pitch ONNX + TabSampler 指法解码",
+        "bestFor": "清晰的原声/电吉他独奏，或以吉他为主的伴奏录音",
+        "description": "以吉他为主的独奏保留原音频，混合录音提取 HDEMUCS other 声部；Basic Pitch 采用吉他高精度阈值，TabSampler 推断六弦品位，输出吉他卷帘、高音谱号八度低吉他五线谱与弦品简谱。",
     },
 }
 
@@ -51,13 +51,13 @@ PACKAGE_LABELS = {
 # the lock file and by an actual transcribe attempt.
 MODE_PACKAGES = {
     "piano": ("torch", "transkun", "beat_this", "music21", "verovio"),
-    "general": ("torch", "torchaudio", "basic_pitch", "onnxruntime", "librosa",
+    "guitar": ("torch", "torchaudio", "basic_pitch", "onnxruntime", "librosa",
                 "beat_this", "music21", "verovio"),
 }
 
 MODE_WEIGHTS = {
     "piano": ("transkun_weights", "beat_this_weights"),
-    "general": ("hdemucs_weights", "basic_pitch_weights", "beat_this_weights"),
+    "guitar": ("hdemucs_weights", "basic_pitch_weights", "beat_this_weights"),
 }
 
 
@@ -130,7 +130,7 @@ def _weight_items(hub: Path) -> list[dict]:
             "paths": [beat_ckpt], "primary": beat_ckpt,
         },
         {
-            "id": "hdemucs_weights", "label": "HDEMUCS 去鼓权重", "location": "Torch Hub 缓存",
+        "id": "hdemucs_weights", "label": "HDEMUCS 声部分离权重", "location": "Torch Hub 缓存",
             "paths": [hdemucs_ckpt], "primary": hdemucs_ckpt,
         },
         {
@@ -181,7 +181,7 @@ def collect_engine_status(torch_hub_dir: str | Path | None = None) -> dict:
         meta = MODE_DISPLAY[mode_id]
         modes.append({
             "id": mode_id,
-            "name": {"piano": "钢琴独奏", "general": "多乐器 / 混合音乐（实验）"}[mode_id],
+            "name": {"piano": "钢琴独奏", "guitar": "吉他六线谱"}[mode_id],
             **meta,
             "ready": not missing,
             "missing": missing,

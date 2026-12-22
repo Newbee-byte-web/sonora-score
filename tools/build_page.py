@@ -57,6 +57,28 @@ def main() -> int:
         raise SystemExit("60_score_code.json noteCount mismatch")
     if staff.get("pageCount") != len(staff.get("pages", [])):
         raise SystemExit("60_staff_pages.json pageCount mismatch")
+    guitar_mode = score.get("transcriptionMode") == "guitar"
+    if guitar_mode:
+        if roll.get("transcriptionMode") != "guitar" or staff.get("transcriptionMode") != "guitar":
+            raise SystemExit("guitar payloads disagree about transcriptionMode")
+        if staff.get("clef") != "Treble8vb" or staff.get("writtenPitchOffsetSemitones") != 12:
+            raise SystemExit("guitar staff is not the octave-transposing Treble8vb single staff")
+        guitar = score.get("guitar") or {}
+        tuning = [int(x) for x in guitar.get("tuning", [])]
+        positions = {str(p["eventId"]): p for p in guitar.get("positions", [])}
+        if tuning != [40, 45, 50, 55, 59, 64]:
+            raise SystemExit("guitar tuning is not standard EADGBE")
+        for item in roll["notes"]:
+            pos = positions.get(str(item.get("eventId")))
+            if pos is None:
+                raise SystemExit("guitar roll note has no score string/fret position")
+            s, f = int(pos.get("string", -1)), int(pos.get("fret", -1))
+            if not (0 <= s < 6 and 0 <= f <= 22):
+                raise SystemExit(f"illegal guitar string/fret {s}/{f} on {item.get('eventId')}")
+            if int(item.get("string", -1)) != s or int(item.get("fret", -1)) != f:
+                raise SystemExit("guitar roll string/fret disagrees with the quantised score")
+            if int(item["pitch"]) != tuning[s] + f:
+                raise SystemExit("guitar string/fret does not sound the stored pitch")
     placeholders = ("__SONG_JSON__", "__SCORE_JSON__", "__STAFF_PAGES_JSON__",
                     "__SCORE_SHA256__", "__BUILD_ID__", "__PIANO_SAMPLES_JSON__",
                     "__MIDI_BASE64__", "__MIDI_FILENAME__")
@@ -129,6 +151,9 @@ def main() -> int:
         "noteCount": len(roll["notes"]),
         "scoreNoteCount": score["noteCount"],
         "scoreDiv": score["div"],
+        "transcriptionMode": "guitar" if guitar_mode else "piano",
+        "guitarPositionCount": len(score.get("guitar", {}).get("positions", [])) if guitar_mode else 0,
+        "guitarStaffClef": staff.get("clef") if guitar_mode else None,
         "scoreDurationMs": score["durationMs"],
         "scoreSha256": score_sha256,
         "editRevision": int(score.get("editRevision", 0)),

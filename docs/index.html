@@ -55,7 +55,7 @@
         <span class="spark s3" aria-hidden="true">♩</span>
         <figure class="app-frame">
           <div class="frame-bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">127.0.0.1:8765/web/</span><span class="local">LOCAL ONLY</span></div>
-          <a href="screenshots/workbench.png" aria-label="查看工作台大图"><img src="screenshots/workbench.png" width="1200" height="1223" alt="Sonora 工作台：左侧导入音频和选择转谱模式，下方是内置原创示例的试听播放器与最新生成的谱面。"></a>
+          <a href="screenshots/workbench.png" aria-label="查看工作台大图"><img src="screenshots/workbench.png" width="1200" height="1237" alt="Sonora 工作台：左侧导入音频和选择转谱模式，下方是内置原创示例的试听播放器与最新生成的谱面。"></a>
         </figure>
       </div>
     </section>
@@ -72,14 +72,14 @@
       </div>
       <div class="feature-grid">
         <article class="feature"><span class="f-icon">◉</span><h3>真实转谱流水线</h3><p>Transkun / Basic Pitch → Beat This! 节拍 → PPQ 480 量化 → 五线谱 → MIDI → 单文件跟弹页。引擎页报告双模式就绪与缓存；完成谱还带结构化转谱报告，拍号近似/拍位回退会明确 warning。</p><span class="f-tag">END-TO-END</span></article>
-        <article class="feature"><span class="f-icon">⌁</span><h3>两种音乐模式</h3><p>钢琴独奏用 Transkun；人声、吉他、弦乐、小号或混合乐队可以试实验性的“多乐器 / 混合音乐”模式。连接 ID 与模式分开说明。</p><span class="f-tag">PIANO + GENERAL</span></article>
+        <article class="feature"><span class="f-icon">⌁</span><h3>两种音乐模式</h3><p>钢琴独奏用 Transkun；吉他独奏或吉他伴奏改用新的“转吉他谱”：Guitar-tuned Basic Pitch 音高识别 → TabSampler 弦品解码 → 六线谱、吉他五线谱与吉他简谱。连接 ID 与模式分开说明。</p><span class="f-tag">PIANO + GUITAR</span></article>
         <article class="feature"><span class="f-icon">▤</span><h3>跟弹也要练得顺</h3><p>三种读谱视图同步播放。新跟弹页有 30–100% 变速、3-2-1 倒计时、可选节拍器、A-B 循环与暂停后就近续播；下载谱面 MIDI。左右手模式只在有完整可信手别时解锁，不会按音高猜。</p><span class="f-tag">PRACTICE DECK</span></article>
         <article class="feature"><span class="f-icon">◈</span><h3>一键安装，缺权重也能补</h3><p>双击 <code>安装Sonora.cmd</code>：检查 Python、装 CPU 依赖、检测缓存与端口并自动打开；环境体检用中文说清缺什么、怎么修。缺 Beat This!/HDEMUCS 时引擎页有一键补全和进度条。本地账号、草稿与失败重试仍不离开本机。</p><span class="f-tag">ONE-CLICK SETUP</span></article>
       </div>
     </section>
 
     <section id="modes" class="wrap section">
-      <div class="section-head compact"><div><p class="eyebrow">PICK A MODE</p><h2>先选对耳朵。</h2></div><p>默认钢琴模式更精细；其它音色选通用模式。两者都在工作台的同一张上传卡里切换。</p></div>
+      <div class="section-head compact"><div><p class="eyebrow">PICK A MODE</p><h2>先选对耳朵。</h2></div><p>默认钢琴模式更精细；吉他独奏或以吉他为主的录音选“转吉他谱”。两者都在工作台的同一张上传卡里切换。</p></div>
       <div class="mode-grid">
         <article class="mode-card piano">
           <div class="mode-top"><span class="mode-number">01</span><span class="pill">默认 · 更精细</span></div>
@@ -88,15 +88,15 @@
           <div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           <span class="mode-note">适合：清晰的钢琴独奏录音</span>
         </article>
-        <article class="mode-card general">
-          <div class="mode-top"><span class="mode-number">02</span><span class="pill warm">实验 · 多乐器</span></div>
-          <h3>多乐器 / 混合音乐</h3>
-          <p><b>HDEMUCS 去鼓 → Basic Pitch ONNX</b>：保留有音高的声部，再把它们放进同一套量化与谱面流程。</p>
+        <article class="mode-card guitar">
+          <div class="mode-top"><span class="mode-number">02</span><span class="pill warm">吉他 · 六线谱</span></div>
+          <h3>转吉他谱</h3>
+          <p><b>Guitar-tuned Basic Pitch → TabSampler</b>：高置信度识别音高，把每个音放到标准调弦六弦的弦与品；卷帘用六条弦列+品数，底部变成指板，五线谱用单个吉他高音谱号8vb，简谱同音加弦品小签。</p>
           <div class="staff" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-          <span class="mode-note">适合：人声、吉他、弦乐、乐队等非钢琴音频</span>
+          <span class="mode-note">适合：清晰的吉他独奏、以吉他为主的伴奏录音；标准调弦、无变调夹、≤22品</span>
         </article>
       </div>
-      <p class="fineprint">自动初稿不等于精修谱面：通用模式输出的是钢琴缩谱，不输出鼓谱；复杂编曲的节奏与声部准确性无法保证。每次完成会附转谱报告，固定提醒这些边界，也会标明拍位不规则/回退近似 4/4。</p>
+      <p class="fineprint">自动初稿不等于精修谱面：吉他的弦/品是按标准调弦与可演奏性推断的推荐按法，不是原演奏者指法金标；音高阈值优先减少泛音误音，也可能漏掉很轻或很短的音。混合录音只取 HDEMUCS 的 other 声部（可能仍含其它伴奏）；特殊定弦、变调夹、超过22品不支持。试听仍用钢琴采样，不是真实吉他音色。拍号、小节线与调性仍是模型估计，报告会明确提醒这些边界。</p>
     </section>
 
     <section id="start" class="wrap section">

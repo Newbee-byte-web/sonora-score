@@ -104,7 +104,7 @@ h1 { margin: 0; font-size: clamp(46px, 5.2vw, 76px); line-height: 1.06; letter-s
 .mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .mode-card { position: relative; overflow: hidden; min-height: 310px; padding: 26px 27px 22px; border: 1px solid var(--line); border-radius: 24px; }
 .mode-card.piano { background: radial-gradient(ellipse at 90% 10%, rgba(99, 234, 211, .16), transparent 40%), linear-gradient(135deg, #0d3035, #111b32 55%, #161d33); }
-.mode-card.general { background: radial-gradient(ellipse at 90% 10%, rgba(255, 209, 102, .17), transparent 40%), linear-gradient(135deg, #2e2516, #1e1b2c 56%, #21182d); }
+.mode-card.guitar { background: radial-gradient(ellipse at 90% 10%, rgba(255, 209, 102, .17), transparent 40%), linear-gradient(135deg, #2e2516, #1e1b2c 56%, #21182d); }
 .mode-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 30px; }
 .mode-number { color: rgba(255, 255, 255, .2); font-family: var(--mono); font-size: 13px; }
 .pill { padding: 5px 10px; border: 1px solid rgba(99, 234, 211, .3); border-radius: 999px; color: #92f0e1; font-size: 10px; }

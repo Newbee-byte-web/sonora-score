@@ -41,9 +41,9 @@ import build_duration_variants as duration_variants  # noqa: E402
 MAX_DURATION_SECONDS = 900.0
 ALLOWED_EXTENSIONS = {".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".oga",
                       ".opus", ".wma", ".aiff", ".aif", ".amr", ".webm", ".mp4"}
-TRANSCRIPTION_MODES = ("piano", "general")
+TRANSCRIPTION_MODES = ("piano", "guitar")
 PIANO_MODEL_LABEL = "Transkun V2 (pip transkun 2.0.1 default checkpoint)"
-GENERAL_MODEL_LABEL = "Basic Pitch (ICASSP 2022 ONNX, instrument-agnostic)"
+GUITAR_MODEL_LABEL = "Guitar-tuned Basic Pitch ONNX + TabSampler string/fret decoder"
 DRUM_SEPARATION_THRESHOLD = 0.005
 
 
@@ -65,35 +65,36 @@ def explain_job_failure(message: str, stage: str = "", mode: str = "piano") -> d
     """
     text = str(message or "").strip()
     low = text.lower()
-    general = mode == "general"
+    general = mode in ("general", "guitar")
 
     def result(code: str, title: str, hint: str, suggested_mode: str | None = None) -> dict:
         return {"code": code, "title": title, "hint": hint,
                 "stage": stage or "unknown", "suggestedMode": suggested_mode}
 
     if "没有识别到有音高的音符" in text or "没有识别到音符" in text:
-        hint = ("通用模式会忽略鼓声和噪声，只保留有音高的声部。换一段音量更大、旋律更清晰的 15–60 秒片段；"
+        hint = ("吉他模式会按高置信度阈值过滤和声泛音等杂音。换一段以吉他为主、音量更大、旋律更清晰的 15–60 秒片段；"
                 "如果原文件其实以钢琴为主，请改用钢琴模式。") if general else (
-                "先换一段更清晰、音量更大的钢琴录音；如果原文件不是纯钢琴，请在工作台改用“多乐器 / 混合音乐”模式。")
+                "先换一段更清晰、音量更大的钢琴录音；如果原文件以吉他为主，请在工作台改用“转吉他谱”模式。")
         return result("no_pitched_notes", "没有识别到有音高的声部", hint, "piano" if general else None)
     if "hdemucs" in low:
         return result(
             "separation_failed", "去鼓分离没有完成",
-            "通用模式的第一步是 HDEMUCS。先到转谱引擎页确认“多乐器 / 混合音乐”已就绪，并查看最近转谱日志；"
+            "吉他模式先用 HDEMUCS 判断是否有鼓并提取以吉他为主的 other 声部。先到转谱引擎页确认“吉他六线谱”已就绪，并查看最近转谱日志；"
             "也可以改用钢琴模式重试。",
             "piano" if general else None,
         )
     if "basic pitch" in low:
         return result(
-            "general_pitch_failed", "Basic Pitch 没有完成音高识别",
+            "general_pitch_failed" if mode == "general" else "guitar_pitch_failed",
+            "Basic Pitch 没有完成吉他音高识别",
             "先查看最近转谱日志确认失败原因；可以换一段 15–60 秒的清晰片段，或改用钢琴模式重试。",
             "piano" if general else None,
         )
     if "transkun" in low or "钢琴音符" in text:
         return result(
             "piano_pitch_failed", "Transkun 没有完成钢琴识别",
-            "先查看最近转谱日志；换一段更清晰的钢琴录音再试。如果音频不是钢琴独奏，请改用“多乐器 / 混合音乐”模式。",
-            "general" if not general else None,
+            "先查看最近转谱日志；换一段更清晰的钢琴录音再试。如果音频以吉他为主，请改用“转吉他谱”模式。",
+            "guitar" if not general else None,
         )
     if "beat this" in low or "节拍" in text:
         return result(
@@ -110,7 +111,7 @@ def explain_job_failure(message: str, stage: str = "", mode: str = "piano") -> d
                       "请转成 WAV、MP3 或 FLAC 后重试；尽量使用常见编码与正常音量，不要上传空文件。")
     if "量化后没有音符" in text:
         return result("quantize_empty", "量化后没有可用的谱面音符",
-                      "换一段节奏更清楚、演奏更完整的片段；通用模式还可以试着改用钢琴模式。",
+                      "换一段节奏更清楚、演奏更完整的片段；吉他模式还可以试着改用钢琴模式。",
                       "piano" if general else None)
     if "midi 导出" in low or "unicodeencodeerror" in low:
         return result("midi_export_failed", "谱面 MIDI 导出失败",
@@ -236,17 +237,29 @@ def _python_tool(name: str) -> list[str]:
 def _build_quantized_roll(score: dict, structure: dict, meta: dict, perf: dict) -> dict:
     """Roll in the shape expected by build_duration_variants.build_raw_roll."""
     events = load_events(score)
+    guitar_meta = dict(score.get("guitar") or {})
+    positions = {str(p["eventId"]): p for p in guitar_meta.get("positions", [])}
     notes = []
     for event in sorted(events.values(), key=lambda e: (e["onTick"], e["pitch"], e["eventId"])):
         on_ms = int(round(tick_to_seconds(event["onTick"], structure) * 1000))
         off_ms = int(round(tick_to_seconds(event["onTick"] + event["durTicks"], structure) * 1000))
-        notes.append({
+        note = {
             "onMs": on_ms, "offMs": max(off_ms, on_ms + 10), "pitch": int(event["pitch"]),
             "vel": int(event["vel"]), "hand": event.get("hand") or "",
             "eventId": event["eventId"]
-        })
+        }
+        position = positions.get(str(event["eventId"]))
+        if position is not None:
+            note.update({
+                "string": int(position["string"]), "fret": int(position["fret"]),
+                "stringNumber": int(position["stringNumber"]),
+                "positionPosterior": float(position.get("positionPosterior") or 0.0),
+                "confidence": float(position.get("confidence") or 0.0),
+                "alternatives": position.get("alternatives") or [],
+            })
+        notes.append(note)
     audio_ms = int(round(float(meta["audio"]["duration_s"]) * 1000))
-    return {
+    roll = {
         "schemaVersion": "2.1", "id": score["id"],
         "title": meta.get("title") or score.get("title") or score["id"],
         "artist": meta.get("artist") or "", "audioFile": "00_audio.wav",
@@ -254,6 +267,10 @@ def _build_quantized_roll(score: dict, structure: dict, meta: dict, perf: dict) 
         "noteCount": len(notes), "notes": notes,
         "eventIds": [n["eventId"] for n in notes],
     }
+    if score.get("transcriptionMode") == "guitar":
+        roll["transcriptionMode"] = "guitar"
+        roll["guitar"] = {k: v for k, v in guitar_meta.items() if k != "positions"}
+    return roll
 
 
 def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
@@ -282,7 +299,7 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
     if folder.exists():
         raise JobError(f"曲目目录已存在，未覆盖：{folder}")
     folder.mkdir(parents=False, exist_ok=False)
-    log_path = Path(log_path) if log_path else ROOT / "logs" / "web" / "jobs" / f"{score_id}.log"
+    log_path = Path(log_path).resolve() if log_path else ROOT / "logs" / "web" / "jobs" / f"{score_id}.log"
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log_path.write_text(
         f"Sonora local transcription job\nscoreId: {score_id}\naudio: {src.name}\nstarted: {datetime.now().isoformat(timespec='seconds')}\n",
@@ -330,40 +347,51 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
         ], log_path, env, cancel_event=cancel_event)
         stage_times["preprocess"] = round(time.monotonic() - t0, 2)
 
-        general_stage = None
-        if mode == "general":
-            # General/mixed music first separates drums; if drums are only a
-            # tiny part of the energy, the original audio is safer (HDEMUCS can
-            # slightly colour solo instruments).  Basic Pitch then transcribes
-            # all pitched stems instrument-agnostically.
-            report("separate", 22, "HDEMUCS 正在分离鼓点与有音高的声部")
+        guitar_stage = None
+        if mode == "guitar":
+            # A guitar-only recording is kept untouched (HDEMUCS can colour a
+            # clean instrument).  For a band mix, the other stem is the one that
+            # normally carries the guitar; it is much cleaner for a guitar task
+            # than the old bass+other+vocals general mix.
+            report("separate", 22, "HDEMUCS 正在判断独奏或混合录音并提取吉他聚焦声部")
             t0 = time.monotonic()
-            _run("HDEMUCS 鼓点分离", _python_tool("separate_stems.py") + ["--id", score_id],
-                 log_path, env, cancel_event=cancel_event)
-            stage_times["separate"] = round(time.monotonic() - t0, 2)
-            stem_meta_path = folder / "30_general_mix.json"
-            if not stem_meta_path.exists():
-                raise JobError("HDEMUCS 没有写出分离结果。")
-            stem_meta = json.loads(stem_meta_path.read_text(encoding="utf-8"))
-            drum_share = float(stem_meta.get("sourceEnergyShare", {}).get("drums", 0.0))
-            general_audio = "30_general_mix.wav" if drum_share >= DRUM_SEPARATION_THRESHOLD else "00_audio.wav"
-            stage_times["general"] = 0.0
-            general_stage = {
-                "engine": "HDEMUCS + Basic Pitch ONNX",
-                "drumEnergyShare": round(drum_share, 6),
-                "separatedMix": "30_general_mix.wav",
-                "selectedAudio": general_audio,
-                "drumSeparationUsed": general_audio == "30_general_mix.wav",
-                "sourceEnergyShare": stem_meta.get("sourceEnergyShare", {}),
-            }
-            report("general", 42, "Basic Pitch 正在识别多乐器与和声旋律")
-            t0 = time.monotonic()
-            _run("Basic Pitch 通用转谱", _python_tool("basic_pitch_transcribe.py") + [
-                "--id", score_id, "--audio", general_audio,
+            _run("HDEMUCS 吉他声部提取", _python_tool("separate_stems.py") + [
+                "--id", score_id, "--out", "30_guitar_harmonic.wav",
+                "--stats", "30_guitar_separation.json", "--guitar-out", "30_guitar_focus.wav",
             ], log_path, env, cancel_event=cancel_event)
-            stage_times["general"] = round(time.monotonic() - t0, 2)
-            engine_label = GENERAL_MODEL_LABEL
-            engine_runtime = stage_times.get("separate", 0.0) + stage_times["general"]
+            stage_times["separate"] = round(time.monotonic() - t0, 2)
+            stem_meta_path = folder / "30_guitar_separation.json"
+            if not stem_meta_path.exists():
+                raise JobError("HDEMUCS 没有写出吉他/声部分离结果。")
+            stem_meta = json.loads(stem_meta_path.read_text(encoding="utf-8"))
+            shares = stem_meta.get("sourceEnergyShare", {})
+            drum_share = float(shares.get("drums", 0.0))
+            other_share = float(shares.get("other", 0.0))
+            # "other" carries the guitar in the four-stem model.  Use it when
+            # other instruments are materially present; otherwise retain the
+            # untouched input to avoid any separation colour.
+            use_focus = drum_share >= DRUM_SEPARATION_THRESHOLD or other_share < 0.98
+            guitar_audio = "30_guitar_focus.wav" if use_focus else "00_audio.wav"
+            guitar_stage = {
+                "engine": "HDEMUCS other-stem isolation + guitar-tuned Basic Pitch ONNX + TabSampler",
+                "drumEnergyShare": round(drum_share, 6),
+                "otherEnergyShare": round(other_share, 6),
+                "separatedMix": "30_guitar_harmonic.wav",
+                "guitarFocus": "30_guitar_focus.wav",
+                "selectedAudio": guitar_audio,
+                # Kept for older report readers; it means "isolated audio used".
+                "drumSeparationUsed": use_focus,
+                "guitarFocusUsed": use_focus,
+                "sourceEnergyShare": shares,
+            }
+            report("guitar", 42, "Guitar-tuned Basic Pitch 识别音高，TabSampler 推断弦与品")
+            t0 = time.monotonic()
+            _run("吉他音高与弦品解码", _python_tool("guitar_transcribe.py") + [
+                "--id", score_id, "--audio", guitar_audio,
+            ], log_path, env, cancel_event=cancel_event)
+            stage_times["guitar"] = round(time.monotonic() - t0, 2)
+            engine_label = GUITAR_MODEL_LABEL
+            engine_runtime = stage_times.get("separate", 0.0) + stage_times["guitar"]
         else:
             report("transkun", 22, "Transkun 正在识别钢琴音符")
             t0 = time.monotonic()
@@ -376,17 +404,22 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
             engine_runtime = stage_times["transkun"]
         if not (folder / "20_perf_primary.mid").exists():
             raise JobError("转谱引擎没有写出 MIDI。")
-        report("notes", 58, "把演奏 MIDI 转成音符与踏板数据")
-        t0 = time.monotonic()
-        _run("演奏 MIDI 读取", _python_tool("midi_to_notes.py") + [
-            "--id", score_id, "--runtime-seconds", str(engine_runtime), "--device", "cpu",
-            "--model", engine_label,
-        ], log_path, env, cancel_event=cancel_event)
-        stage_times["notes"] = round(time.monotonic() - t0, 2)
+        if mode == "guitar":
+            # guitar_transcribe.py already wrote the performance note JSON
+            # including the per-note string/fret and confidence evidence.
+            stage_times["notes"] = 0.0
+        else:
+            report("notes", 58, "把演奏 MIDI 转成音符与踏板数据")
+            t0 = time.monotonic()
+            _run("演奏 MIDI 读取", _python_tool("midi_to_notes.py") + [
+                "--id", score_id, "--runtime-seconds", str(engine_runtime), "--device", "cpu",
+                "--model", engine_label,
+            ], log_path, env, cancel_event=cancel_event)
+            stage_times["notes"] = round(time.monotonic() - t0, 2)
         perf = json.loads((folder / "20_perf_primary.json").read_text(encoding="utf-8"))
         if not perf.get("notes"):
-            if mode == "general":
-                raise JobError("没有识别到有音高的音符。请换一段更清晰、音量更大的音乐。")
+            if mode == "guitar":
+                raise JobError("吉他模式没有识别到足够明确的音符。请换一段更清晰、以吉他为主的录音。")
             raise JobError("没有识别到音符。请换一段更清晰的钢琴录音。")
         perf["transcriptionMode"] = mode
         (folder / "20_perf_primary.json").write_text(
@@ -410,17 +443,17 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
         if not score.get("noteCount"):
             raise JobError("量化后没有音符，未生成页面。")
 
-        report("roll", 82, "按识别的原始音符时长生成卷帘" if mode == "general"
+        report("roll", 82, "按吉他原始音符时长生成六线谱卷帘" if mode == "guitar"
                else "按 C 方案生成卷帘时长（原始时长 + 踏板延音）")
         structure = json.loads((folder / "41_structure.json").read_text(encoding="utf-8"))
         meta = json.loads((folder / "00_meta.json").read_text(encoding="utf-8"))
         qmap = json.loads((folder / "60_quantize_map.json").read_text(encoding="utf-8"))
         quantized_roll = _build_quantized_roll(score, structure, meta, perf)
         raw_roll = duration_variants.build_raw_roll(quantized_roll, perf, qmap)
-        if mode == "general":
+        if mode == "guitar":
             pedal_roll = raw_roll
-            pedal_roll["durationMode"] = "general-raw"
-            pedal_roll["source"] = "Basic Pitch note durations (general mode, no sustain pedal)"
+            pedal_roll["durationMode"] = "guitar-raw"
+            pedal_roll["source"] = "Guitar-tuned Basic Pitch note durations + inferred string/fret (no sustain pedal)"
             pedal_stats = {"pedalIntervalsRaw": 0, "pedalIntervalsMerged": 0,
                            "notesExtended": 0, "extendedClippedBySamePitchRestamp": 0}
         else:
@@ -469,16 +502,19 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
             "stageSeconds": stage_times, "runtimeSeconds": round(time.monotonic() - started, 2),
             "log": str(log_path.relative_to(ROOT)).replace("\\", "/"),
         }
-        if general_stage is not None:
-            result["general"] = general_stage
-            result["durationMode"] = "general-raw"
-        if general_stage is not None:
-            selected_audio_label = ("去鼓和声混音（30_general_mix.wav）" if general_stage["drumSeparationUsed"]
-                                    else "原始预处理音频（00_audio.wav；鼓能量低于阈值，未使用去鼓混音）")
-            report_engine = "HDEMUCS + Basic Pitch ONNX"
+        if guitar_stage is not None:
+            result["guitar"] = guitar_stage
+            result["durationMode"] = "guitar-raw"
+            selected_audio_label = (
+                "HDEMUCS other 声部（30_guitar_focus.wav；含鼓/贝斯/人声的混合录音）"
+                if guitar_stage["guitarFocusUsed"] else
+                "原始预处理音频（00_audio.wav；检测为以吉他为主，未替换声部）")
+            report_engine = "HDEMUCS other-stem + Guitar-tuned Basic Pitch + TabSampler"
             report_limitations = [
-                "复杂编曲的节奏、和声和声部可能失真，请对照原音频核对后再用于练习。",
-                "拍号、小节线与调性来自模型估计，不是人工定谱。",
+                "吉他模式采用高精度阈值（onset 0.70 / frame 0.40 / 最短 58 ms / 置信度 ≥ 0.55）优先减少泛音误音；很轻或很短的音可能漏检，请对照原音频。",
+                "弦/品由标准调弦与可演奏性打分解码推荐（posterior 为排序分数，非校准概率），不保证是原演奏者的实际按法；每个音的备选位置随数据保留。",
+                "仅支持标准调弦 E-A-D-G-B-e，无变调夹；超过 22 品或特殊定弦/变调夹录音会漏音或移位。",
+                "乐队混音使用 HDEMUCS 的 other 声部聚焦吉他，仍可能含其它伴奏；拍号、小节线与调性为模型估计，不是人工定谱。",
             ]
         else:
             selected_audio_label = "原始预处理音频（00_audio.wav）"
@@ -489,17 +525,20 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
         result["report"] = {
             "schemaVersion": 1,
             "mode": mode,
-            "modeLabel": "多乐器 / 混合音乐（实验）" if mode == "general" else "钢琴独奏",
+            "modeLabel": "吉他六线谱" if mode == "guitar" else "钢琴独奏",
             "engine": report_engine,
             "engineDetail": engine_label,
-            "experimental": mode == "general",
+            "experimental": False,
             "inputAudio": {
-                "selected": general_stage["selectedAudio"] if general_stage is not None else "00_audio.wav",
+                "selected": guitar_stage["selectedAudio"] if guitar_stage is not None else "00_audio.wav",
                 "label": selected_audio_label,
-                "drumSeparationUsed": general_stage["drumSeparationUsed"] if general_stage is not None else None,
-                "drumEnergyShare": general_stage["drumEnergyShare"] if general_stage is not None else None,
-                "drumSeparationThreshold": DRUM_SEPARATION_THRESHOLD if general_stage is not None else None,
-                "sourceEnergyShare": general_stage.get("sourceEnergyShare") if general_stage is not None else None,
+                "drumSeparationUsed": guitar_stage["guitarFocusUsed"] if guitar_stage is not None else None,
+                "guitarFocusUsed": guitar_stage["guitarFocusUsed"] if guitar_stage is not None else None,
+                "guitarFocus": guitar_stage["guitarFocus"] if guitar_stage is not None else None,
+                "drumEnergyShare": guitar_stage["drumEnergyShare"] if guitar_stage is not None else None,
+                "otherEnergyShare": guitar_stage["otherEnergyShare"] if guitar_stage is not None else None,
+                "drumSeparationThreshold": DRUM_SEPARATION_THRESHOLD if guitar_stage is not None else None,
+                "sourceEnergyShare": guitar_stage.get("sourceEnergyShare") if guitar_stage is not None else None,
             },
             "audioDurationSec": round(duration, 3),
             "runtimeSeconds": result["runtimeSeconds"],

@@ -17,7 +17,7 @@ beat-this==1.1.0
 music21==10.5.2
 verovio==6.4.1
 
-# 2026-12-21 workbench general-music mode.  Install basic-pitch with --no-deps:
+# 2026-12-22 guitar mode (v1.5.0).  Install basic-pitch with --no-deps:
 # its optional TensorFlow/CoreML backends are not needed; ONNX Runtime runs the
 # bundled ICASSP 2022 model on this machine.  HDEMUCS uses the already-installed
 # torchaudio 2.4.1 and downloads its 319 MB checkpoint cache on first use.

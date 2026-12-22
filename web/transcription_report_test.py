@@ -139,7 +139,7 @@ def main() -> int:
         page.wait_for_timeout(350)
         check(page.locator(".job-error strong").inner_text() == "没有识别到有音高的声部",
               "failure card shows the task-specific title from the backend")
-        check("通用模式会忽略鼓声和噪声" in page.locator(".job-error-hint").inner_text() and
+        check("吉他模式会按高置信度阈值" in page.locator(".job-error-hint").inner_text() and
               "改用钢琴模式" in page.locator(".job-error-hint").inner_text(),
               "failure card shows a concrete next-step hint instead of only a raw error")
         check(page.locator("[data-action='retry-with-piano']").count() == 1 and

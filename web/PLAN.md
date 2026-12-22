@@ -4,6 +4,8 @@
 > 真实 Transkun + Beat This! 转谱、取消/重启恢复、同源服务、CSP 与集成验收均已走通。
 > “完成”指**受信本机环境**；公网部署、HTTPS、邮件/OAuth、找回密码与人工校对不在本轮。
 
+> **2026-12-22 v1.5.0 / API 0.8.0**：工作台 `general` 多乐器模式已被 `guitar` 六线谱模式替换。实现采用 Guitar-tuned Basic Pitch → TabSampler（MIT vendored）弦品解码 → 吉他量化（保留弦品，处理同音高重叠）→ 三视图吉他化（六弦列卷帘/指板、Treble8vb 单谱表五线谱、带弦品的简谱）。支持边界为标准调弦、无变调夹、≤22品；弦/品是推荐指法而非原演奏者金标；混音只取 HDEMUCS other 声部且拍号/调性仍是模型估计。实现/验收细节见 `logs/web/GUITAR_MODE_VALIDATION.md` 与 `API_CONTRACT.md`。
+
 ## 目标
 
 在保留现有单文件跟弹页（`dist/跟弹学习页_v2.html`）的前提下，做一个独立的新网页入口：

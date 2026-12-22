@@ -54,15 +54,15 @@ def main() -> int:
     modes = health.get("transcriptionModes") or []
     mode_by_id = {m.get("id"): m for m in modes}
     cache = health.get("engineCache") or {}
-    check(health.get("ok") is True and health.get("version") == "0.7.0", "health is ok and reports server 0.7.0")
-    check([m.get("id") for m in modes] == ["piano", "general"], "health reports piano and general in stable order")
+    check(health.get("ok") is True and health.get("version") == "0.8.0", "health is ok and reports server 0.8.0")
+    check([m.get("id") for m in modes] == ["piano", "guitar"], "health reports piano and guitar in stable order")
     check(all(m.get("ready") is True and m.get("missing") == [] for m in modes),
           "both local engines report real readiness in the full test environment")
     check(mode_by_id["piano"].get("engine") == "Transkun 2 + Beat This!" and
-          mode_by_id["general"].get("engine") == "HDEMUCS + Basic Pitch ONNX",
+          mode_by_id["guitar"].get("engine") == "HDEMUCS other 声部 + Guitar-tuned Basic Pitch ONNX + TabSampler 指法解码",
           "engine names are explicit for both modes")
     check(len(mode_by_id["piano"].get("requirements", [])) == 7 and
-          len(mode_by_id["general"].get("requirements", [])) == 11,
+          len(mode_by_id["guitar"].get("requirements", [])) == 11,
           "health lists engine-specific requirement checks")
     items = cache.get("items") or []
     check(len(items) == 4 and all(i.get("present") is True for i in items),
@@ -82,8 +82,8 @@ def main() -> int:
         empty_modes = {m["id"]: m for m in empty["modes"]}
         check(empty_modes["piano"]["ready"] is False and "Beat This! 节拍权重" in empty_modes["piano"]["missing"],
               "empty cache makes piano missing the Beat This! weight")
-        check(empty_modes["general"]["ready"] is False and "HDEMUCS 去鼓权重" in empty_modes["general"]["missing"],
-              "empty cache makes general missing HDEMUCS")
+        check(empty_modes["guitar"]["ready"] is False and "HDEMUCS 声部分离权重" in empty_modes["guitar"]["missing"],
+              "empty cache makes guitar missing HDEMUCS")
         check(empty["cache"]["totalBytes"] < cache["totalBytes"],
               "empty-hub probe reports a smaller real cache footprint")
 
@@ -133,7 +133,7 @@ def main() -> int:
         check("服务模型 ID" in page.locator("label[for=connModel]").inner_text() and
               "不是转谱模式" in page.locator(".connect-form-panel .hint").inner_text(),
               "connection id is clearly distinguished from transcription mode")
-        check("模式共用" in page.locator(".connect-form-panel .hint").inner_text() and
+        check("共用" in page.locator(".connect-form-panel .hint").inner_text() and
               "模式在工作台选择" in page.locator(".connect-form-panel .hint").inner_text(),
               "helper text explains that both modes share the id")
         check(page.locator(".engine-inventory-empty").count() == 1 and
@@ -151,9 +151,9 @@ def main() -> int:
         page.wait_for_function("document.querySelector('#connResult')?.innerText.includes('2/2 个模式已就绪')", timeout=5000)
         page.wait_for_timeout(300)
         saved = page.evaluate("JSON.parse(localStorage.getItem('sonora.app.v1')).connection")
-        check([m.get("id") for m in saved.get("modes", [])] == ["piano", "general"] and
+        check([m.get("id") for m in saved.get("modes", [])] == ["piano", "guitar"] and
               all(m.get("ready") is True for m in saved["modes"]), "successful test stores per-mode readiness")
-        check(saved.get("version") == "0.7.0" and saved.get("engineCache", {}).get("items", []).__len__() == 4,
+        check(saved.get("version") == "0.8.0" and saved.get("engineCache", {}).get("items", []).__len__() == 4,
               "successful test stores engine version and cache footprint")
         check(page.locator(".engine-state").all_inner_texts() == ["已就绪", "已就绪"],
               "both cards switch to 已就绪 after the real health probe")
@@ -168,15 +168,15 @@ def main() -> int:
             page.locator(".engine-checks").nth(i).locator("summary").click()
             page.wait_for_timeout(80)
         piano_checks = page.locator(".engine-card.engine-piano .engine-checks li")
-        general_checks = page.locator(".engine-card.engine-general .engine-checks li")
+        guitar_checks = page.locator(".engine-card.engine-guitar .engine-checks li")
         piano_ok = page.locator(".engine-card.engine-piano .engine-checks li.ok")
-        general_ok = page.locator(".engine-card.engine-general .engine-checks li.ok")
+        guitar_ok = page.locator(".engine-card.engine-guitar .engine-checks li.ok")
         check(piano_checks.count() == 7 and piano_ok.count() == 7,
               "piano card lists seven passing checks after expansion")
-        check(general_checks.count() == 11 and general_ok.count() == 11,
-              "general card lists eleven passing checks after expansion")
+        check(guitar_checks.count() == 11 and guitar_ok.count() == 11,
+              "guitar card lists eleven passing checks after expansion")
         check("Transkun 2 权重" in piano_checks.all_inner_texts().__str__() and
-              "HDEMUCS 去鼓权重" in general_checks.all_inner_texts().__str__(),
+              "HDEMUCS 声部分离权重" in guitar_checks.all_inner_texts().__str__(),
               "expanded checks name the actual model weights")
         # Collapse again for a clean showcase screenshot.
         while page.locator(".engine-checks[open]").count():
@@ -184,18 +184,18 @@ def main() -> int:
             page.wait_for_timeout(80)
         snap(page, "50-engine-section-ready.png")
 
-        # Switch the workbench mode to general, return and confirm the marker follows.
+        # Switch the workbench mode to guitar, return and confirm the marker follows.
         page.locator("a.nav-link[href='#/app']").click()
         page.wait_for_function("document.body.dataset.route === '/app'", timeout=5000)
-        page.locator("label.mode-option").filter(has_text="多乐器").click()
-        page.wait_for_function("JSON.parse(localStorage.getItem('sonora.app.v1')).transcriptionMode === 'general'", timeout=5000)
+        page.locator("label.mode-option").filter(has_text="转吉他谱").click()
+        page.wait_for_function("JSON.parse(localStorage.getItem('sonora.app.v1')).transcriptionMode === 'guitar'", timeout=5000)
         page.wait_for_timeout(350)
         page.locator("a.nav-link[href='#/connect']").click()
         page.wait_for_function("document.body.dataset.route === '/connect'", timeout=5000)
         page.wait_for_timeout(350)
-        check(page.locator(".engine-card.engine-general .engine-current").count() == 1 and
-              "混合音乐" in page.locator(".header-note").inner_text(),
-              "current-mode marker follows the workbench selection to general")
+        check(page.locator(".engine-card.engine-guitar .engine-current").count() == 1 and
+              "吉他六线谱" in page.locator(".header-note").inner_text(),
+              "current-mode marker follows the workbench selection to guitar")
 
         # Recheck uses the existing saved form config and produces a fresh timestamp.
         before = page.evaluate("JSON.parse(localStorage.getItem('sonora.app.v1')).connection.lastTestedAt")
@@ -231,7 +231,7 @@ def main() -> int:
         page.wait_for_timeout(700)
         check(not page.evaluate("document.documentElement.scrollWidth > innerWidth"), "mobile engine page has no horizontal overflow")
         pb = page.locator(".engine-card.engine-piano").bounding_box()
-        gb = page.locator(".engine-card.engine-general").bounding_box()
+        gb = page.locator(".engine-card.engine-guitar").bounding_box()
         check(pb and gb and gb["y"] > pb["y"] + pb["height"] - 2, "engine cards stack in one column on mobile")
         cache_boxes = [page.locator(".engine-cache-list li").nth(i).bounding_box() for i in range(4)]
         check(all(b and abs(b["x"] - cache_boxes[0]["x"]) < 2 for b in cache_boxes), "model cache rows stack on mobile")
@@ -243,8 +243,8 @@ def main() -> int:
         page.set_viewport_size({"width": 1440, "height": 1000})
         page.evaluate("""() => {
           const s = JSON.parse(localStorage.getItem('sonora.app.v1'));
-          const m = s.connection.modes.find(x => x.id === 'general');
-          m.ready = false; m.missing = ['HDEMUCS 去鼓权重'];
+          const m = s.connection.modes.find(x => x.id === 'guitar');
+          m.ready = false; m.missing = ['HDEMUCS 声部分离权重'];
           m.requirements = m.requirements.map(r => r.id === 'hdemucs_weights' ? {...r, ready: false} : r);
           localStorage.setItem('sonora.app.v1', JSON.stringify(s));
         }""")
@@ -252,9 +252,9 @@ def main() -> int:
         page.wait_for_function("document.body.dataset.route === '/connect'", timeout=6000)
         page.wait_for_timeout(600)
         check(page.locator(".engine-card.engine-piano .engine-state").inner_text() == "已就绪" and
-              page.locator(".engine-card.engine-general .engine-state").inner_text() == "缺少组件",
+              page.locator(".engine-card.engine-guitar .engine-state").inner_text() == "缺少组件",
               "missing-component state is shown per mode without hiding the healthy mode")
-        check("HDEMUCS 去鼓权重" in page.locator(".engine-card.engine-general .engine-missing").inner_text(),
+        check("HDEMUCS 声部分离权重" in page.locator(".engine-card.engine-guitar .engine-missing").inner_text(),
               "the missing engine names the exact weight it needs")
         check("1/2 个模式已就绪" in page.locator(".header-note").inner_text() or
               "1/2 个模式已就绪" in page.locator(".connect-status").inner_text(),
@@ -270,7 +270,7 @@ def main() -> int:
         page.wait_for_function("document.body.dataset.route === '/connect'", timeout=5000)
         page.wait_for_timeout(250)
         toasts = page.locator("#toastRoot").inner_text()
-        check("当前模式缺少组件" in toasts and "HDEMUCS 去鼓权重" in toasts,
+        check("当前模式缺少组件" in toasts and "HDEMUCS 声部分离权重" in toasts,
               "starting an unready mode explains which component is missing")
         check(not posted_jobs, "unready mode is blocked before POST /api/v1/jobs")
 

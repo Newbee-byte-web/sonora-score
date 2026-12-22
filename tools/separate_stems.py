@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Strip drums from a mixed song with torchaudio's HDEMUCS model.
+"""HDEMUCS stems for the guitar workflow (plus the legacy harmonic mix).
 
-The output is a ``bass + other + vocals`` harmonic mix.  General-music
-transcription feeds that mix to Basic Pitch, an instrument-agnostic model, so
-percussion hits do not become spurious piano notes.  This is only used by the
-opt-in general mode; the piano workflow (Transkun) is untouched.
+The default harmonic output is still ``bass + other + vocals`` for backwards
+compatibility.  Guitar mode also writes the HDEMUCS ``other`` stem: it normally
+contains the guitar and is a much narrower input than all pitched stems.  A
+guitar-only recording is kept raw by the caller (no stem replacement).
 
 Reads  曲目/<id>/00_audio.wav (44.1 kHz WAV made by preprocess.py)
-Writes 曲目/<id>/30_general_mix.wav and 30_general_mix.json
+Writes 曲目/<id>/30_general_mix.wav and 30_general_mix.json (default); with
+       --guitar-out also writes the isolated other-stem WAV.
 
 The 319 MB HDEMUCS checkpoint is provided by the installed torchaudio package
 and is fetched into its normal cache on first use.
@@ -62,6 +63,7 @@ def _fade_window(length: int, fade: int, has_prev: bool, has_next: bool) -> torc
 
 
 def separate(audio_path: Path, out_path: Path, stats_path: Path,
+              guitar_out_path: Path | None = None,
               segment_seconds: float = 30.0, overlap_seconds: float = 3.0) -> dict:
     if not audio_path.is_file():
         raise SystemExit(f"audio not found: {audio_path}")
@@ -90,6 +92,7 @@ def separate(audio_path: Path, out_path: Path, stats_path: Path,
         raise SystemExit(f"unexpected HDEMUCS sources order: {sources}")
 
     harmonic = torch.zeros((2, total), dtype=torch.float32)
+    guitar_focus = torch.zeros((2, total), dtype=torch.float32) if guitar_out_path else None
     weight_sum = torch.zeros(total, dtype=torch.float32)
     source_energy = {name: 0.0 for name in SOURCES}
     for index, (start, end) in enumerate(spans, 1):
@@ -101,6 +104,8 @@ def separate(audio_path: Path, out_path: Path, stats_path: Path,
         # The four estimated stems reconstruct the mixture.  Keep only the
         # pitched instruments (drop drums), then overlap-add back to full length.
         harmonic[:, start:end] += sum(separated[sources.index(name)] for name in HARMONIC_SOURCES) * window
+        if guitar_focus is not None:
+            guitar_focus[:, start:end] += separated[sources.index("other")] * window
         weight_sum[start:end] += window
         for source_index, name in enumerate(SOURCES):
             source_energy[name] += float((separated[source_index].square() * window).sum())
@@ -115,6 +120,13 @@ def separate(audio_path: Path, out_path: Path, stats_path: Path,
     if peak > 1.0:
         mix_np = np.clip(mix_np, -1.0, 1.0)
     sf.write(str(out_path), mix_np, SAMPLE_RATE, subtype="PCM_16")
+
+    if guitar_focus is not None:
+        focus_np = np.asarray((guitar_focus / weight_sum.clamp_min(1e-6)).numpy().T, dtype=np.float32)
+        focus_peak = float(np.max(np.abs(focus_np))) if focus_np.size else 0.0
+        if focus_peak > 1.0:
+            focus_np = np.clip(focus_np, -1.0, 1.0)
+        sf.write(str(guitar_out_path), focus_np, SAMPLE_RATE, subtype="PCM_16")
 
     energy_total = sum(source_energy.values()) or 1.0
     stats = {
@@ -136,6 +148,12 @@ def separate(audio_path: Path, out_path: Path, stats_path: Path,
         "outputPeak": round(peak, 6),
         "runtimeSeconds": round(time.monotonic() - started, 2),
     }
+    if guitar_focus is not None:
+        stats["guitarFocus"] = {
+            "output": guitar_out_path.name,
+            "source": "other",
+            "peak": round(focus_peak, 6),
+        }
     stats_path.write_text(json.dumps(stats, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"[separate] wrote {out_path.name} ({out_path.stat().st_size} bytes); "
           f"energy share {stats['sourceEnergyShare']}", flush=True)
@@ -148,11 +166,14 @@ def main() -> int:
     parser.add_argument("--audio", default="00_audio.wav")
     parser.add_argument("--out", default="30_general_mix.wav")
     parser.add_argument("--stats", default="30_general_mix.json")
+    parser.add_argument("--guitar-out", default=None,
+                        help="Optional path for the isolated HDEMUCS other stem used by guitar mode.")
     parser.add_argument("--segment-seconds", type=float, default=30.0)
     parser.add_argument("--overlap-seconds", type=float, default=3.0)
     args = parser.parse_args()
     folder = ROOT / "曲目" / args.id
     separate(folder / args.audio, folder / args.out, folder / args.stats,
+             guitar_out_path=(folder / args.guitar_out) if args.guitar_out else None,
              segment_seconds=args.segment_seconds, overlap_seconds=args.overlap_seconds)
     return 0
 

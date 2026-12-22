@@ -8,6 +8,13 @@ Transkun + Beat This! → 量化谱面 → 卷帘 / 五线谱 / 简谱 → 保�
 
 > 当前是**本机使用版**，没有公网部署，没有 HTTPS 终止、邮件验证、找回密码或 OAuth；不要把服务直接暴露到公网。
 
+## v1.5.0 / API 0.8.0（2026-12-22 凌晨）：模式「多乐器」→「转吉他谱」
+
+- 工作台第二模式从 `general` 换成 `guitar`：独奏保留原音频，混音由 HDEMUCS 仅取 `other` 声部；Guitar-tuned Basic Pitch 高置信度识别音高，TabSampler（MIT，`tools/tabsampler`）解码标准调弦六弦品位。旧 `general` 报告仍可读，但旧 `general` 值不能提交新任务。
+- 新生成的吉他页三视图全用同一份弦品数据：六弦列 + 块内品位的卷帘 + 底部 6×23 指板；单个 Treble8vb 吉他高音谱号（谱面高写八度，每音标弦名+品）；吉他简谱音级/时值 + 弦品小签。钢琴左右手控件隐藏；试听仍是钢琴采样并明示不是吉他音色。仅标准调弦、无变调夹、≤22品；弦/品是推荐按法，非原手别/指法金标。
+- 音高阈值 onset 0.70 / frame 0.40 / 最短 58 ms / 音符置信度 ≥0.55。一条公开授权 GuitarSet 轨的本地探针：pitch P/R/F1 = 0.900/0.931/0.915，匹配54音的恰合弦品 41/54；按法预设同轨调过，非留出泛化保证。详见 `logs/web/GUITAR_MODE_VALIDATION.md`、`logs/web/guitar_accuracy_metrics.json`。
+- 验收：`tools/guitar_page_test.py` 26/26，`web/workbench_section_test.py` 82/82（真实全曲吉他上传/报告/三视图/钢琴复跑/移动端），engine 49/49、environment 48/48、report 26/26（legacy general 兼容）、general_regression 6/6、job_manager 12/12、fresh DB smoke 83/83；重建双模式模板后的 piano `browser_smoke.py` 105/105、`practice_page_test.py` 84/84。`API_CONTRACT.md` 更新完整吉他数据契约。
+
 ## v1.4.1 / API 0.7.0（2026-12-21 晚）：另一个电脑上的公开包可用性修复
 
 从公开 v1.4.0 ZIP 在隔离目录启动后复现了用户报告：①工作台示例仍指向作者本机的 One night，音频 404 后按钮禁用；②示例/主页/谱库多处链接到未随公开包发布的 `dist/跟弹学习页_v2.html`、`dist/跟弹学习页_v2.mid`，点击 404；③已安装依赖但没有 Torch Hub 权重时连接显示 0/2、缺 Beat This! + HDEMUCS，却只能看不能修。

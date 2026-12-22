@@ -48,7 +48,7 @@ def build_raw_roll(base_roll: dict, perf: dict, qmap: dict) -> dict:
         off_ms = int(round(float(n["offset_s"]) * 1000))
         if off_ms <= on_ms:
             raise SystemExit(f"non-positive raw note duration at source row {src}")
-        notes.append({
+        item = {
             "onMs": on_ms,
             "offMs": off_ms,
             "pitch": int(n["pitch"]),
@@ -56,7 +56,16 @@ def build_raw_roll(base_roll: dict, perf: dict, qmap: dict) -> dict:
             "hand": e.get("hand") or "",
             "eventId": e["eventId"],
             "sourceIndex": src,
-        })
+        }
+        if isinstance(e.get("string"), int) and isinstance(e.get("fret"), int):
+            item.update({
+                "string": int(e["string"]), "fret": int(e["fret"]),
+                "stringNumber": 6 - int(e["string"]),
+                "positionPosterior": float(e.get("positionPosterior") or 0.0),
+                "confidence": float(e.get("confidence") or 0.0),
+                "alternatives": e.get("alternatives") or [],
+            })
+        notes.append(item)
     notes.sort(key=lambda n: (n["onMs"], n["pitch"], n["offMs"], n["eventId"]))
     out["notes"] = notes
     out["eventIds"] = [n["eventId"] for n in notes]
@@ -64,6 +73,9 @@ def build_raw_roll(base_roll: dict, perf: dict, qmap: dict) -> dict:
     out["source"] = "20_perf_primary.json raw onset_s/offset_s (no score quantization)"
     out["durationMode"] = "raw"
     out["pedalExtensionApplied"] = False
+    if out.get("transcriptionMode") == "guitar":
+        out["source"] = "20_perf_primary.json raw guitar onset_s/offset_s with inferred string/fret"
+        out["durationMode"] = "guitar-raw"
     return out
 
 

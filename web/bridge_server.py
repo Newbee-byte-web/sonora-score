@@ -49,7 +49,7 @@ JOBS_DIR = ROOT / "logs" / "web" / "jobs"
 UPLOAD_DIR = ROOT / "logs" / "web" / "uploads"
 DB_PATH = ROOT / "logs" / "web" / "sonora.sqlite3"
 SERVICE_NAME = "sonora-local-bridge"
-SERVICE_VERSION = "0.7.0"
+SERVICE_VERSION = "0.8.0"
 MODEL_ID = "transkun-2+beat-this"
 MAX_UPLOAD_BYTES = 320 * 1024 * 1024
 MAX_AUDIO_SECONDS = transcribe_job.MAX_DURATION_SECONDS
@@ -346,7 +346,7 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
     repair_manager = engine_repair.EngineRepairManager()
 
     class Handler(BaseHTTPRequestHandler):
-        server_version = "SonoraApp/0.7"
+        server_version = "SonoraApp/0.8"
         protocol_version = "HTTP/1.1"
 
         def log_message(self, fmt, *args):
@@ -546,7 +546,7 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
                     "ok": True, "serviceName": SERVICE_NAME, "version": SERVICE_VERSION,
                     "engineReady": any(mode.get("ready") for mode in modes), "models": [{
                         "id": MODEL_ID, "name": "Transkun 2 + Beat This!",
-                        "description": "Sonora 本地桥接服务：同一连接下提供钢琴独奏与多乐器 / 混合音乐两种模式",
+                        "description": "Sonora 本地桥接服务：同一连接下提供钢琴独奏与吉他六线谱两种模式",
                         "durationMode": "raw+pedal",
                     }],
                     "transcriptionModes": modes,
@@ -558,7 +558,8 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
                                "maxActiveJobsTotal": MAX_ACTIVE_JOBS_TOTAL},
                     "features": ["accounts", "scores_sync", "audio_upload", "background_jobs",
                                  "job_cancel", "job_resume", "player_page", "midi_export",
-                                 "general_transcription", "environment_checkup", "engine_repair"],
+                                 "guitar_transcription", "guitar_string_fret", "guitar_views",
+                                 "environment_checkup", "engine_repair"],
                     "activeJobs": manager.active_count(),
                     "authRequiredForJobs": True,
                 }
@@ -591,7 +592,7 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
             if path == "/api/v1/models":
                 self._json(200, {"ok": True, "models": [{
                     "id": MODEL_ID, "name": "Transkun 2 + Beat This!",
-                    "description": "Sonora 本地桥接服务：同一连接下提供钢琴独奏与多乐器 / 混合音乐两种模式",
+                    "description": "Sonora 本地桥接服务：同一连接下提供钢琴独奏与吉他六线谱两种模式",
                 }]})
                 return
 

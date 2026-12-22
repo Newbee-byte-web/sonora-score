@@ -111,7 +111,7 @@ def main() -> int:
                 "sha256": hashlib.sha256(beat_data).hexdigest(),
             },
             "hdemucs_weights": {
-                "label": "HDEMUCS 去鼓权重", "relative": "torchaudio/models/hdemucs_high_trained.pt",
+                "label": "HDEMUCS 声部分离权重", "relative": "torchaudio/models/hdemucs_high_trained.pt",
                 "url": base + "/hd", "bytes": len(hd_data),
                 "sha256": hashlib.sha256(hd_data).hexdigest(),
             },
@@ -159,7 +159,7 @@ def main() -> int:
                 "sha256": hashlib.sha256(beat_data).hexdigest(),
             },
             "hdemucs_weights": {
-                "label": "HDEMUCS 去鼓权重", "relative": "torchaudio/models/hdemucs_high_trained.pt",
+                "label": "HDEMUCS 声部分离权重", "relative": "torchaudio/models/hdemucs_high_trained.pt",
                 "url": base + "/hd", "bytes": len(hd_data),
                 "sha256": hashlib.sha256(hd_data).hexdigest(),
             },
@@ -190,7 +190,7 @@ def main() -> int:
                 "url": base + "/beat", "bytes": len(beat_data), "sha256": "0" * 64,
             },
             "hdemucs_weights": {
-                "label": "HDEMUCS 去鼓权重", "relative": "torchaudio/models/hdemucs_high_trained.pt",
+                "label": "HDEMUCS 声部分离权重", "relative": "torchaudio/models/hdemucs_high_trained.pt",
                 "url": base + "/hd", "bytes": len(hd_data),
                 "sha256": hashlib.sha256(hd_data).hexdigest(),
             },
@@ -229,7 +229,7 @@ def main() -> int:
                 "sha256": hashlib.sha256(beat_data).hexdigest(),
             },
             "hdemucs_weights": {
-                "label": "HDEMUCS 去鼓权重", "relative": "torchaudio/models/hdemucs_high_trained.pt",
+                "label": "HDEMUCS 声部分离权重", "relative": "torchaudio/models/hdemucs_high_trained.pt",
                 "url": base + "/hd", "bytes": len(hd_data),
                 "sha256": hashlib.sha256(hd_data).hexdigest(),
             },

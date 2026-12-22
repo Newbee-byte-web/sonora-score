@@ -102,6 +102,7 @@ def main() -> int:
     full_measure_count = int((len(beats) - pickup_beats) // ts[0])
     measure_count = full_measure_count + (1 if pickup_beats else 0)
 
+    guitar_mode = notes_doc.get("transcriptionMode") == "guitar"
     rows: list[dict] = []
     for i, n in enumerate(notes_doc["notes"]):
         raw_on = tick_from_time(float(n["onset_s"]), beats)
@@ -113,7 +114,7 @@ def main() -> int:
         off_tick = min(off_tick, total_ticks)
         if off_tick <= on_tick:
             raise SystemExit(f"note #{i} disappeared after clamping: {on_tick}, {off_tick}")
-        rows.append({
+        row = {
             "eventId": f"n{i:04d}",
             "sourceIndex": i,
             "pitch": int(round(n["pitch"])),
@@ -123,7 +124,15 @@ def main() -> int:
             "raw_on_tick": round(raw_on, 3),
             "raw_off_tick": round(raw_off, 3),
             "hand": "",
-        })
+        }
+        if guitar_mode and isinstance(n.get("string"), int) and isinstance(n.get("fret"), int):
+            row.update({
+                "string": int(n["string"]), "fret": int(n["fret"]),
+                "positionPosterior": float(n.get("positionPosterior") or 0.0),
+                "confidence": float(n.get("confidence") or 0.0),
+                "alternatives": n.get("alternatives") or [],
+            })
+        rows.append(row)
 
     rows.sort(key=lambda r: (r["on_tick"], r["pitch"], r["off_tick"], r["sourceIndex"]))
 
@@ -138,6 +147,43 @@ def main() -> int:
         for (a, b), (c, d) in zip(intervals, intervals[1:]):
             if c < b:
                 overlap += 1
+    overlap_trimmed = 0
+    overlap_dropped = 0
+    if overlap and guitar_mode:
+        # A guitar line often re-plucks the same pitch immediately.  Snapping both
+        # notes to the same 1/32 grid can leave the previous note a few ticks too
+        # long.  For guitar, trim the earlier note at the next onset (or keep the
+        # higher-confidence one when onsets collide) instead of losing the job.
+        by_pitch_rows: dict[int, list[dict]] = {}
+        for row in rows:
+            by_pitch_rows.setdefault(row["pitch"], []).append(row)
+        drop_ids: set[str] = set()
+        for group in by_pitch_rows.values():
+            group.sort(key=lambda r: (r["on_tick"], -r.get("confidence", 0.0),
+                                      r["off_tick"], r["sourceIndex"]))
+            chosen: list[dict] = []
+            for row in group:
+                if chosen and row["on_tick"] < chosen[-1]["off_tick"]:
+                    previous = chosen[-1]
+                    if row["on_tick"] <= previous["on_tick"]:
+                        overlap_dropped += 1
+                        if row.get("confidence", 0.0) > previous.get("confidence", 0.0):
+                            drop_ids.add(previous["eventId"])
+                            chosen[-1] = row
+                        else:
+                            drop_ids.add(row["eventId"])
+                        continue
+                    previous["off_tick"] = row["on_tick"]
+                    overlap_trimmed += 1
+                    if previous["off_tick"] - previous["on_tick"] < MIN_DURATION:
+                        drop_ids.add(previous["eventId"])
+                        chosen[-1] = row
+                        overlap_dropped += 1
+                        continue
+                chosen.append(row)
+        if drop_ids:
+            rows = [r for r in rows if r["eventId"] not in drop_ids]
+        overlap = 0
     if overlap:
         raise SystemExit(f"quantisation created {overlap} same-pitch overlaps; do not write silently")
 
@@ -198,6 +244,22 @@ def main() -> int:
         "handNote": "hand is unknown in P3 v1; empty string. No midi>=split hard assignment.",
         "source": "20_perf_primary.json + 41_structure.json",
     }
+    if guitar_mode:
+        guitar_meta = dict(notes_doc.get("guitar") or {})
+        guitar_meta["positions"] = [{
+            "eventId": r["eventId"], "string": r["string"], "fret": r["fret"],
+            "stringNumber": 6 - r["string"], "positionPosterior": r["positionPosterior"],
+            "confidence": r["confidence"], "alternatives": r["alternatives"],
+        } for r in rows if "string" in r]
+        if len(guitar_meta["positions"]) != len(rows):
+            raise SystemExit("guitar score is missing string/fret positions for some notes")
+        guitar_meta["overlapTrimmed"] = overlap_trimmed
+        guitar_meta["overlapDropped"] = overlap_dropped
+        score_code["transcriptionMode"] = "guitar"
+        score_code["guitar"] = guitar_meta
+        score_code["handNote"] = (
+            "guitar mode stores plucked string/fret positions, not left/right-hand labels; "
+            "hand stays empty because this is not a piano-hand split.")
     (folder / "60_score_code.json").write_text(
         json.dumps(score_code, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
