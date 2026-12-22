@@ -54,7 +54,7 @@ def main() -> int:
     modes = health.get("transcriptionModes") or []
     mode_by_id = {m.get("id"): m for m in modes}
     cache = health.get("engineCache") or {}
-    check(health.get("ok") is True and health.get("version") == "0.10.0", "health is ok and reports server 0.10.0")
+    check(health.get("ok") is True and health.get("version") == "0.11.0", "health is ok and reports server 0.11.0")
     check([m.get("id") for m in modes] == ["piano", "guitar"], "health reports piano and guitar in stable order")
     check(all(m.get("ready") is True and m.get("missing") == [] for m in modes),
           "both local engines report real readiness in the full test environment")
@@ -128,16 +128,16 @@ def main() -> int:
         check(page.locator(".engine-card").count() == 2, "both engine cards render before any connection test")
         check(page.locator(".engine-state").all_inner_texts() == ["待检测", "待检测"],
               "cards start in a not-yet-probed state instead of faking online readiness")
-        check(page.locator(".engine-card.engine-piano .engine-current").count() == 1 and
-              "钢琴独奏" in page.locator(".header-note").inner_text(),
-              "current workbench mode is identified as piano by default")
+        check(page.locator(".engine-current").all_inner_texts() == ["独立工作区", "独立工作区"] and
+              "双引擎就绪状态" in page.locator(".header-note").inner_text(),
+              "engine room is neutral infrastructure, with neither workspace selected")
         check(page.locator("#connModel").input_value() == "transkun-2+beat-this", "connection id is still the shared bridge model id")
         check("服务模型 ID" in page.locator("label[for=connModel]").inner_text() and
-              "不是转谱模式" in page.locator(".connect-form-panel .hint").inner_text(),
-              "connection id is clearly distinguished from transcription mode")
-        check("共用" in page.locator(".connect-form-panel .hint").inner_text() and
-              "模式在工作台选择" in page.locator(".connect-form-panel .hint").inner_text(),
-              "helper text explains that both modes share the id")
+              "不是转谱类型" in page.locator(".connect-form-panel .hint").inner_text(),
+              "connection id is clearly distinguished from a workspace type")
+        check("不是转谱类型" in page.locator(".connect-form-panel .hint").inner_text() and
+              "独立提交" in page.locator(".connect-form-panel .hint").inner_text(),
+              "helper text distinguishes connection id from the two independent workspaces")
         check(page.locator(".engine-inventory-empty").count() == 1 and
               "测试连接后" in page.locator(".engine-inventory-empty").inner_text(),
               "cache/diagnostics panel has an honest pre-probe empty state")
@@ -155,7 +155,7 @@ def main() -> int:
         saved = page.evaluate("JSON.parse(localStorage.getItem('sonora.app.v1')).connection")
         check([m.get("id") for m in saved.get("modes", [])] == ["piano", "guitar"] and
               all(m.get("ready") is True for m in saved["modes"]), "successful test stores per-mode readiness")
-        check(saved.get("version") == "0.10.0" and saved.get("engineCache", {}).get("items", []).__len__() == 5,
+        check(saved.get("version") == "0.11.0" and saved.get("engineCache", {}).get("items", []).__len__() == 5,
               "successful test stores engine version and cache footprint")
         check(page.locator(".engine-state").all_inner_texts() == ["已就绪", "已就绪"],
               "both cards switch to 已就绪 after the real health probe")
@@ -187,18 +187,19 @@ def main() -> int:
             page.wait_for_timeout(80)
         snap(page, "50-engine-section-ready.png")
 
-        # Switch the workbench mode to guitar, return and confirm the marker follows.
+        # Enter the guitar workspace, then return: the engine page stays neutral.
         page.locator("a.nav-link[href='#/app']").click()
         page.wait_for_function("document.body.dataset.route === '/app'", timeout=5000)
-        page.locator("label.mode-option").filter(has_text="转吉他谱").click()
-        page.wait_for_function("JSON.parse(localStorage.getItem('sonora.app.v1')).transcriptionMode === 'guitar'", timeout=5000)
+        page.locator(".workspace-choice[data-workspace='guitar']").click()
+        page.wait_for_function("document.body.dataset.route === '/app/guitar'", timeout=5000)
         page.wait_for_timeout(350)
         page.locator("a.nav-link[href='#/connect']").click()
         page.wait_for_function("document.body.dataset.route === '/connect'", timeout=5000)
         page.wait_for_timeout(350)
-        check(page.locator(".engine-card.engine-guitar .engine-current").count() == 1 and
-              "吉他六线谱" in page.locator(".header-note").inner_text(),
-              "current-mode marker follows the workbench selection to guitar")
+        check(page.locator(".engine-current").count() == 2 and
+              "当前工作台" not in page.locator(".header-note").inner_text() and
+              page.locator(".engine-card.is-current").count() == 0,
+              "leaving a separate workspace does not mark an engine as a shared selected mode")
 
         # Recheck uses the existing saved form config and produces a fresh timestamp.
         before = page.evaluate("JSON.parse(localStorage.getItem('sonora.app.v1')).connection.lastTestedAt")
@@ -266,6 +267,8 @@ def main() -> int:
         page.on("request", lambda req: posted_jobs.append(req.url) if req.method == "POST" and req.url.endswith("/api/v1/jobs") else None)
         page.locator("a.nav-link[href='#/app']").click()
         page.wait_for_function("document.body.dataset.route === '/app'", timeout=5000)
+        page.locator(".workspace-choice[data-workspace='guitar']").click()
+        page.wait_for_function("document.body.dataset.route === '/app/guitar'", timeout=5000)
         page.locator("#fileInput").set_input_files(str(guard_wav))
         page.wait_for_selector(".file-view", timeout=15000)
         page.wait_for_timeout(300)

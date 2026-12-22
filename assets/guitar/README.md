@@ -38,3 +38,12 @@ FluidR3_GM · CC BY 3.0”的署名。详细逐文件哈希见 `manifest.json`�
 试听是由识别出的 **弦/品 → 音高** 用采样重新合成的吉他伴奏，不是用户原曲、
 不是原演奏者录音，也不含人声或伴奏。音色是真实吉他采样，但节奏/力度/音高仍
 来自模型初稿；请对照原音频。
+
+## 原创吉他示例音频（v1.8.0）
+
+`web/assets/sonora-guitar-demo.wav` 由 `tools/build_guitar_demo_audio.py` 使用
+上述 26 个已授权 CC BY 3.0 根音合成，是本项目原创的四小节 C–Am–F–G
+标准调弦指弹练习（80 BPM、34 个原拨弦、14.2 秒），不是任何商业歌曲或原曲录音。
+它以 `test_guitar_demo_002` 走真实 SynthTab 吉他流水线，生成随包的
+`web/assets/sample-sonora-guitar.html` 与 `.mid`（模型初稿 108 音、7 小节、
+81.08 BPM、C major）。它只在吉他工作台出现；钢琴示例仍是 Salamander 大钢琴。

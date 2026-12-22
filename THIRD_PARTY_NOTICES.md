@@ -36,6 +36,11 @@ Sonora 的原创源代码与界面不包含下列组件的源代码；运行时�
 - The playback engine is original code; it chooses the nearest root and shifts
   at most one semitone. Guitar pages use these real guitar samples instead of
   Salamander piano. The piano sample bank above is unchanged for piano pages.
+- **v1.8.0 original demo audio**: `web/assets/sonora-guitar-demo.wav` is an
+  original four-bar C–Am–F–G fingerpicked composition rendered only from those
+  already-credited CC BY 3.0 roots by `tools/build_guitar_demo_audio.py`; it is
+  not a copy of any commercial recording. Its generated practice page/MIDI uses
+  the same SynthTab guitar path and the same credited guitar playback samples.
 
 ## Python packages used at runtime
 

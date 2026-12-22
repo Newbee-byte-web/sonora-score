@@ -21,16 +21,16 @@ MODE_ORDER = ("piano", "guitar")
 # source of truth for `ready`/`missing`; these fields only describe intent.
 MODE_DISPLAY = {
     "piano": {
-        "badge": "默认 · 钢琴",
+        "badge": "钢琴 · 独立工作区",
         "engine": "Transkun 2 + Beat This!",
         "bestFor": "优先用较纯净的钢琴独奏录音；尽量避开人声、吉他、鼓或其它乐器",
         "description": "请尽量找较纯净的钢琴曲目。Transkun 2 识别钢琴音符，Beat This! 估计节拍；保留踏板与钢琴细节，量化到五线谱、卷帘与 MIDI。含人声/鼓/其它乐器的混音不能保证准确。",
     },
     "guitar": {
-        "badge": "吉他 · 六线谱",
+        "badge": "吉他 · 独立工作区",
         "engine": "干净吉他：SynthTab TabCNNx4 直接六弦/品位模型；混音回退：HTDemucs_6s + Basic Pitch + TabSampler",
         "bestFor": "优先用较纯净的吉他独奏/清唱伴奏录音；混音准确率明显较低",
-        "description": "请尽量找较纯净的吉他（或钢琴）曲目。六轨能量显示吉他 ≥97% 时用 SynthTab 吉他模型直接识别每弦每品并补回重复拨弦；吉他不可闻或以人声/钢琴/鼓为主时不要期待吉他谱。含其它乐器的混音改走 HTDemucs_6s 独立吉他轨 + 串音剔除 + Basic Pitch + TabSampler 保守回退。",
+        "description": "请尽量找较纯净的吉他曲目。六轨能量显示吉他 ≥97% 时用 SynthTab 吉他模型直接识别每弦每品并补回重复拨弦；吉他不可闻或以人声/钢琴/鼓为主时不要期待吉他谱。含其它乐器的混音改走 HTDemucs_6s 独立吉他轨 + 串音剔除 + Basic Pitch + TabSampler 保守回退。",
     },
 }
 

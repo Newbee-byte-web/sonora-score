@@ -155,10 +155,15 @@ def main() -> int:
                           open_note["onMs"] + 20)
             page.wait_for_timeout(160)
             open_string = 6 - open_note["string"]
-            check(f"{open_string}弦 · 空弦（0）" in page.locator("#guitarCueMain").inner_text() and
-                  "左手不用按" in page.locator("#guitarCueHelp").inner_text() and
-                  "右手直接拨响" in page.locator("#guitarCueHelp").inner_text(),
-                  "an open-string note is explicitly explained as no left-hand press")
+            open_main = page.locator("#guitarCueMain").inner_text()
+            open_help = page.locator("#guitarCueHelp").inner_text()
+            # A chord group may contain other fretted strings at the same
+            # onset, so the help can say "…是空弦，不用按左手" rather than
+            # the solo-note wording "左手不用按".  Both explicitly free the
+            # left hand for this open string and still give a right-hand pluck.
+            check(f"{open_string}弦 · 空弦（0）" in open_main and
+                  "不用按左手" in open_help and "右手" in open_help and "拨响" in open_help,
+                  "an open-string note is explicitly explained as no left-hand press, including inside a chord group")
             page.evaluate("(v) => { const s=document.getElementById('seek'); s.value=String(v); s.dispatchEvent(new Event('input',{bubbles:true})); }",
                           first_note["onMs"] + 25)
             page.wait_for_timeout(120)

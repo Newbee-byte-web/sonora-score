@@ -38,11 +38,21 @@ def build_raw_roll(base_roll: dict, perf: dict, qmap: dict) -> dict:
     """Use the unquantized performance note durations, keep score-derived labels."""
     raw_notes = perf["notes"]
     by_source = {int(e["sourceIndex"]): e for e in qmap["events"]}
-    if sorted(by_source) != list(range(len(raw_notes))):
+    guitar_mode = perf.get("transcriptionMode") == "guitar"
+    if guitar_mode:
+        # Guitar quantization intentionally drops the lower-confidence note when
+        # two re-plucked same-pitch notes collapse to the same onset grid cell.
+        # The roll must contain only the score's kept notes; a dropped raw note
+        # has no eventId/string/fret and cannot be represented as a score note.
+        if (not by_source or any(src < 0 or src >= len(raw_notes) for src in by_source)
+                or len(by_source) != len(qmap.get("events", []))):
+            raise SystemExit("guitar quantize map sourceIndex values are not unique valid note indices")
+    elif sorted(by_source) != list(range(len(raw_notes))):
         raise SystemExit("quantize map sourceIndex is not a 0..N-1 permutation")
     out = copy.deepcopy(base_roll)
     notes = []
-    for src, n in enumerate(raw_notes):
+    for src in sorted(by_source):
+        n = raw_notes[src]
         e = by_source[src]
         on_ms = int(round(float(n["onset_s"]) * 1000))
         off_ms = int(round(float(n["offset_s"]) * 1000))

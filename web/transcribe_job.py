@@ -72,30 +72,30 @@ def explain_job_failure(message: str, stage: str = "", mode: str = "piano") -> d
                 "stage": stage or "unknown", "suggestedMode": suggested_mode}
 
     if "没有识别到有音高的音符" in text or "没有识别到音符" in text:
-        hint = ("吉他模式会按高置信度阈值过滤和声泛音等杂音。换一段以吉他为主、音量更大、旋律更清晰的 15–60 秒片段；"
-                "如果原文件其实以钢琴为主，请改用钢琴模式。") if general else (
-                "先换一段更清晰、音量更大的钢琴录音；如果原文件以吉他为主，请在工作台改用“转吉他谱”模式。")
-        return result("no_pitched_notes", "没有识别到有音高的声部", hint, "piano" if general else None)
+        hint = ("吉他模式会按高置信度阈值过滤和声泛音等杂音。请在这个吉他工作区换一段以吉他为主、音量更大、旋律更清晰的 15–60 秒片段。"
+                "钢琴与吉他工作区相互独立，不会自动改用另一个模式；如果文件其实是钢琴，请回到工作台入口进入钢琴工作区重新上传。") if general else (
+                "请在这个钢琴工作区换一段更清晰、音量更大的钢琴录音。钢琴与吉他工作区相互独立，不会自动改用另一个模式；如果文件其实是吉他，请回到工作台入口进入吉他工作区重新上传。")
+        return result("no_pitched_notes", "没有识别到有音高的声部", hint, None)
     if "htdemucs_6s" in low or "demucs" in low or "hdemucs" in low:
         return result(
             "separation_failed", "吉他六轨分离没有完成",
             "吉他模式用 Demucs HTDemucs_6s 分出独立 guitar 轨，再过滤其它轨串音。"
             "先到转谱引擎页确认“吉他六线谱”已就绪并补全 HTDemucs_6s 权重；查看最近转谱日志；"
-            "如仍失败，可以改用钢琴模式重试。",
-            "piano" if general else None,
+            "如仍失败，请在吉他工作区保留草稿后重试；不会自动切换到钢琴模式。",
+            None,
         )
     if "basic pitch" in low:
         return result(
             "general_pitch_failed" if mode == "general" else "guitar_pitch_failed",
             "Basic Pitch 没有完成吉他音高识别",
-            "先查看最近转谱日志确认失败原因；可以换一段 15–60 秒的清晰片段，或改用钢琴模式重试。",
-            "piano" if general else None,
+            "先查看最近转谱日志确认失败原因；在这个吉他工作区换一段 15–60 秒、以吉他为主的清晰片段重试。",
+            None,
         )
     if "transkun" in low or "钢琴音符" in text:
         return result(
             "piano_pitch_failed", "Transkun 没有完成钢琴识别",
-            "先查看最近转谱日志；换一段更清晰的钢琴录音再试。如果音频以吉他为主，请改用“转吉他谱”模式。",
-            "guitar" if not general else None,
+            "先查看最近转谱日志；在这个钢琴工作区换一段更清晰的钢琴录音再试。钢琴工作区不会改用吉他模式。",
+            None,
         )
     if "beat this" in low or "节拍" in text:
         return result(
@@ -112,8 +112,8 @@ def explain_job_failure(message: str, stage: str = "", mode: str = "piano") -> d
                       "请转成 WAV、MP3 或 FLAC 后重试；尽量使用常见编码与正常音量，不要上传空文件。")
     if "量化后没有音符" in text:
         return result("quantize_empty", "量化后没有可用的谱面音符",
-                      "换一段节奏更清楚、演奏更完整的片段；吉他模式还可以试着改用钢琴模式。",
-                      "piano" if general else None)
+                      "换一段节奏更清楚、演奏更完整的片段，再在吉他工作区重试；不会改用钢琴模式。",
+                      None)
     if "midi 导出" in low or "unicodeencodeerror" in low:
         return result("midi_export_failed", "谱面 MIDI 导出失败",
                       "请保留草稿并查看最近转谱日志；这是导出阶段，不是识别阶段失败。可以再试一次。")
@@ -125,7 +125,7 @@ def explain_job_failure(message: str, stage: str = "", mode: str = "piano") -> d
                       "请查看最近转谱日志并再试一次；如果问题重复出现，把这回的日志或任务 ID 提供给开发者。")
     return result("transcription_failed", "转谱没有完成",
                   "请查看最近转谱日志，保留草稿后再试一次；也可以先用 15–60 秒的清晰片段验证。",
-                  "piano" if general else None)
+                  None)
 
 
 def build_rhythm_report(structure: dict) -> dict:

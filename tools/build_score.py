@@ -279,6 +279,10 @@ def main() -> int:
             "onsetAbsErrorTicksMean": round(sum(abs(r["on_tick"] - r["raw_on_tick"]) for r in rows) / len(rows), 2),
             "onsetAbsErrorTicksMax": round(max(abs(r["on_tick"] - r["raw_on_tick"]) for r in rows), 2),
             "overlapSamePitch": overlap,
+            # Guitar onset-collision policy: keep the higher-confidence
+            # same-pitch note; record intentional trims/drops for audit.
+            "overlapTrimmed": overlap_trimmed,
+            "overlapDropped": overlap_dropped,
         },
     }
     (folder / "60_quantize_map.json").write_text(

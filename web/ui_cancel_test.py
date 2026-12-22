@@ -56,6 +56,8 @@ def main() -> int:
         page.locator("[data-action='fill-demo']").click()
         page.locator("#authForm button[type=submit]").click()
         page.wait_for_function("document.body.dataset.route === '/app'", timeout=6000)
+        page.locator(".workspace-choice[data-workspace='piano']").click()
+        page.wait_for_function("document.body.dataset.route === '/app/piano'", timeout=5000)
         page.wait_for_selector("#dropzone")
 
         page.locator("a.nav-link[href='#/connect']").click()
@@ -64,6 +66,9 @@ def main() -> int:
         page.locator("#connectForm button[type=submit]").click()
         page.wait_for_function("document.querySelector('.connect-status')?.innerText.includes('已连接模型')", timeout=10000)
         page.locator("a.nav-link[href='#/app']").click()
+        page.wait_for_function("document.body.dataset.route === '/app'", timeout=5000)
+        page.locator(".workspace-choice[data-workspace='piano']").click()
+        page.wait_for_function("document.body.dataset.route === '/app/piano'", timeout=5000)
         page.wait_for_selector("#dropzone")
 
         page.locator("#fileInput").set_input_files(str(clip))

@@ -42,7 +42,10 @@
     key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9 2 2-2 2 2 2-2 2-2-2-2 2"/>',
     refresh: '<path d="M20 5v5h-5M4 19v-5h5"/><path d="M6.1 8.7A7 7 0 0 1 19 9M17.9 15.3A7 7 0 0 1 5 15"/>',
     fileText: '<path d="M6 3h8l4 4v14H6zM14 3v5h5M9 13h6M9 17h6"/>',
-    shield: '<path d="M12 3 4.5 6v6c0 4.2 3.1 7.2 7.5 9 4.4-1.8 7.5-4.8 7.5-9V6L12 3Z"/><path d="m8.5 12 2.4 2.4 4.5-4.8"/>'
+    shield: '<path d="M12 3 4.5 6v6c0 4.2 3.1 7.2 7.5 9 4.4-1.8 7.5-4.8 7.5-9V6L12 3Z"/><path d="m8.5 12 2.4 2.4 4.5-4.8"/>',
+    piano: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M8 4v10M12 4v10M16 4v10M6.5 14v6M10 14v6M14 14v6M17.5 14v6"/>',
+    guitar: '<path d="M15 4h4v4l-5 4c2.2 3.1 1.8 8-2.6 8-2.2 0-4.4-1.8-4.4-4.2 0-4.2 4.6-5.2 7.5-3.8L15 4Z"/><circle cx="9" cy="15" r="1"/><path d="m12 9 3-3"/>',
+    hourglass: '<path d="M6 3h12M6 21h12M7 3c0 5 4 5 5 9-1 4-5 4-5 9M17 3c0 5-4 5-5 9 1 4 5 4 5 9"/>'
   };
 
   function icon(name, cls = 'icon') {
@@ -64,9 +67,47 @@
   const SAMPLE_PROJECT = {
     id: 'sample-sonora-original', title: 'Sonora 示例练习', artist: 'Sonora 原创示例', durationSec: 11.8,
     noteCount: 24, measureCount: 5, bpm: 50, key: 'C major', badge: '内置示例',
-    status: 'ready', createdAt: '2026-12-21', sourceType: 'sample',
+    status: 'ready', createdAt: '2026-12-21', sourceType: 'sample', transcriptionMode: 'piano',
     audio: 'assets/sonora-demo.wav', link: 'assets/sample-sonora.html', midi: 'assets/sample-sonora.mid'
   };
+  const GUITAR_SAMPLE_PROJECT = {
+    id: 'sample-sonora-guitar', title: 'Sonora 吉他示例练习', artist: 'Sonora 原创吉他示例', durationSec: 14.2,
+    noteCount: 108, measureCount: 7, bpm: 81.08, key: 'C major', badge: '内置吉他示例',
+    status: 'ready', createdAt: '2026-12-22', sourceType: 'sample', transcriptionMode: 'guitar',
+    audio: 'assets/sonora-guitar-demo.wav', link: 'assets/sample-sonora-guitar.html',
+    midi: 'assets/sample-sonora-guitar.mid'
+  };
+  const WORKSPACE_META = {
+    piano: {
+      mode: 'piano', route: '/app/piano', number: '01', label: '钢琴转谱', icon: 'piano',
+      eyebrow: 'PIANO TRANSCRIPTION', tag: '大钢琴采样',
+      title: '把钢琴的声音，写成可跟弹的谱。',
+      description: 'Transkun 2 识别钢琴音符，Beat This! 估计节拍；保留踏板与更细的演奏细节。',
+      enter: '进入钢琴工作台', sampleLabel: '内置钢琴示例', note: 'Transkun 2 · 踏板延音 · 五线谱与 MIDI'
+    },
+    guitar: {
+      mode: 'guitar', route: '/app/guitar', number: '02', label: '吉他转谱', icon: 'guitar',
+      eyebrow: 'GUITAR TRANSCRIPTION', tag: '原声吉他采样',
+      title: '把拨弦的声音，写成六线谱。',
+      description: '干净吉他由 SynthTab 直接识别六弦品位，Basic Pitch 只补重复拨弦；听的是原声吉他采样。',
+      enter: '进入吉他工作台', sampleLabel: '内置吉他示例', note: 'SynthTab · 六线谱/弦品 · “现在怎么弹”'
+    }
+  };
+  function workspaceModeForPath(path) {
+    if (path === '/app/piano') return 'piano';
+    if (path === '/app/guitar') return 'guitar';
+    return null;
+  }
+  function workspaceRoute(mode) { return WORKSPACE_META[mode === 'guitar' ? 'guitar' : 'piano'].route; }
+  function projectMode(project) {
+    if (!project) return 'piano';
+    if (project.transcriptionMode === 'guitar' || project.mode === 'guitar' ||
+        project.report?.mode === 'guitar') return 'guitar';
+    return 'piano';
+  }
+  function sampleProjectForMode(mode) {
+    return mode === 'guitar' ? GUITAR_SAMPLE_PROJECT : SAMPLE_PROJECT;
+  }
 
   const DEMO_ACCOUNTS = [
     {
@@ -92,22 +133,22 @@
   };
   const ENGINE_META = {
     piano: {
-      index: '01', name: '钢琴独奏', badge: '默认 · 更精细', engine: 'Transkun 2 + Beat This!',
+      index: '01', name: '钢琴转谱', badge: '钢琴 · 独立工作区', engine: 'Transkun 2 + Beat This!',
       description: 'Transkun 2 识别钢琴音符，Beat This! 估计节拍；保留踏板与钢琴细节，量化到五线谱、卷帘与 MIDI。',
-      bestFor: '清晰的钢琴独奏录音'
+      bestFor: '较纯净的钢琴独奏录音'
     },
     guitar: {
-      index: '02', name: '吉他六线谱', badge: '吉他 · 弦品对应', engine: 'Demucs HTDemucs_6s 独立吉他轨 + Guitar-tuned Basic Pitch ONNX + TabSampler 指法解码',
-      description: 'Demucs 六轨分离出独立吉他轨，混音再过滤其它轨串音；纯吉他保留原始音频。Basic Pitch 用吉他阈值，TabSampler 推断六弦品位，出吉他卷帘、有“现在怎么弹”的提示、吉他五线谱和吉他简谱。',
-      bestFor: '清晰的原声/电吉他独奏，或以吉他为主的伴奏录音'
+      index: '02', name: '吉他转谱', badge: '吉他 · 独立工作区', engine: 'SynthTab TabCNNx4 直接弦品 + Basic Pitch 起音辅助（干净吉他）',
+      description: '较纯净吉他由 SynthTab 直接逐弦逐品识别；混音走 HTDemucs_6s 隔离回退。原声吉他采样试听，出六线谱与“现在怎么弹”提示。',
+      bestFor: '较纯净的吉他独奏，或吉他为主的清唱伴奏'
     }
   };
 
   function freshState() {
     return JSON.parse(JSON.stringify({
-      version: 2, accounts: DEMO_ACCOUNTS, sessionEmail: null,
-      connection: null, projects: [SAMPLE_PROJECT], drafts: [], activeJob: null,
-      transcriptionMode: 'piano'
+      version: 3, accounts: DEMO_ACCOUNTS, sessionEmail: null,
+      connection: null, projects: [SAMPLE_PROJECT, GUITAR_SAMPLE_PROJECT], drafts: [],
+      activeJobs: { piano: null, guitar: null }, activeJob: null
     }));
   }
 
@@ -119,17 +160,22 @@
     for (const demo of DEMO_ACCOUNTS) {
       if (!state.accounts.some(a => a.email.toLowerCase() === demo.email)) state.accounts.push({ ...demo });
     }
-    if (!Array.isArray(state.projects)) state.projects = [SAMPLE_PROJECT];
+    if (!Array.isArray(state.projects)) state.projects = [SAMPLE_PROJECT, GUITAR_SAMPLE_PROJECT];
     // v1.4.0 shipped a One night placeholder that only existed on the author's
     // machine. Replace old sample cards in existing localStorage with the
     // self-contained, public-safe original demo shipped in web/assets/.
     state.projects = state.projects.filter(p => !(p && p.sourceType === 'sample'));
-    if (!state.projects.some(p => p && p.id === SAMPLE_PROJECT.id)) state.projects.unshift(SAMPLE_PROJECT);
+    state.projects.unshift(GUITAR_SAMPLE_PROJECT, SAMPLE_PROJECT);
     if (!Array.isArray(state.drafts)) state.drafts = [];
+    for (const d of state.drafts) if (d && !['piano', 'guitar'].includes(d.mode)) d.mode = 'piano';
     if (!('connection' in state)) state.connection = null;
-    if (!('activeJob' in state)) state.activeJob = null;
-    if (state.transcriptionMode === 'general') state.transcriptionMode = 'guitar';
-    if (!['piano', 'guitar'].includes(state.transcriptionMode)) state.transcriptionMode = 'piano';
+    if (!state.activeJobs || typeof state.activeJobs !== 'object') {
+      const legacy = state.activeJob && typeof state.activeJob === 'object' ? state.activeJob : null;
+      state.activeJobs = { piano: null, guitar: null };
+      if (legacy) state.activeJobs[projectMode(legacy)] = legacy;
+    }
+    state.activeJob = state.activeJobs[workspaceModeForPath(routeParts().path) || 'piano'] || null;
+    delete state.transcriptionMode;
     if (state.connection && Array.isArray(state.connection.modes) &&
         state.connection.modes.some(m => m && m.id === 'general')) {
       state.connection.status = 'saved';
@@ -139,27 +185,29 @@
     }
     if (state.sessionEmail && !state.accounts.some(a => a.email === state.sessionEmail)) state.sessionEmail = null;
     for (const account of state.accounts) delete account.passwordHash;
-    state.version = 2;
+    state.version = 3;
     saveState();
   } catch (err) {
     state = freshState();
   }
 
   let draft = null;
+  let draftWorkspaceMode = null;
+  const draftCache = { piano: null, guitar: null };
   let pendingNext = '';
   let lastFocused = null;
   let modalSeq = 0;
   let dbPromise = null;
   let connectionBusy = false;
-  let jobPollTimer = null;
-  let jobPollingId = null;
-  let jobPollFailures = 0;
+  const jobPoll = {
+    piano: { timer: null, id: null, failures: 0 },
+    guitar: { timer: null, id: null, failures: 0 }
+  };
   let appBooted = false;
   let heroWheelAccum = 0;
   let heroWheelDirection = 0;
   let heroWheelResetTimer = null;
   let heroWheelLocked = false;
-  let reportRerunBusy = false;
   let checkupSnapshot = null;
   let checkupLoading = false;
   let checkupError = '';
@@ -175,6 +223,32 @@
 
   function saveState() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) { /* private mode / quota */ }
+  }
+  function activeJobForMode(mode) {
+    if (!state.activeJobs) state.activeJobs = { piano: null, guitar: null };
+    return state.activeJobs[mode === 'guitar' ? 'guitar' : 'piano'] || null;
+  }
+  function activeJob(mode = workspaceModeForPath(routeParts().path) || draftWorkspaceMode || 'piano') {
+    return activeJobForMode(mode);
+  }
+  function setActiveJob(job, mode = workspaceModeForPath(routeParts().path) || draftWorkspaceMode || 'piano') {
+    const key = mode === 'guitar' ? 'guitar' : 'piano';
+    if (!state.activeJobs) state.activeJobs = { piano: null, guitar: null };
+    state.activeJobs[key] = job || null;
+    if (workspaceModeForPath(routeParts().path) === key) state.activeJob = job || null;
+  }
+  function allActiveJobs() {
+    return ['piano', 'guitar'].map(mode => [mode, activeJobForMode(mode)]).filter(([, job]) => !!job);
+  }
+  function currentWorkspaceMode() { return workspaceModeForPath(routeParts().path); }
+  function draftsFor(account, mode) {
+    if (!account) return [];
+    return state.drafts.filter(d => d && d.ownerEmail === account.email &&
+      (mode === 'guitar' ? d.mode === 'guitar' : d.mode !== 'guitar'));
+  }
+  function projectsForMode(account, mode, generatedOnly = false) {
+    const items = generatedOnly ? generatedProjects(account) : visibleProjects(account);
+    return items.filter(p => p && projectMode(p) === (mode === 'guitar' ? 'guitar' : 'piano'));
   }
   function currentAccount() {
     if (!state.sessionEmail) return null;
@@ -307,12 +381,13 @@
   }
   async function bootApp() {
     await restoreServerSession();
-    if (state.activeJob && state.activeJob.status === 'preparing' && !state.activeJob.jobId) {
-      state.activeJob.status = 'error'; state.activeJob.stage = 'error';
-      state.activeJob.stageLabel = '上传未完成';
-      state.activeJob.error = '页面刷新时上传还没有完成。请回到草稿，再点一次“开始转谱”。';
-      saveState();
+    for (const [jobMode, job] of allActiveJobs()) {
+      if (job.status === 'preparing' && !job.jobId) {
+        job.status = 'error'; job.stage = 'error'; job.stageLabel = '上传未完成';
+        job.error = '页面刷新时上传还没有完成。请回到草稿，再点一次“开始转谱”。';
+      }
     }
+    saveState();
     if (!location.hash) history.replaceState(null, '', location.pathname + location.search + '#/');
     appBooted = true;
     renderRoute();
@@ -415,7 +490,8 @@
     const user = currentAccount();
     const links = [['/', '首页', 'home'], ['/app', '工作台', 'wave'], ['/library', '谱库', 'library'], ['/connect', '转谱引擎', 'link'], ['/checkup', '环境体检', 'shield']];
     const linkHtml = links.map(([href, label, ico]) => {
-      const active = path === href || (href === '/library' && path === '/my-scores');
+      const active = path === href || (href === '/library' && path === '/my-scores') ||
+        (href !== '/' && path.startsWith(href + '/'));
       const current = path === href ? 'aria-current="page"' : active ? 'aria-current="location"' : '';
       return `<a class="nav-link ${active ? 'active' : ''}" href="#${href}" ${current}>${icon(ico)}${label}</a>`;
     }).join('');
@@ -550,8 +626,8 @@
     return c && Array.isArray(c.modes) ? c.modes.filter(m => m && typeof m.id === 'string') : [];
   }
 
-  function selectedModeIssue() {
-    const probe = storedEngineModes().find(m => m.id === selectedTranscriptionMode());
+  function selectedModeIssue(mode = selectedTranscriptionMode()) {
+    const probe = storedEngineModes().find(m => m.id === mode);
     if (!probe || probe.ready !== false) return '';
     const missing = Array.isArray(probe.missing) && probe.missing.length ? probe.missing.join('、') : '必要的模型组件';
     return `当前模式缺少组件：${missing}`;
@@ -572,22 +648,20 @@
     return { connected: false, title: '尚未连接模型', detail: '连接转谱引擎后，就能把导入的音频交给模型。', statusClass: 'off', orbClass: 'status-orb off', orbLabel: 'OFFLINE' };
   }
 
-  function selectedTranscriptionMode() {
-    return state.transcriptionMode === 'guitar' ? 'guitar' : 'piano';
+  function selectedTranscriptionMode(mode = null) {
+    if (mode === 'piano' || mode === 'guitar') return mode;
+    return workspaceModeForPath(routeParts().path) || draftWorkspaceMode || 'piano';
   }
 
-  function transcriptionModePickerHtml() {
-    const mode = selectedTranscriptionMode();
-    const option = (value, title, note) => `<label class="mode-option ${mode === value ? 'selected' : ''}">
-      <input type="radio" name="transcriptionModeInput" value="${value}" ${mode === value ? 'checked' : ''}>
-      <span><strong>${title}</strong><small>${note}</small></span>
-    </label>`;
-    return `<div class="mode-picker" role="group" aria-labelledby="modePickerLabel">
-      <div class="mode-picker-head"><span id="modePickerLabel">选择转谱模式</span><small>选对类型，转得更准</small></div>
-      <div class="mode-options">${option('piano', '钢琴独奏', 'Transkun 2 · 更精细')}${option('guitar', '转吉他谱', '六线谱 · 弦与品')}</div>
-      <p class="mode-hint">${mode === 'guitar'
-        ? '请尽量找较纯净的吉他曲目：独奏或吉他为主的清唱伴奏最准。吉他能量 ≥97% 时用 SynthTab 直接识别六弦品位并补回重复拨弦；含明显人声/钢琴/鼓等的混音准确率会明显下降，只走 HTDemucs_6s 隔离回退。卷帘上方会直接提示“现在怎么弹”；标准调弦、无变调夹。'
-        : '请尽量找较纯净的钢琴曲目：优先纯钢琴独奏录音，没有鼓、人声或其它乐器时准确率会明显更高。保留踏板延音与更细的演奏细节。'}</p>
+  function workspaceModeHeaderHtml(mode) {
+    const meta = WORKSPACE_META[mode];
+    const hint = mode === 'guitar'
+      ? '请尽量找较纯净的吉他曲目：独奏或吉他为主的清唱伴奏最准。吉他能量 ≥97% 时用 SynthTab 直接识别六弦品位并补回重复拨弦；含明显人声/钢琴/鼓等的混音准确率会明显下降，只走 HTDemucs_6s 隔离回退。卷帘上方会直接提示“现在怎么弹”；标准调弦、无变调夹。'
+      : '请尽量找较纯净的钢琴曲目：优先纯钢琴独奏录音，没有鼓、人声或其它乐器时准确率会明显更高。保留踏板延音与更细的演奏细节。';
+    return `<div class="workspace-mode-lock ${mode}" data-fixed-mode="${mode}">
+      <span class="workspace-mode-lock-icon">${icon(meta.icon)}</span>
+      <div class="workspace-mode-lock-copy"><span class="eyebrow">${esc(meta.eyebrow)} · 独立工作区</span><strong>${esc(meta.label)}</strong><p class="mode-hint">${hint}</p></div>
+      <a class="workspace-hub-back" href="#/app">${icon('arrow', 'icon back-arrow')}工作台入口</a>
     </div>`;
   }
 
@@ -648,7 +722,6 @@
     const totalSeconds = Number.isFinite(runtime) ? runtime : stages.reduce((sum, [, sec]) => sum + Number(sec), 0);
     const thresholdShare = Number.isFinite(Number(audio.drumSeparationThreshold)) ? formatShare(Number(audio.drumSeparationThreshold)) : '0.5%';
     const actions = [];
-    if (general && project.sourceJobId) actions.push(`<button class="btn primary" type="button" data-action="rerun-with-piano" data-id="${esc(project.id)}">${icon('switch')}用钢琴模式再转一次</button>`);
     if (project.link) actions.push(`<a class="btn" href="${esc(project.link)}" target="_blank" rel="noopener">打开跟弹页 ${icon('outer')}</a>`);
     actions.push(`<button class="btn ghost" type="button" data-action="close-modal">关闭</button>`);
     openModal(`<div class="modal-head report-head"><div><span class="eyebrow">TRANSCRIPTION REPORT</span><h2 data-modal-autofocus tabindex="-1">转谱报告</h2><p class="report-project-title">${esc(project.title)}</p></div></div>
@@ -675,15 +748,15 @@
       </div>
       ${stagesHtml}${energyHtml}
       <div class="modal-actions report-actions">${actions.join('')}</div>
-      ${general && project.sourceJobId ? '<p class="report-reuse-note">钢琴复跑会复用本机已转好的 44.1 kHz 音频，不会重新上传；原谱和这份报告会保留在谱库。</p>' : ''}
     `);
   }
 
   function draftCard(dr) {
+    const dm = dr.mode === 'guitar' ? '吉他' : '钢琴';
     return `<article class="project-card" style="background:linear-gradient(135deg,rgba(30,70,78,.65),rgba(17,24,47,.8))">
-      <div class="project-cover" style="background:linear-gradient(135deg,#153b3f,#1a2850 60%,#33283b)"><span class="tag project-cover-label">待转谱草稿</span><span class="project-cover-mark">SONORA · DRAFT</span></div>
+      <div class="project-cover" style="background:linear-gradient(135deg,#153b3f,#1a2850 60%,#33283b)"><span class="tag project-cover-label">${dm}待转谱草稿</span><span class="project-cover-mark">SONORA · DRAFT</span></div>
       <div class="project-card-body"><div><h3>${esc(dr.name)}</h3><p>${esc(dr.ext)} · ${esc(formatBytes(dr.size))} · ${esc(formatSeconds(dr.durationSec))} · 已保存</p></div><button class="btn small primary" type="button" data-action="resume-draft" data-id="${esc(dr.id)}">继续转谱 ${icon('arrow')}</button></div>
-      <div class="project-details"><span class="tag">音频草稿</span><span class="tag">未连接模型也可保存</span><button class="btn small danger" type="button" data-action="delete-draft" data-id="${esc(dr.id)}">${icon('trash')}删除</button></div>
+      <div class="project-details"><span class="tag">${dm}草稿</span><span class="tag">独立保存于${dm}工作台</span><button class="btn small danger" type="button" data-action="delete-draft" data-id="${esc(dr.id)}">${icon('trash')}删除</button></div>
     </article>`;
   }
 
@@ -715,9 +788,8 @@
         : generalMode ? '先核对转谱引擎页的通用模式是否就绪，再查看最近转谱日志；也可以换一段 15–60 秒、音量更清楚的片段。'
         : '可以先查看最近转谱日志，或换一段更清晰的录音再试。'))
       : '';
-    const tryPiano = isError && generalMode && failure?.suggestedMode === 'piano';
     const stopped = isStopped
-      ? `<div class="job-error" role="alert">${icon('info')}<div><strong>${esc(stoppedMessage)}</strong><p>${esc(stoppedDetail)}</p>${stoppedHint ? `<p class="job-error-hint"><b>下一步</b>${esc(stoppedHint)}</p>` : ''}</div></div><div class="job-actions"><button class="btn primary" type="button" data-action="retry-transcribe">${icon('switch')}再试一次</button>${tryPiano ? `<button class="btn" type="button" data-action="retry-with-piano">改用钢琴模式再试</button>` : ''}${isError ? `<button class="btn ghost" type="button" data-action="view-engine-log">${icon('fileText')}查看最近转谱日志</button>` : ''}<button class="btn" type="button" data-action="dismiss-job">收起任务，保留草稿</button></div>`
+      ? `<div class="job-error" role="alert">${icon('info')}<div><strong>${esc(stoppedMessage)}</strong><p>${esc(stoppedDetail)}</p>${stoppedHint ? `<p class="job-error-hint"><b>下一步</b>${esc(stoppedHint)}</p>` : ''}</div></div><div class="job-actions"><button class="btn primary" type="button" data-action="retry-transcribe">${icon('switch')}再试一次</button>${isError ? `<button class="btn ghost" type="button" data-action="view-engine-log">${icon('fileText')}查看最近转谱日志</button>` : ''}<button class="btn" type="button" data-action="dismiss-job">收起任务，保留草稿</button></div>`
       : `<div class="job-note"><span>${icon('info')}</span><span>本地桥接一次只跑一个任务；CPU 模式可能要几分钟。去谱库等待也来得及。</span></div>${job.jobId ? `<div class="job-actions job-actions-live"><button class="btn ghost danger" type="button" data-action="cancel-job">取消转谱</button><span class="hint">排队或转谱中都可以取消；正在运行的模型会被中止。</span></div>` : ''}`;
     return `<div class="job-view ${isStopped ? 'is-error' : ''}" id="jobView" data-status="${esc(status)}" aria-busy="${isStopped ? 'false' : 'true'}">
       <div class="job-top"><span class="job-orb ${isStopped ? 'error' : 'pulse'}">${icon(isStopped ? 'info' : 'wave')}</span><div class="job-heading"><span class="eyebrow">TRANSCRIPTION JOB</span><h3>${isStopped ? (isCancelled ? '这次转谱已取消。' : '这次转谱没有完成。') : '正在把「' + esc(job.title || '你的音频') + '」变成谱面。'}</h3></div><span class="tag ${isStopped ? '' : 'good'}">${statusText}</span></div>
@@ -731,13 +803,14 @@
   }
 
   function uploadPanelHtml() {
-    const job = state.activeJob;
+    const mode = currentWorkspaceMode() || 'piano';
+    const job = activeJob(mode);
     if (job && (!job.ownerEmail || job.ownerEmail === currentAccount()?.email || ['preparing', 'queued', 'processing'].includes(job.status))) {
       return jobPanelHtml(job);
     }
-    const modePicker = transcriptionModePickerHtml();
+    const modeHeader = workspaceModeHeaderHtml(mode);
     if (!draft) {
-      return `${modePicker}<div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="导入音频：拖放文件，或按回车选择文件">
+      return `${modeHeader}<div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="导入音频：拖放文件，或按回车选择文件">
         <input id="fileInput" type="file" accept="${AUDIO_ACCEPT}" hidden>
         <div class="drop-empty">
           <div class="drop-icon">${icon('upload')}</div>
@@ -754,7 +827,7 @@
     const preview = draft.decodeError
       ? `<div class="notice">浏览器无法解码这个文件来做波形预览。它仍会作为原始音频留给转谱 API；如果服务不支持该格式，请先转为 WAV 或 FLAC。</div>`
       : `<audio id="audioPreview" class="file-audio" controls preload="metadata" src="${esc(draft.url)}"></audio>`;
-    return `${modePicker}<div id="dropzone" class="dropzone has-file" aria-label="已导入的音频">
+    return `${modeHeader}<div id="dropzone" class="dropzone has-file" aria-label="已导入的音频">
       <input id="fileInput" type="file" accept="${AUDIO_ACCEPT}" hidden>
       <div class="file-view">
         <div class="file-head"><div class="file-icon">${icon('music')}</div><div class="file-name"><strong>${esc(draft.name)}</strong><small>${esc(draft.ext)} · ${esc(formatBytes(draft.size))} · ${esc(durationText)}${draft.sampleRate ? ' · ' + Math.round(draft.sampleRate / 1000) + ' kHz' : ''}</small></div><button class="file-remove" type="button" data-action="clear-draft" aria-label="移除音频">${icon('close')}</button></div>
@@ -771,14 +844,14 @@
     </div>`;
   }
 
-  function recentPlayerHtml() {
-    const sample = state.projects.find(p => p.id === SAMPLE_PROJECT.id) || SAMPLE_PROJECT;
-    const duration = Number(sample.durationSec) || SAMPLE_PROJECT.durationSec || 11.8;
+  function recentPlayerHtml(mode = currentWorkspaceMode() || 'piano') {
+    const sample = sampleProjectForMode(mode);
+    const duration = Number(sample.durationSec) || 11.8;
     const bars = Array.from({ length: 5 }, () => '<i></i>').join('');
-    return `<article class="recent-player" id="recentPlayer" aria-labelledby="recentPlayerTitle">
+    return `<article class="recent-player ${mode === 'guitar' ? 'guitar-sample' : 'piano-sample'}" id="recentPlayer" data-sample-mode="${mode}" data-sample-id="${esc(sample.id)}" aria-labelledby="recentPlayerTitle">
       <span class="recent-player-aura" aria-hidden="true"></span>
-      <div class="recent-player-top"><span class="eyebrow">FEATURED SAMPLE · 试听</span><span class="recent-player-tag">${icon('wave')} ONE TAKE</span></div>
-      <div class="recent-player-copy"><h3 id="recentPlayerTitle">${esc(sample.title)}</h3><p>${esc(sample.artist || 'Sonora 原创示例')} <i>·</i> ${esc(formatSeconds(duration, 0))} <i>·</i> 内置钢琴示例</p></div>
+      <div class="recent-player-top"><span class="eyebrow">FEATURED SAMPLE · ${mode === 'guitar' ? 'GUITAR TAKE' : 'PIANO TAKE'}</span><span class="recent-player-tag">${icon(mode === 'guitar' ? 'guitar' : 'piano')} ${WORKSPACE_META[mode].tag}</span></div>
+      <div class="recent-player-copy"><h3 id="recentPlayerTitle">${esc(sample.title)}</h3><p>${esc(sample.artist || 'Sonora 原创示例')} <i>·</i> ${esc(formatSeconds(duration, 0))} <i>·</i> ${esc(WORKSPACE_META[mode].sampleLabel)}</p></div>
       <div class="recent-player-stage">
         <span class="recent-orbit one" aria-hidden="true"></span>
         <span class="recent-orbit two" aria-hidden="true"></span>
@@ -790,39 +863,99 @@
         <span class="recent-player-caption" id="recentPlayCaption">轻点播放，让音符慢慢飞出来</span>
         <div class="recent-player-progress" aria-hidden="true"><span id="recentCurrentTime">00:00</span><span class="recent-progress-track"><i id="recentProgressFill"></i></span><span id="recentDuration">${esc(formatSeconds(duration, 0))}</span></div>
       </div>
-      <audio id="recentAudio" src="${esc(sample.audio || 'assets/sonora-demo.wav')}" preload="metadata" hidden></audio>
+      <a class="text-link recent-player-example-link" href="${esc(sample.link)}" target="_blank" rel="noopener">打开示例跟弹页 ${icon('outer')}</a>
+      <audio id="recentAudio" src="${esc(sample.audio)}" preload="metadata" hidden></audio>
     </article>`;
   }
 
-  function dashboardHtml(account) {
+  function workspaceHubHtml(account) {
+    const hour = new Date().getHours();
+    const salutation = hour < 6 ? '夜深了' : hour < 12 ? '早上好' : hour < 18 ? '下午好' : '晚上好';
+    const probes = storedEngineModes();
+    const cards = ['piano', 'guitar'].map(mode => {
+      const meta = WORKSPACE_META[mode];
+      const mine = projectsForMode(account, mode, true).length;
+      const drafts = draftsFor(account, mode).length;
+      const probe = probes.find(m => m.id === mode);
+      const status = !probe ? '待检测引擎' : probe.ready === true ? '引擎已就绪' : '组件待补全';
+      return `<a class="workspace-choice ${mode}" href="#${meta.route}" data-workspace="${mode}" aria-label="${esc(meta.label)}：${esc(meta.enter)}">
+        <span class="workspace-choice-glow" aria-hidden="true"></span>
+        <div class="workspace-choice-top"><span class="workspace-choice-number">${meta.number}</span><span class="tag ${probe && probe.ready === true ? 'good' : ''}">${esc(status)}</span></div>
+        <span class="workspace-choice-icon">${icon(meta.icon)}</span>
+        <span class="workspace-choice-eyebrow">${esc(meta.eyebrow)}</span>
+        <h2>${esc(meta.label)}</h2>
+        <p>${esc(meta.description)}</p>
+        <span class="workspace-choice-note">${esc(meta.note)}</span>
+        <div class="workspace-choice-foot"><span>${mine} 张个人谱 · ${drafts} 份草稿</span><b>${esc(meta.enter)} ${icon('arrow')}</b></div>
+      </a>`;
+    }).join('');
+    return `<div class="app-view route-in workspace-hub"><div class="app-main container">
+      <header class="app-header reveal"><div><span class="eyebrow">WORKSPACE HUB · 工作台</span><h1>${salutation}，${esc(account.name)}。</h1><p>先选一个转谱板块。钢琴与吉他是两个独立工作区：各自上传、示例、草稿、任务进度与最近谱面，不在同一个工作台里互相切换。</p></div><span class="header-note"><span class="dot-live"></span>三个板块 · 两个已开放</span></header>
+      <section class="workspace-hub-grid reveal d1" aria-label="工作台板块">
+        ${cards}
+        <a class="workspace-choice upcoming" href="#/app/upcoming" data-workspace="upcoming" aria-label="敬请期待：更多转谱模式正在准备中">
+          <span class="workspace-choice-glow" aria-hidden="true"></span>
+          <div class="workspace-choice-top"><span class="workspace-choice-number">03</span><span class="tag">COMING SOON</span></div>
+          <span class="workspace-choice-icon">${icon('hourglass')}</span>
+          <span class="workspace-choice-eyebrow">NEXT SOUND</span>
+          <h2>敬请期待</h2>
+          <p>第三块音乐板块还在调音。现在可以先进入独立的钢琴或吉他工作台。</p>
+          <span class="workspace-choice-note">更多音乐模式 · 正在准备</span>
+          <div class="workspace-choice-foot"><span>暂未开放上传</span><b>看看预告 ${icon('arrow')}</b></div>
+        </a>
+      </section>
+      <p class="workspace-hub-legend reveal d2">${icon('info')}<span><b>独立，不互通：</b>钢琴工作台只处理钢琴转谱与自己的草稿/任务；吉他工作台只处理吉他转谱与原声吉他示例。转谱报告也不再提供跨类型“再转一次”。</span></p>
+    </div></div>`;
+  }
+
+  function upcomingHtml() {
+    return `<div class="app-view route-in"><div class="app-main container">
+      <header class="app-header reveal"><div><span class="eyebrow">NEXT MODE · 敬请期待</span><h1>新的声音，<br>还在调音。</h1><p>这是工作台的第三个板块预告。目前这里没有上传入口，也不会创建转谱任务。</p></div><span class="header-note"><span class="dot-live"></span>COMING SOON</span></header>
+      <section class="workspace-upcoming panel reveal d1"><span class="workspace-upcoming-icon">${icon('hourglass')}</span><div><span class="eyebrow">SOMETHING ELSE IS COMING</span><h2>敬请期待</h2><p>更多音乐模式还在准备中。现在可以先使用两个已经开放、彼此独立的转谱工作台。</p><div class="workspace-upcoming-actions"><a class="btn primary" href="#/app/piano">${icon('piano')}钢琴转谱</a><a class="btn" href="#/app/guitar">${icon('guitar')}吉他转谱</a><a class="btn ghost" href="#/app">返回工作台入口</a></div></div></section>
+    </div></div>`;
+  }
+
+  function dashboardHtml(account, mode = currentWorkspaceMode() || 'piano') {
+    const meta = WORKSPACE_META[mode];
     const hour = new Date().getHours();
     const salutation = hour < 6 ? '夜深了' : hour < 12 ? '早上好' : hour < 18 ? '下午好' : '晚上好';
     const conn = connectionSummary();
-    const latestGenerated = generatedProjects(account).slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0] || null;
+    const ownProjects = projectsForMode(account, mode);
+    const ownDrafts = draftsFor(account, mode);
+    const latestGenerated = projectsForMode(account, mode, true).slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0] || null;
     const recentScore = latestGenerated
       ? projectCard(latestGenerated, 'recent-score-card')
-      : `<article class="project-card recent-score-empty"><span class="recent-score-empty-icon">${icon('music')}</span><span class="eyebrow">YOUR NEXT SCORE</span><h3>还没有生成的谱子</h3><p>把第一段音乐交给上面的转谱区，它就会出现在这里。</p></article>`;
-    const ownJob = state.activeJob && (!state.activeJob.ownerEmail || state.activeJob.ownerEmail === account.email) && ['preparing', 'queued', 'processing'].includes(state.activeJob.status) ? state.activeJob : null;
-    const headerNote = ownJob ? `转谱${ownJob.status === 'queued' ? '排队中' : '进行中'} · ${Math.round(Number(ownJob.progress) || 0)}%` : `账号已登录 · ${state.drafts.filter(d => d.ownerEmail === account.email).length} 份草稿`;
-    return `<div class="app-view route-in"><div class="app-main container">
-      <header class="app-header reveal"><div><span class="eyebrow">WORKSPACE · 工作台</span><h1>${salutation}，${esc(account.name)}。</h1><p>把下一段声音，变成你的下一张谱。选好模式、导入音频，剩下的交给耳朵。</p></div><span class="header-note"><span class="dot-live"></span><span id="headerNoteText">${esc(headerNote)}</span></span></header>
+      : `<article class="project-card recent-score-empty"><span class="recent-score-empty-icon">${icon(meta.icon)}</span><span class="eyebrow">YOUR NEXT ${mode === 'guitar' ? 'GUITAR' : 'PIANO'} SCORE</span><h3>还没有${mode === 'guitar' ? '吉他' : '钢琴'}谱子</h3><p>把第一段${mode === 'guitar' ? '吉他' : '钢琴'}音频交给上面的工作区，它就会出现在这里。</p></article>`;
+    const job = activeJob(mode);
+    const ownJob = job && ['preparing', 'queued', 'processing'].includes(job.status) ? job : null;
+    const headerNote = ownJob ? `转谱${ownJob.status === 'queued' ? '排队中' : '进行中'} · ${Math.round(Number(ownJob.progress) || 0)}%` : `账号已登录 · ${ownDrafts.length} 份草稿`;
+    return `<div class="app-view route-in workspace-page ${mode}" data-workspace="${mode}"><div class="app-main container">
+      <header class="app-header workspace-header reveal"><div><span class="eyebrow">${esc(meta.eyebrow)} · ${esc(meta.label)} · 独立工作区</span><h1>${esc(meta.title)}</h1><p>${salutation}，${esc(account.name)}。这里只处理${mode === 'guitar' ? '吉他' : '钢琴'}；${mode === 'guitar' ? '示例是原声吉他，混音与钢琴内容不混入。' : '示例是大钢琴，吉他内容不会出现在这里。'}</p><div class="workspace-header-links"><a class="btn small ghost" href="#/app">${icon('arrow', 'icon back-arrow')}工作台入口</a><a class="text-link" href="#/library?mode=${mode}">${mode === 'guitar' ? '吉他谱库' : '钢琴谱库'} →</a></div></div><span class="header-note"><span class="dot-live"></span><span id="headerNoteText">${esc(headerNote)}</span></span></header>
       <div class="dashboard-layout">
-        <section class="panel upload-panel reveal d1" aria-labelledby="uploadTitle"><div class="panel-head"><h2 id="uploadTitle">导入音频</h2><span>STEP 01 / UPLOAD</span></div>${uploadPanelHtml()}</section>
+        <section class="panel upload-panel reveal d1" aria-labelledby="uploadTitle"><div class="panel-head"><h2 id="uploadTitle">${mode === 'guitar' ? '导入吉他音频' : '导入钢琴音频'}</h2><span>STEP 01 / UPLOAD</span></div>${uploadPanelHtml()}</section>
         <aside class="sidebar-stack reveal d2">
-          <section class="side-card panel"><div class="kicker"><span>TRANSCRIPTION ENGINE</span><span class="${conn.orbClass}">${conn.orbLabel}</span></div><div class="connector-row"><span class="connector-dot">${icon('link')}</span><div><strong>${esc(conn.title)}</strong><small>${esc(conn.detail)}</small></div></div><p>${conn.connected ? '连接已就绪。转谱引擎会按工作台选择的模式读取音频，并返回可播放的乐谱结果。' : '连接转谱引擎，下一步才能把音频交给模型。支持本地服务或你自己的兼容接口。'}</p><a class="btn ${conn.connected ? '' : 'gold'} wide" href="#/connect">${conn.connected ? '查看转谱引擎' : '去配置引擎'} ${icon('arrow')}</a></section>
-          <section class="side-card panel"><div class="kicker"><span>YOUR SOUND</span><span>♩ 83.33</span></div><h3>从声音到谱面，<br>一步都不会丢。</h3><div class="side-stat-row"><div class="mini-stat"><b>${visibleProjects(account).length}</b><span>张谱面</span></div><div class="mini-stat"><b>${state.drafts.filter(d => d.ownerEmail === account.email).length}</b><span>份草稿</span></div><div class="mini-stat"><b>2</b><span>种导出</span></div></div></section>
+          <section class="side-card panel"><div class="kicker"><span>TRANSCRIPTION ENGINE</span><span class="${conn.orbClass}">${conn.orbLabel}</span></div><div class="connector-row"><span class="connector-dot">${icon('link')}</span><div><strong>${esc(conn.title)}</strong><small>${esc(conn.detail)}</small></div></div><p>${conn.connected ? `当前${esc(meta.label)}工作区只读取${mode === 'guitar' ? '吉他' : '钢琴'}引擎的结果，不会自动改投另一种转谱。` : '连接转谱引擎，下一步才能把音频交给模型。支持本地服务或你自己的兼容接口。'}</p><a class="btn ${conn.connected ? '' : 'gold'} wide" href="#/connect?mode=${mode}">${conn.connected ? '查看转谱引擎' : '去配置引擎'} ${icon('arrow')}</a></section>
+          <section class="side-card panel"><div class="kicker"><span>${mode === 'guitar' ? 'GUITAR SOUND' : 'PIANO SOUND'}</span><span>${mode === 'guitar' ? '♩ ' + esc(String(latestGenerated?.bpm || 81.08)) : '♩ ' + esc(String(latestGenerated?.bpm || 83.33))}</span></div><h3>只收这一种声音，<br>每一步都独立。</h3><div class="side-stat-row"><div class="mini-stat"><b>${ownProjects.length}</b><span>张${mode === 'guitar' ? '吉他' : '钢琴'}谱</span></div><div class="mini-stat"><b>${ownDrafts.length}</b><span>份草稿</span></div><div class="mini-stat"><b>2</b><span>种导出</span></div></div></section>
         </aside>
       </div>
-      <section class="project-section reveal d3"><div class="section-bar"><h2>最近的谱面</h2><a class="text-link" href="#/library">查看谱库 →</a></div><div class="project-grid recent-grid">${recentPlayerHtml()}${recentScore}</div></section>
+      <section class="project-section reveal d3"><div class="section-bar"><h2>${mode === 'guitar' ? '吉他示例与最近谱面' : '钢琴示例与最近谱面'}</h2><a class="text-link" href="#/library?mode=${mode}">查看${mode === 'guitar' ? '吉他' : '钢琴'}谱库 →</a></div><div class="project-grid recent-grid">${recentPlayerHtml(mode)}${recentScore}</div></section>
     </div></div>`;
   }
 
   function libraryHtml(account) {
-    const drafts = state.drafts.filter(d => d.ownerEmail === account.email);
-    const cards = visibleProjects(account).map(projectCard).join('') + drafts.map(draftCard).join('');
+    const wanted = routeParts().query.get('mode');
+    const mode = wanted === 'piano' || wanted === 'guitar' ? wanted : null;
+    const draftMatches = d => !mode || (mode === 'guitar' ? d.mode === 'guitar' : d.mode !== 'guitar');
+    const drafts = state.drafts.filter(d => d.ownerEmail === account.email && draftMatches(d));
+    const projects = visibleProjects(account).filter(p => !mode || projectMode(p) === mode);
+    const cards = projects.map(projectCard).join('') + drafts.map(draftCard).join('');
+    const modeLabel = mode === 'guitar' ? '吉他谱' : mode === 'piano' ? '钢琴谱' : '谱';
+    const sample = sampleProjectForMode(mode || 'piano');
+    const importTarget = mode ? '#' + workspaceRoute(mode) : '#/app';
     return `<div class="app-view route-in"><div class="app-main container">
-      <header class="app-header reveal"><div><span class="eyebrow">LIBRARY · 谱库</span><h1>你的谱，<br>都收在这里。</h1><p>已经生成的乐谱和还没转谱的音频草稿。打开跟弹页，或者把片段保存成草稿，稍后继续。</p></div><div class="library-head-actions"><a class="btn primary" href="#/app">${icon('plus')}导入新音频</a><a class="btn ghost" href="assets/sample-sonora.mid" download>${icon('download')}下载示例 MIDI</a></div></header>
-      <div class="library-grid">${cards}${drafts.length === 0 ? `<article class="project-card empty"><div><div class="empty-plus">${icon('upload')}</div>还没有音频草稿。<br><a class="text-link" href="#/app">去工作台导入一段</a></div></article>` : ''}</div>
+      <header class="app-header reveal"><div><span class="eyebrow">LIBRARY · ${mode === 'guitar' ? '吉他谱库' : mode === 'piano' ? '钢琴谱库' : '谱库'}</span><h1>${mode ? '你的' + modeLabel + '，<br>都收在这里。' : '你的谱，<br>都收在这里。'}</h1><p>${mode ? '这里只显示' + modeLabel + '与对应草稿；另一种转谱的内容不会混进来。' : '已经生成的乐谱和还没转谱的音频草稿。可以用页签只看钢琴或吉他，从工作区进入时会自动筛选。'}</p></div><div class="library-head-actions"><a class="btn primary" href="${importTarget}">${icon('plus')}导入新音频</a><a class="btn ghost" href="${esc(sample.midi)}" download>${icon('download')}下载${mode === 'guitar' ? '吉他' : '示例'} MIDI</a></div></header>
+      <nav class="library-mode-tabs reveal" aria-label="按转谱类型查看谱库"><a class="${!mode ? 'active' : ''}" href="#/library" ${!mode ? 'aria-current="page"' : ''}>全部 ${icon('library')}</a><a class="${mode === 'piano' ? 'active' : ''}" href="#/library?mode=piano" ${mode === 'piano' ? 'aria-current="page"' : ''}>${icon('piano')}钢琴谱</a><a class="${mode === 'guitar' ? 'active' : ''}" href="#/library?mode=guitar" ${mode === 'guitar' ? 'aria-current="page"' : ''}>${icon('guitar')}吉他谱</a></nav>
+      <div class="library-grid">${cards}${projects.length + drafts.length === 0 ? `<article class="project-card empty"><div><div class="empty-plus">${icon('upload')}</div>还没有${modeLabel}。<br><a class="text-link" href="${importTarget}">去${mode === 'guitar' ? '吉他' : mode === 'piano' ? '钢琴' : ''}工作台导入一段</a></div></article>` : ''}</div>
     </div></div>`;
   }
 
@@ -833,7 +966,7 @@
       <span class="my-scores-emblem">${icon('music')}</span>
       <span class="eyebrow">YOUR FIRST SCORE</span>
       <h2 id="myScoresEmptyTitle">还没有你生成的谱子。</h2>
-      <p>上传一段钢琴录音，转谱完成后它会出现在这里。试听样例和尚未转谱的草稿仍留在谱库中。</p>
+      <p>在钢琴或吉他工作台上传一段录音，转谱完成后它会出现在这里。试听样例和尚未转谱的草稿仍留在谱库中。</p>
       <div class="my-scores-empty-actions"><a class="btn primary" href="#/app">${icon('plus')}去做第一张谱 ${icon('arrow')}</a><a class="btn ghost" href="#/library">去谱库看看</a></div>
     </section>`;
     return `<div class="app-view route-in"><div class="app-main container">
@@ -853,16 +986,15 @@
     const meta = ENGINE_META[modeId];
     const probe = storedEngineModes().find(m => m.id === modeId);
     const ready = probe && typeof probe.ready === 'boolean' ? probe.ready : null;
-    const current = selectedTranscriptionMode() === modeId;
     const stateClass = ready === true ? 'is-ok' : ready === false ? 'is-missing' : 'is-unknown';
     const stateText = ready === true ? '已就绪' : ready === false ? '缺少组件' : '待检测';
     const missing = Array.isArray(probe?.missing) ? probe.missing.filter(Boolean) : [];
     const checks = Array.isArray(probe?.requirements) ? probe.requirements : [];
     const passed = checks.filter(r => r && r.ready).length;
     const checkList = checks.length ? `<details class="engine-checks"${ready === false ? ' open' : ''}><summary><span>就绪检查项</span><b>${passed}/${checks.length}</b></summary><ul>${checks.map(r => `<li class="${r.ready ? 'ok' : 'missing'}">${icon(r.ready ? 'check' : 'close')}<span>${esc(r.label)}</span>${r.kind === 'weight' && r.ready ? `<small>${esc(formatBytes(r.bytes))}</small>` : ''}</li>`).join('')}</ul></details>` : '';
-    return `<article class="engine-card engine-${modeId} ${current ? 'is-current' : ''} ${ready === true ? 'is-ready' : ready === false ? 'is-missing' : ''}" aria-label="${esc(probe?.name || meta.name)}引擎">
+    return `<article class="engine-card engine-${modeId} ${ready === true ? 'is-ready' : ready === false ? 'is-missing' : ''}" aria-label="${esc(probe?.name || meta.name)}引擎">
       <div class="engine-card-top"><span class="engine-index">${meta.index}</span><span class="engine-state ${stateClass}"><i aria-hidden="true"></i>${stateText}</span></div>
-      <div class="engine-tag-row"><span class="tag ${modeId === 'piano' ? 'good' : ''}">${esc(probe?.badge || meta.badge)}</span>${current ? '<span class="engine-current">工作台当前选择</span>' : ''}</div>
+      <div class="engine-tag-row"><span class="tag ${modeId === 'piano' ? 'good' : ''}">${esc(probe?.badge || meta.badge)}</span><span class="engine-current">独立工作区</span></div>
       <h2>${esc(probe?.name || meta.name)}</h2>
       <p class="engine-name">${esc(probe?.engine || meta.engine)}</p>
       <p class="engine-desc">${esc(probe?.description || meta.description)}</p>
@@ -1169,11 +1301,10 @@
     const model = c.model ?? def.model;
     const apiKey = sessionStorage.getItem(API_KEY) || '';
     const status = connectionSummary();
-    const currentEngine = ENGINE_META[selectedTranscriptionMode()];
     const repairInner = engineRepairInnerHtml();
     const radios = Object.entries(PROVIDERS).map(([key, p]) => `<label class="provider-option ${key === provider ? 'selected' : ''}"><input type="radio" name="connProvider" value="${key}" ${key === provider ? 'checked' : ''}><span><strong>${esc(p.title)} <span class="tag ${key === 'local-bridge' ? 'good' : ''}">${esc(p.badge)}</span></strong><small>${esc(p.desc)}</small></span></label>`).join('');
     return `<div class="app-view route-in"><div class="app-main container">
-      <header class="app-header reveal"><div><span class="eyebrow">ENGINE ROOM · 转谱引擎</span><h1>两位引擎，<br>各擅其长。</h1><p>钢琴独奏与吉他六线谱共用同一个本地连接。先看哪种引擎就绪，再用适合这段声音的那一种；具体模式仍在工作台选择。</p></div><span class="header-note"><span class="dot-live"></span>当前工作台：${esc(currentEngine.name)}</span></header>
+      <header class="app-header reveal"><div><span class="eyebrow">ENGINE ROOM · 转谱引擎</span><h1>两位引擎，<br>各擅其长。</h1><p>这里只检查引擎就绪状态与本地连接。钢琴转谱、吉他转谱是两个独立工作区，回到工作台入口选择要进入的那一个；它们各自上传、各自保存草稿和任务。</p></div><span class="header-note"><span class="dot-live"></span>双引擎就绪状态</span></header>
       <section class="engine-section" aria-label="转谱引擎就绪状态">
         <div class="engine-grid-head"><div><span class="eyebrow">CHECK THE ENGINE</span><h2>引擎就绪状态</h2></div><span>点下方“测试连接”读取；检测不会启动推理</span></div>
         <div class="engine-grid">${engineCardHtml('piano')}${engineCardHtml('guitar')}</div>
@@ -1187,7 +1318,7 @@
         <section class="panel connect-form-panel reveal d2"><span class="eyebrow">CONNECTION</span><h2 style="margin-top:10px">连接配置</h2><p>填写服务信息并测试。密钥只放在当前标签页会话，不会写进账号或 localStorage。</p>
           <form id="connectForm" class="form-stack" novalidate>
             <div class="form-row"><div class="field"><label for="connBase">Base URL</label><div class="input-wrap">${icon('link', 'field-icon')}<input id="connBase" name="baseUrl" type="url" spincheck="false" placeholder="http://127.0.0.1:8765" value="${esc(base)}" required></div></div><div class="field"><label for="connKey">API 密钥 <span class="muted" style="font-weight:400">（可选）</span></label><div class="input-wrap">${icon('key', 'field-icon')}<input id="connKey" name="apiKey" type="password" autocomplete="off" placeholder="本地服务可留空" value="${esc(apiKey)}"></div></div></div>
-            <div class="field" style="margin-top:15px"><label for="connModel">服务模型 ID</label><div class="input-wrap">${icon('spark', 'field-icon')}<input id="connModel" name="model" type="text" list="modelOptions" value="${esc(model)}" placeholder="transkun-2+beat-this"><datalist id="modelOptions"><option value="transkun-2+beat-this">Sonora 本地桥接（钢琴 + 吉他）</option></datalist></div><span class="hint">这是连接 ID，不是转谱模式：钢琴独奏与吉他六线谱共用 <code>transkun-2+beat-this</code>，模式在工作台选择。</span></div>
+            <div class="field" style="margin-top:15px"><label for="connModel">服务模型 ID</label><div class="input-wrap">${icon('spark', 'field-icon')}<input id="connModel" name="model" type="text" list="modelOptions" value="${esc(model)}" placeholder="transkun-2+beat-this"><datalist id="modelOptions"><option value="transkun-2+beat-this">Sonora 本地桥接（钢琴 + 吉他独立工作区）</option></datalist></div><span class="hint">这是连接 ID，不是转谱类型：钢琴与吉他在各自工作台独立提交，由服务按各自引擎处理。</span></div>
             <div class="form-actions"><button class="btn primary" type="submit">${state.connection?.status === 'connected' ? `重新检测 ${icon('refresh')}` : `测试连接 ${icon('link')}`}</button><button class="btn" type="button" data-action="save-connection">保存配置</button><span class="result" id="connResult" role="status"></span>${state.connection?.status === 'connected' ? `<button class="btn ghost danger" type="button" data-action="disconnect">断开</button>` : ''}</div>
           </form>
           <div class="connect-status ${status.connected ? '' : 'off'}"><span class="status-glyph">${icon(status.connected ? 'check' : 'link')}</span><div><strong>${esc(status.title)}${status.connected ? ' · ' + esc(state.connection.model || '') : ''}</strong><p>${esc(status.detail)}${state.connection?.lastTestedAt ? ' · ' + esc(formatDate(state.connection.lastTestedAt)) : ''}</p></div></div>
@@ -1208,7 +1339,7 @@
     if ($('#modalRoot').innerHTML) closeModal();
     const { path } = routeParts();
     const account = currentAccount();
-    const isProtected = ['/app', '/library', '/my-scores', '/connect'].includes(path);
+    const isProtected = path === '/app' || path.startsWith('/app/') || ['/library', '/my-scores', '/connect'].includes(path);
     if (isProtected && !account) {
       pendingNext = path;
       sessionStorage.setItem(NEXT_KEY, path);
@@ -1219,6 +1350,16 @@
       location.hash = '#/app';
       return;
     }
+    const routeMode = workspaceModeForPath(path);
+    if (routeMode) {
+      switchDraftWorkspace(routeMode);
+      state.activeJob = activeJobForMode(routeMode);
+    } else {
+      state.activeJob = null;
+    }
+    // Persist the per-route view alias too, so a job in the other workspace
+    // is never left behind as the "activeJob" of this one after navigation.
+    saveState();
     renderNav(path);
     const view = $('#view');
     const previousPreview = $('#recentAudio');
@@ -1229,7 +1370,9 @@
     if (path === '/') html = landingHtml();
     else if (path === '/login') { html = authHtml('login'); title = '登录 · Sonora 声谱'; }
     else if (path === '/register') { html = authHtml('register'); title = '创建账号 · Sonora 声谱'; }
-    else if (path === '/app') { html = dashboardHtml(account); title = '工作台 · Sonora 声谱'; }
+    else if (path === '/app') { html = workspaceHubHtml(account); title = '工作台入口 · Sonora 声谱'; }
+    else if (path === '/app/upcoming') { html = upcomingHtml(); title = '敬请期待 · Sonora 声谱'; }
+    else if (routeMode) { html = dashboardHtml(account, routeMode); title = `${WORKSPACE_META[routeMode].label} · Sonora 声谱`; }
     else if (path === '/library') { html = libraryHtml(account); title = '谱库 · Sonora 声谱'; }
     else if (path === '/my-scores') { html = myScoresHtml(account); title = '我的谱子 · Sonora 声谱'; }
     else if (path === '/connect') { html = connectHtml(); title = '转谱引擎 · Sonora 声谱'; }
@@ -1238,12 +1381,13 @@
     view.innerHTML = html;
     document.title = title;
     document.body.dataset.route = path;
+    document.body.dataset.workspace = routeMode || '';
     window.scrollTo(0, 0);
-    if (path === '/app') initDashboard();
+    if (routeMode) initDashboard();
     if (path === '/checkup') runCheckup();
     if (path === '/connect') loadEngineRepairState();
-    if (account && state.activeJob?.jobId && ['queued', 'processing'].includes(state.activeJob.status)) {
-      startJobPolling(state.activeJob.jobId);
+    if (account) for (const [jobMode, job] of allActiveJobs()) {
+      if (job.jobId && ['queued', 'processing'].includes(job.status)) startJobPolling(job.jobId, jobMode);
     }
     if (path === '/login' || path === '/register') {
       const prefill = sessionStorage.getItem('sonora.prefillEmail') || '';
@@ -1310,7 +1454,7 @@
   }
 
   function hasActiveJob() {
-    return !!(state.activeJob && ['preparing', 'queued', 'processing'].includes(state.activeJob.status));
+    return allActiveJobs().some(([, job]) => ['preparing', 'queued', 'processing'].includes(job.status));
   }
 
   function openSwitchModal() {
@@ -1382,9 +1526,9 @@
       const allServerIds = new Set(serverScores.map(s => s.id));
       const leftovers = localOwned.filter(p => !allServerIds.has(p.id));
       const others = state.projects.filter(p => p.ownerEmail && p.ownerEmail !== account.email && p.sourceType !== 'sample');
-      state.projects = dedupeProjects([SAMPLE_PROJECT, ...serverScores, ...leftovers, ...others]);
+      state.projects = dedupeProjects([SAMPLE_PROJECT, GUITAR_SAMPLE_PROJECT, ...serverScores, ...leftovers, ...others]);
       saveState();
-      if (['/app', '/library', '/my-scores'].includes(routeParts().path)) renderRoute();
+      if (routeParts().path.startsWith('/app') || ['/library', '/my-scores'].includes(routeParts().path)) renderRoute();
       return true;
     } catch (err) {
       if (!options.silent) toast('谱库同步失败：' + apiErrorMessage(err), 'error');
@@ -1481,14 +1625,18 @@
   }
   async function handleFile(file) {
     if (!file) return;
+    const targetMode = currentWorkspaceMode() || 'piano';
     const ext = (file.name.split('.').pop() || '').toLowerCase();
     const isAudio = (file.type || '').startsWith('audio/') || AUDIO_EXTENSIONS.includes(ext);
     if (!isAudio) { toast('请选择音频文件（MP3 / WAV / FLAC / M4A…）。', 'error'); return; }
     if (file.size > 250 * 1024 * 1024) { toast('文件超过 250 MB。请先截取一段更短的音频。', 'error'); return; }
     toast('正在读取音频与波形…');
     const info = await analyzeAudio(file);
-    if (draft && draft.url) URL.revokeObjectURL(draft.url);
-    draft = { file, name: file.name, title: titleFromName(file.name), size: file.size, ext: (ext || 'AUDIO').toUpperCase(), url: URL.createObjectURL(file), ownerEmail: currentAccount()?.email || null, ...info };
+    const previous = targetMode === 'guitar' ? draftCache.guitar : draftCache.piano;
+    if (previous && previous.url) URL.revokeObjectURL(previous.url);
+    const nextDraft = { file, name: file.name, title: titleFromName(file.name), size: file.size, ext: (ext || 'AUDIO').toUpperCase(), url: URL.createObjectURL(file), ownerEmail: currentAccount()?.email || null, mode: targetMode, ...info };
+    draftCache[targetMode] = nextDraft;
+    if (currentWorkspaceMode() === targetMode) draft = nextDraft;
     sessionStorage.removeItem('sonora.draftCleared');
     renderRoute();
   }
@@ -1566,7 +1714,9 @@
 
   function updateRecentPreviewProgress(audio) {
     if (!audio || audio !== $('#recentAudio')) return;
-    const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (Number(SAMPLE_PROJECT.durationSec) || 11.8);
+    const previewMode = audio.closest('#recentPlayer')?.dataset.sampleMode || currentWorkspaceMode() || 'piano';
+    const previewSample = sampleProjectForMode(previewMode);
+    const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (Number(previewSample.durationSec) || 11.8);
     const current = Math.min(duration, Number.isFinite(audio.currentTime) ? audio.currentTime : 0);
     const clock = $('#recentCurrentTime'), total = $('#recentDuration'), fill = $('#recentProgressFill');
     if (clock) clock.textContent = formatSeconds(current, 0);
@@ -1577,10 +1727,11 @@
   function setRecentPreviewUi(playing, audio = null) {
     const player = $('#recentPlayer'), button = $('#recentPlayBtn');
     if (!player || !button) return;
+    const previewSample = sampleProjectForMode(player.dataset.sampleMode || currentWorkspaceMode() || 'piano');
     player.classList.toggle('is-playing', !!playing);
     button.innerHTML = icon(playing ? 'pause' : 'play');
     button.setAttribute('aria-pressed', playing ? 'true' : 'false');
-    button.setAttribute('aria-label', playing ? '暂停 ' + SAMPLE_PROJECT.title + ' 试听' : '播放 ' + SAMPLE_PROJECT.title + ' 试听');
+    button.setAttribute('aria-label', playing ? '暂停 ' + previewSample.title + ' 试听' : '播放 ' + previewSample.title + ' 试听');
     const caption = $('#recentPlayCaption');
     if (caption) caption.textContent = playing ? '正在演奏 · 再点一下暂停'
       : (audio && audio.currentTime > 0.05 ? '从刚才停下的地方继续' : '轻点播放，让音符慢慢飞出来');
@@ -1609,13 +1760,14 @@
     audio.addEventListener('error', () => {
       if (!audio.isConnected) return;
       const player = $('#recentPlayer'), button = $('#recentPlayBtn'), caption = $('#recentPlayCaption');
+      const previewSample = sampleProjectForMode(player?.dataset.sampleMode || currentWorkspaceMode() || 'piano');
       if (player) player.classList.add('is-audio-missing');
       if (button) {
         button.disabled = true;
         button.setAttribute('aria-disabled', 'true');
-        button.setAttribute('aria-label', '示例音频未加载，可重新解压发布包的 web/assets/sonora-demo.wav');
+        button.setAttribute('aria-label', '示例音频未加载，可重新解压发布包的 ' + previewSample.audio);
       }
-      if (caption) caption.textContent = '示例音频未加载 · 请确认 web/assets/sonora-demo.wav 在发布包内';
+      if (caption) caption.textContent = '示例音频未加载 · 请确认 ' + previewSample.audio + ' 在发布包内';
     });
     updateRecentPreviewProgress(audio);
   }
@@ -1688,16 +1840,17 @@
   async function saveCurrentDraft(silent = false) {
     if (!draft) return false;
     const account = currentAccount(); if (!account) return false;
+    const draftMode = draft.mode || currentWorkspaceMode() || draftWorkspaceMode || 'piano';
     try {
       const id = draft.id || ('draft-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6));
       const rec = {
-        id, ownerEmail: account.email, name: draft.name, title: draft.title || titleFromName(draft.name), size: draft.size, ext: draft.ext,
+        id, ownerEmail: account.email, mode: draftMode, name: draft.name, title: draft.title || titleFromName(draft.name), size: draft.size, ext: draft.ext,
         durationSec: draft.durationSec, sampleRate: draft.sampleRate, channels: draft.channels,
         peaks: draft.peaks || null, decodeError: draft.decodeError || null,
         createdAt: new Date().toISOString(), blob: draft.file
       };
       await idbPut(rec);
-      const meta = { id, ownerEmail: account.email, name: draft.name, title: rec.title, size: draft.size, ext: draft.ext,
+      const meta = { id, ownerEmail: account.email, mode: draftMode, name: draft.name, title: rec.title, size: draft.size, ext: draft.ext,
         durationSec: draft.durationSec, sampleRate: draft.sampleRate, channels: draft.channels,
         createdAt: rec.createdAt };
       state.drafts = [meta, ...state.drafts.filter(d => d.id !== id)]; saveState();
@@ -1710,13 +1863,18 @@
     try {
       const rec = await idbGet(id);
       if (!rec || !rec.blob) { toast('找不到这份草稿的音频文件，请重新导入。', 'error'); return; }
-      if (draft && draft.url) URL.revokeObjectURL(draft.url);
       if (rec.ownerEmail && rec.ownerEmail !== currentAccount()?.email) { toast('这不是当前账号的草稿。', 'error'); return; }
-      draft = { id: rec.id, file: rec.blob, ownerEmail: rec.ownerEmail, name: rec.name, title: rec.title || titleFromName(rec.name), size: rec.size, ext: rec.ext,
+      const draftMode = rec.mode === 'guitar' ? 'guitar' : 'piano';
+      const old = draftMode === 'guitar' ? draftCache.guitar : draftCache.piano;
+      if (old && old.url) URL.revokeObjectURL(old.url);
+      if (draftWorkspaceMode && draftWorkspaceMode !== draftMode) draftCache[draftWorkspaceMode] = draft;
+      const restored = { id: rec.id, file: rec.blob, ownerEmail: rec.ownerEmail, mode: draftMode, name: rec.name, title: rec.title || titleFromName(rec.name), size: rec.size, ext: rec.ext,
         url: URL.createObjectURL(rec.blob), durationSec: rec.durationSec, sampleRate: rec.sampleRate,
         channels: rec.channels, peaks: rec.peaks || null, wavBlob: null, decodeError: rec.decodeError || null };
+      draftCache[draftMode] = restored; draft = restored; draftWorkspaceMode = draftMode;
       toast('已载入草稿：' + rec.name);
-      if (routeParts().path === '/app') renderRoute(); else go('/app');
+      const target = workspaceRoute(draftMode);
+      if (routeParts().path === target) renderRoute(); else go(target);
     } catch (err) { toast('读取草稿失败：' + err.message, 'error'); }
   }
   async function deleteDraft(id) {
@@ -1837,7 +1995,7 @@
     sessionStorage.setItem(API_KEY, c.apiKey); saveState(); renderRoute(); toast('配置已保存，尚未测试连接');
   }
   function disconnectApi() {
-    if (state.activeJob && ['preparing', 'queued', 'processing'].includes(state.activeJob.status)) {
+    if (hasActiveJob()) {
       toast('转谱任务还在进行，完成后再断开连接。', 'error'); return;
     }
     state.connection = null; sessionStorage.removeItem(API_KEY); saveState(); renderRoute(); toast('已断开转谱引擎');
@@ -1856,11 +2014,32 @@
       toast(err.message || '无法读取转谱日志。', 'error');
     }
   }
-  function discardDraftMemory() {
-    if (draft && draft.url) URL.revokeObjectURL(draft.url);
-    draft = null;
+  function switchDraftWorkspace(mode) {
+    const nextMode = mode === 'guitar' ? 'guitar' : 'piano';
+    if (draftWorkspaceMode === nextMode) return;
+    if (draftWorkspaceMode) draftCache[draftWorkspaceMode] = draft;
+    draft = draftCache[nextMode] || null;
+    draftWorkspaceMode = nextMode;
   }
-  function jobBaseUrl(job = state.activeJob) {
+  function discardDraftMemory(mode = null) {
+    if (!mode) {
+      if (draft && draft.url) URL.revokeObjectURL(draft.url);
+      for (const key of ['piano', 'guitar']) {
+        const cached = draftCache[key];
+        if (cached && cached !== draft && cached.url) URL.revokeObjectURL(cached.url);
+        draftCache[key] = null;
+      }
+      draft = null;
+      draftWorkspaceMode = null;
+      return;
+    }
+    const key = mode === 'guitar' ? 'guitar' : 'piano';
+    const cached = draftCache[key];
+    if (cached && cached.url) URL.revokeObjectURL(cached.url);
+    draftCache[key] = null;
+    if (draftWorkspaceMode === key) draft = null;
+  }
+  function jobBaseUrl(job = activeJob()) {
     return String(job?.baseUrl || state.connection?.baseUrl || '').replace(/\/+$/, '');
   }
   function jobRequestHeaders() {
@@ -1877,17 +2056,19 @@
     }
     return message;
   }
-  function stopJobPolling() {
-    if (jobPollTimer) clearTimeout(jobPollTimer);
-    jobPollTimer = null;
-    jobPollingId = null;
-    jobPollFailures = 0;
+  function stopJobPolling(mode = workspaceModeForPath(routeParts().path) || draftWorkspaceMode || 'piano') {
+    const poll = jobPoll[mode === 'guitar' ? 'guitar' : 'piano'];
+    if (poll.timer) clearTimeout(poll.timer);
+    poll.timer = null;
+    poll.id = null;
+    poll.failures = 0;
   }
+  function stopAllJobPolling() { stopJobPolling('piano'); stopJobPolling('guitar'); }
   function jobStepIndex(percent) {
     return percent >= 100 ? 4 : percent >= 86 ? 3 : percent >= 62 ? 2 : percent >= 8 ? 1 : 0;
   }
   function paintActiveJob() {
-    const job = state.activeJob;
+    const job = activeJob();
     const view = $('#jobView');
     if (!job || !view) return;
     if (job.ownerEmail && job.ownerEmail !== currentAccount()?.email) return;
@@ -1909,8 +2090,9 @@
     const headerNote = $('#headerNoteText');
     if (headerNote) headerNote.textContent = `转谱${job.status === 'queued' ? '排队中' : '进行中'} · ${percent}%`;
   }
-  async function finishJob(data) {
-    const job = state.activeJob;
+  async function finishJob(data, mode = 'piano') {
+    const jobMode = mode === 'guitar' ? 'guitar' : 'piano';
+    const job = activeJobForMode(jobMode);
     const res = data && data.result;
     if (!job || !res || !job.ownerEmail) return;
     const account = state.accounts.find(a => a.email === job.ownerEmail);
@@ -1921,7 +2103,7 @@
       bpm: res.bpm, key: res.key, badge: job.transcriptionMode === 'guitar' ? '吉他六线谱' : job.transcriptionMode === 'general' ? '通用转谱' : '钢琴转谱', status: 'ready',
       createdAt: new Date().toISOString().slice(0, 10), sourceType: 'upload',
       ownerEmail: job.ownerEmail, link: res.playerUrl, midi: res.midiUrl, buildId: res.buildId,
-      transcriptionMode: job.transcriptionMode || 'piano',
+      transcriptionMode: job.transcriptionMode || jobMode,
       sourceJobId: job.jobId || null, rerunOf: job.rerunOf || null,
       report: res.report && typeof res.report === 'object'
         ? { ...res.report, sourceFilename: res.report.sourceFilename || job.filename || '' } : null,
@@ -1929,28 +2111,32 @@
     state.projects = [project, ...state.projects.filter(p => p.id !== project.id)];
     if (job.draftId) {
       state.drafts = state.drafts.filter(d => d.id !== job.draftId);
-      if (draft && draft.id === job.draftId && currentAccount()?.email === job.ownerEmail) discardDraftMemory();
+      if (draft && draft.id === job.draftId && currentAccount()?.email === job.ownerEmail) discardDraftMemory(jobMode);
       try { await idbDelete(job.draftId); } catch (err) { /* draft may already be gone */ }
     }
-    stopJobPolling();
-    state.activeJob = null;
+    stopJobPolling(jobMode);
+    setActiveJob(null, jobMode);
     saveState();
     const synced = await syncProjectToServer(project);
     toast(synced ? '转谱完成 · ' + project.title : '转谱完成并已存本机 · 云端同步待重试', synced ? '' : 'error');
-    if (currentAccount()?.email === job.ownerEmail) go('/library');
-    else renderRoute();
+    if (currentAccount()?.email === job.ownerEmail) {
+      if (workspaceModeForPath(routeParts().path) === jobMode) go('/library?mode=' + jobMode);
+      else renderRoute();
+    } else renderRoute();
   }
-  function startJobPolling(jobId) {
-    if (!jobId || jobPollingId === jobId) return;
-    if (jobPollTimer) clearTimeout(jobPollTimer);
-    jobPollTimer = null;
-    jobPollingId = jobId;
-    jobPollFailures = 0;
+  function startJobPolling(jobId, mode = workspaceModeForPath(routeParts().path) || draftWorkspaceMode || 'piano') {
+    const jobMode = mode === 'guitar' ? 'guitar' : 'piano';
+    const poll = jobPoll[jobMode];
+    if (!jobId || poll.id === jobId) return;
+    if (poll.timer) clearTimeout(poll.timer);
+    poll.timer = null;
+    poll.id = jobId;
+    poll.failures = 0;
     const tick = async () => {
-      jobPollTimer = null;
-      const current = state.activeJob;
+      poll.timer = null;
+      const current = activeJobForMode(jobMode);
       if (!current || current.jobId !== jobId || !['queued', 'processing'].includes(current.status)) {
-        if (jobPollingId === jobId) jobPollingId = null;
+        if (poll.id === jobId) poll.id = null;
         return;
       }
       try {
@@ -1960,71 +2146,75 @@
           const error = new Error(data?.error || `转谱服务返回 HTTP ${res.status}`);
           error.status = res.status; throw error;
         }
-        if (!state.activeJob || state.activeJob.jobId !== jobId) return;
-        jobPollFailures = 0;
-        Object.assign(state.activeJob, {
-          status: data.status || state.activeJob.status, progress: Number(data.progress) || 0,
-          stage: data.stage || state.activeJob.stage, stageLabel: data.stageLabel || state.activeJob.stageLabel,
-          scoreId: data.scoreId || state.activeJob.scoreId, title: data.title || state.activeJob.title,
+        if (!activeJobForMode(jobMode) || activeJobForMode(jobMode).jobId !== jobId) return;
+        poll.failures = 0;
+        Object.assign(activeJobForMode(jobMode), {
+          status: data.status || activeJobForMode(jobMode).status, progress: Number(data.progress) || 0,
+          stage: data.stage || activeJobForMode(jobMode).stage, stageLabel: data.stageLabel || activeJobForMode(jobMode).stageLabel,
+          scoreId: data.scoreId || activeJobForMode(jobMode).scoreId, title: data.title || activeJobForMode(jobMode).title,
         });
         saveState();
-        if (data.status === 'ready') { jobPollingId = null; await finishJob(data); return; }
+        if (data.status === 'ready') { poll.id = null; await finishJob(data, jobMode); return; }
         if (data.status === 'cancelled') {
-          jobPollingId = null;
-          if (routeParts().path === '/app' && state.activeJob.ownerEmail === currentAccount()?.email) renderRoute();
+          poll.id = null;
+          if (workspaceModeForPath(routeParts().path) === jobMode) renderRoute();
           toast('转谱已取消，草稿仍然保留。');
           return;
         }
         if (data.status === 'error') {
-          state.activeJob.status = 'error'; state.activeJob.error = data.error || '转谱服务报告失败。';
-          state.activeJob.failure = data.failure && typeof data.failure === 'object' ? data.failure : null;
-          state.activeJob.stage = 'error'; state.activeJob.stageLabel = '转谱失败';
-          saveState(); jobPollingId = null;
-          if (routeParts().path === '/app' && state.activeJob.ownerEmail === currentAccount()?.email) renderRoute();
-          toast('转谱没有完成：' + (state.activeJob.error || '未知错误'), 'error');
+          activeJobForMode(jobMode).status = 'error'; activeJobForMode(jobMode).error = data.error || '转谱服务报告失败。';
+          activeJobForMode(jobMode).failure = data.failure && typeof data.failure === 'object' ? data.failure : null;
+          activeJobForMode(jobMode).stage = 'error'; activeJobForMode(jobMode).stageLabel = '转谱失败';
+          saveState(); poll.id = null;
+          if (workspaceModeForPath(routeParts().path) === jobMode) renderRoute();
+          toast('转谱没有完成：' + (activeJobForMode(jobMode).error || '未知错误'), 'error');
           return;
         }
-        paintActiveJob();
-        jobPollTimer = setTimeout(tick, 1200);
+        if (workspaceModeForPath(routeParts().path) === jobMode) paintActiveJob();
+        poll.timer = setTimeout(tick, 1200);
       } catch (err) {
-        jobPollFailures += 1;
+        poll.failures += 1;
+        const current = activeJobForMode(jobMode);
         if (err.status === 401 || err.status === 404) {
-          if (state.activeJob && state.activeJob.jobId === jobId) {
-            state.activeJob.status = 'error'; state.activeJob.stage = 'error';
-            state.activeJob.stageLabel = err.status === 401 ? '登录已过期' : '任务记录不存在';
-            state.activeJob.error = err.status === 401 ? '登录会话已过期，请重新登录后再试。' : '服务重启或记录已被清除，找不到这次作业。草稿仍可再试一次。';
-            state.activeJob.failure = err.status === 401
+          if (current && current.jobId === jobId) {
+            current.status = 'error'; current.stage = 'error';
+            current.stageLabel = err.status === 401 ? '登录已过期' : '任务记录不存在';
+            current.error = err.status === 401 ? '登录会话已过期，请重新登录后再试。' : '服务重启或记录已被清除，找不到这次作业。草稿仍可再试一次。';
+            current.failure = err.status === 401
               ? { code: 'login_expired', title: '登录已过期', hint: '请重新登录后再从草稿继续；音频草稿仍然保留。', stage: 'status', suggestedMode: null }
               : { code: 'job_not_found', title: '找不到这次任务记录', hint: '服务可能重启过。草稿仍然保留，可以点“再试一次”重新提交。', stage: 'status', suggestedMode: null };
             saveState();
-            if (routeParts().path === '/app') renderRoute();
-            toast(state.activeJob.error, 'error');
+            if (workspaceModeForPath(routeParts().path) === jobMode) renderRoute();
+            toast(current.error, 'error');
           }
-          jobPollingId = null;
+          poll.id = null;
           return;
         }
-        if (jobPollFailures >= 6) {
-          if (state.activeJob && state.activeJob.jobId === jobId) {
-            state.activeJob.status = 'error'; state.activeJob.stage = 'error';
-            state.activeJob.stageLabel = '无法取得任务状态';
-            state.activeJob.error = '与转谱服务的连接中断：' + apiErrorMessage(err);
-            state.activeJob.failure = { code: 'poll_network', title: '与转谱服务的连接中断',
+        if (poll.failures >= 6) {
+          if (current && current.jobId === jobId) {
+            current.status = 'error'; current.stage = 'error';
+            current.stageLabel = '无法取得任务状态';
+            current.error = '与转谱服务的连接中断：' + apiErrorMessage(err);
+            current.failure = { code: 'poll_network', title: '与转谱服务的连接中断',
               hint: '先确认本地服务仍在运行，再点“再试一次”或到转谱引擎页重新检测。音频草稿仍然保留。', stage: 'status', suggestedMode: null };
             saveState();
-            if (routeParts().path === '/app') renderRoute();
+            if (workspaceModeForPath(routeParts().path) === jobMode) renderRoute();
           }
-          jobPollingId = null;
+          poll.id = null;
           return;
         }
-        jobPollTimer = setTimeout(tick, 1800);
+        poll.timer = setTimeout(tick, 1800);
       }
     };
     tick();
   }
   async function startTranscription() {
+    const mode = currentWorkspaceMode();
+    if (!mode) { toast('请先从工作台入口进入对应的转谱工作区。', 'error'); return; }
     if (!draft) { toast('先导入一段音频。', 'error'); return; }
-    if (state.activeJob && ['preparing', 'queued', 'processing'].includes(state.activeJob.status)) {
-      toast(state.activeJob.ownerEmail === currentAccount()?.email ? '已有一个转谱任务正在进行，等它完成后再开始下一个。' : '另一个账号的转谱还在进行，请等它结束。', 'error');
+    const running = activeJobForMode(mode);
+    if (running && ['preparing', 'queued', 'processing'].includes(running.status)) {
+      toast(`这个${WORKSPACE_META[mode].label}工作区已有任务正在进行，等它完成后再开始下一个。`, 'error');
       return;
     }
     const conn = state.connection;
@@ -2032,150 +2222,91 @@
     if (!conn || conn.status !== 'connected' || !account) {
       if (account && !draft.id) await saveCurrentDraft(true);
       toast('还没有连接转谱引擎。先前往转谱引擎，音频已保存为草稿。', 'error');
-      go('/connect'); return;
+      go('/connect?mode=' + mode); return;
     }
-    const modeIssue = selectedModeIssue();
+    const modeIssue = selectedModeIssue(mode);
     if (modeIssue) {
       if (!draft.id) await saveCurrentDraft(true);
       toast(modeIssue + '。请到转谱引擎查看需要补上的组件。', 'error');
-      go('/connect'); return;
+      go('/connect?mode=' + mode); return;
     }
     if (!draft.id) await saveCurrentDraft(true);
     if (!draft) { toast('草稿已失效，请重新导入音频。', 'error'); return; }
-    const title = ((draft.title || '').trim() || titleFromName(draft.name)).slice(0, 80);
-    state.activeJob = {
-      jobId: null, scoreId: null, ownerEmail: account.email, draftId: draft.id || null,
-      title, filename: draft.name, model: conn.model, baseUrl: conn.baseUrl,
-      transcriptionMode: selectedTranscriptionMode(),
+    if (currentWorkspaceMode() !== mode) return;
+    const sourceDraft = draft;
+    const title = ((sourceDraft.title || '').trim() || titleFromName(sourceDraft.name)).slice(0, 80);
+    const newJob = {
+      jobId: null, scoreId: null, ownerEmail: account.email, draftId: sourceDraft.id || null,
+      title, filename: sourceDraft.name, model: conn.model, baseUrl: conn.baseUrl,
+      transcriptionMode: mode,
       status: 'preparing', progress: 0, stage: 'preparing',
       stageLabel: '正在准备音频并上传…', startedAt: new Date().toISOString(), error: null,
     };
+    setActiveJob(newJob, mode);
     saveState(); renderRoute();
     try {
-      let blob = draft.wavBlob || null;
+      let blob = sourceDraft.wavBlob || null;
       if (!blob) {
         toast('正在把音频整理成上传格式…');
-        const info = await analyzeAudio(draft.file);
-        if (info.wavBlob) { draft.wavBlob = info.wavBlob; blob = info.wavBlob; }
+        const info = await analyzeAudio(sourceDraft.file);
+        if (info.wavBlob) { sourceDraft.wavBlob = info.wavBlob; blob = info.wavBlob; }
       }
-      if (!state.activeJob || state.activeJob.ownerEmail !== account.email) return;
-      state.activeJob.stage = 'upload'; state.activeJob.progress = 4;
-      state.activeJob.stageLabel = '正在上传音频并交给转谱服务';
-      saveState(); paintActiveJob();
+      const live = activeJobForMode(mode);
+      if (!live || live.ownerEmail !== account.email) return;
+      live.stage = 'upload'; live.progress = 4;
+      live.stageLabel = '正在上传音频并交给转谱服务';
+      saveState(); if (currentWorkspaceMode() === mode) paintActiveJob();
       const form = new FormData();
       if (blob) form.append('audio', blob, (title || 'upload') + '.wav');
-      else form.append('audio', draft.file, draft.name);
-      form.append('originalFilename', draft.name);
+      else form.append('audio', sourceDraft.file, sourceDraft.name);
+      form.append('originalFilename', sourceDraft.name);
       form.append('title', title);
       form.append('model', conn.model);
-      form.append('transcriptionMode', state.activeJob.transcriptionMode || selectedTranscriptionMode());
-      const res = await fetch(jobBaseUrl() + '/api/v1/jobs', { method: 'POST', headers: jobRequestHeaders(), credentials: 'include', body: form });
+      form.append('transcriptionMode', mode);
+      const res = await fetch(jobBaseUrl(live) + '/api/v1/jobs', { method: 'POST', headers: jobRequestHeaders(), credentials: 'include', body: form });
       const body = await res.json().catch(() => null);
       if (!res.ok || !body || !body.ok) {
         const error = new Error(body?.error || `转谱服务返回 HTTP ${res.status}`);
         error.status = res.status; throw error;
       }
-      if (!state.activeJob || state.activeJob.ownerEmail !== account.email) return;
-      Object.assign(state.activeJob, {
+      const accepted = activeJobForMode(mode);
+      if (!accepted || accepted.ownerEmail !== account.email) return;
+      Object.assign(accepted, {
         jobId: body.jobId, scoreId: body.scoreId, status: body.status || 'queued',
         progress: Number(body.progress) || 0, stage: body.stage || 'queued',
         stageLabel: body.stageLabel || '已排队，等待转谱槽位',
-        transcriptionMode: body.transcriptionMode || state.activeJob.transcriptionMode || 'piano',
+        transcriptionMode: mode,
       });
-      saveState(); renderRoute(); startJobPolling(body.jobId);
+      saveState(); renderRoute(); startJobPolling(body.jobId, mode);
     } catch (err) {
-      if (state.activeJob && state.activeJob.ownerEmail === account.email) {
-        state.activeJob.status = 'error'; state.activeJob.stage = 'error';
-        state.activeJob.stageLabel = err.status === 401 ? '登录已过期' : '上传或提交失败';
-        state.activeJob.error = err.status === 401 ? '登录会话已过期，请重新登录后再试。' : apiErrorMessage(err);
-        state.activeJob.failure = err.status === 401
+      const failed = activeJobForMode(mode);
+      if (failed && failed.ownerEmail === account.email) {
+        failed.status = 'error'; failed.stage = 'error';
+        failed.stageLabel = err.status === 401 ? '登录已过期' : '上传或提交失败';
+        failed.error = err.status === 401 ? '登录会话已过期，请重新登录后再试。' : apiErrorMessage(err);
+        failed.failure = err.status === 401
           ? { code: 'login_expired', title: '登录已过期', hint: '请重新登录后再提交；音频草稿仍然保留。', stage: 'upload', suggestedMode: null }
           : { code: 'submit_failed', title: '音频没有成功交给转谱服务',
               hint: '先到转谱引擎页重新检测服务，再保留草稿重试；如果仍失败，请查看最近转谱日志。', stage: 'upload', suggestedMode: null };
-        saveState(); renderRoute();
+        saveState(); if (currentWorkspaceMode() === mode) renderRoute();
       }
       toast('提交转谱失败：' + apiErrorMessage(err), 'error');
     }
   }
   async function retryTranscription() {
-    const old = state.activeJob;
+    const mode = currentWorkspaceMode() || 'piano';
+    const old = activeJobForMode(mode);
     const draftId = old && old.draftId;
-    stopJobPolling();
-    state.activeJob = null; saveState();
+    stopJobPolling(mode);
+    setActiveJob(null, mode);
+    saveState();
     if (!draft && draftId) await resumeDraft(draftId);
-    else renderRoute();
-    if (!draft) { toast('找不到这份草稿，请重新导入音频。', 'error'); return; }
+    else if (currentWorkspaceMode() === mode) renderRoute();
+    if (currentWorkspaceMode() !== mode || !draft) { toast('找不到这份草稿，请重新导入音频。', 'error'); return; }
     await startTranscription();
   }
-  async function retryWithPiano() {
-    if (!state.activeJob || state.activeJob.status !== 'error') return;
-    state.transcriptionMode = 'piano';
-    saveState();
-    await retryTranscription();
-  }
-  async function rerunWithPiano(projectId) {
-    if (reportRerunBusy) return;
-    const project = visibleProjects(currentAccount()).find(p => p.id === projectId);
-    const account = currentAccount();
-    const conn = state.connection;
-    if (!project || !project.sourceJobId || !['general', 'guitar'].includes(project.report?.mode)) {
-      toast('这份报告没有可用的钢琴复跑记录。', 'error');
-      return;
-    }
-    if (!account) return;
-    if (!conn || conn.status !== 'connected') {
-      closeModal();
-      toast('还没有连接转谱引擎。先重新检测，音频仍保留在原谱记录里。', 'error');
-      go('/connect'); return;
-    }
-    if (conn.provider !== 'local-bridge') {
-      closeModal();
-      toast('自动复跑只支持 Sonora 本地转谱服务。请先切回本地服务并重新检测。', 'error');
-      go('/connect'); return;
-    }
-    if (state.activeJob && ['preparing', 'queued', 'processing'].includes(state.activeJob.status)) {
-      toast('已经有一个转谱任务正在进行，等它完成后再复跑。', 'error'); return;
-    }
-    const pianoProbe = storedEngineModes().find(m => m.id === 'piano');
-    if (pianoProbe && pianoProbe.ready === false) {
-      closeModal();
-      toast('钢琴独奏模式缺少组件：' + (pianoProbe.missing || []).join('、') + '。请到转谱引擎查看。', 'error');
-      go('/connect'); return;
-    }
-    reportRerunBusy = true;
-    const button = document.querySelector('[data-action="rerun-with-piano"]');
-    if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
-    try {
-      const res = await fetch(jobBaseUrl() + '/api/v1/jobs/' + encodeURIComponent(project.sourceJobId) + '/rerun', {
-        method: 'POST', headers: { ...jobRequestHeaders(), 'Content-Type': 'application/json' },
-        credentials: 'include', body: JSON.stringify({ transcriptionMode: 'piano' })
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data || !data.ok) throw new Error(data?.error || `转谱服务返回 HTTP ${res.status}`);
-      const newJob = {
-        jobId: data.jobId, scoreId: data.scoreId, ownerEmail: account.email, draftId: null,
-        title: data.title || project.title, filename: data.sourceFilename || project.report?.sourceFilename || project.title,
-        model: data.model, baseUrl: conn.baseUrl, transcriptionMode: data.transcriptionMode || 'piano',
-        status: data.status || 'queued', progress: Number(data.progress) || 0,
-        stage: data.stage || 'queued', stageLabel: data.stageLabel || '已排队，等待转谱槽位',
-        startedAt: new Date().toISOString(), error: null, failure: null,
-        rerunOf: data.rerunOf || project.sourceJobId,
-      };
-      closeModal();
-      state.activeJob = newJob;
-      saveState();
-      go('/app');
-      startJobPolling(newJob.jobId);
-      toast('已用原音频开始钢琴模式复跑');
-    } catch (err) {
-      if (button) { button.disabled = false; button.removeAttribute('aria-busy'); }
-      toast('钢琴复跑没有开始：' + apiErrorMessage(err), 'error');
-    } finally {
-      reportRerunBusy = false;
-    }
-  }
   function openCancelJobModal() {
-    const job = state.activeJob;
+    const job = activeJob();
     if (!job || !job.jobId || !['queued', 'processing'].includes(job.status)) {
       toast('当前没有可取消的转谱任务。'); return;
     }
@@ -2184,7 +2315,8 @@
       <div class="modal-actions"><button class="btn ghost danger" type="button" data-action="confirm-cancel-job">确认取消</button><button class="btn" type="button" data-action="close-modal">继续等待</button></div>`, true);
   }
   async function cancelActiveJob() {
-    const job = state.activeJob;
+    const jobMode = currentWorkspaceMode() || 'piano';
+    const job = activeJobForMode(jobMode);
     if (!job || !job.jobId) return;
     closeModal();
     try {
@@ -2193,17 +2325,18 @@
       });
       const data = await response.json().catch(() => null);
       if (!response.ok || !data || !data.ok) throw new Error(data?.error || `转谱服务返回 HTTP ${response.status}`);
-      if (!state.activeJob || state.activeJob.jobId !== job.jobId) return;
-      Object.assign(state.activeJob, {
-        status: data.status || state.activeJob.status,
-        stage: data.stage || state.activeJob.stage,
-        stageLabel: data.stageLabel || state.activeJob.stageLabel
+      const current = activeJobForMode(jobMode);
+      if (!current || current.jobId !== job.jobId) return;
+      Object.assign(current, {
+        status: data.status || current.status,
+        stage: data.stage || current.stage,
+        stageLabel: data.stageLabel || current.stageLabel
       });
       saveState();
-      if (state.activeJob.status === 'cancelled') {
-        stopJobPolling(); renderRoute(); toast('转谱已取消');
+      if (current.status === 'cancelled') {
+        stopJobPolling(jobMode); if (currentWorkspaceMode() === jobMode) renderRoute(); toast('转谱已取消');
       } else {
-        if (state.activeJob.ownerEmail === currentAccount()?.email) paintActiveJob();
+        if (current.ownerEmail === currentAccount()?.email && currentWorkspaceMode() === jobMode) paintActiveJob();
         toast('正在取消转谱…');
       }
     } catch (err) {
@@ -2251,18 +2384,19 @@
       }
       if (action === 'choose-file') { const inp = $('#fileInput'); if (inp) inp.click(); return; }
       if (action === 'clear-draft') {
-        if (draft && draft.url) URL.revokeObjectURL(draft.url); draft = null; renderRoute(); toast('已移除音频'); return;
+        discardDraftMemory(currentWorkspaceMode() || 'piano'); renderRoute(); toast('已移除音频'); return;
       }
       if (action === 'save-draft') { saveCurrentDraft(); return; }
       if (action === 'start-transcribe') { startTranscription(); return; }
       if (action === 'retry-transcribe') { retryTranscription(); return; }
-      if (action === 'retry-with-piano') { retryWithPiano(); return; }
-      if (action === 'rerun-with-piano') { rerunWithPiano(actionEl.dataset.id || ''); return; }
       if (action === 'open-report') { openTranscriptionReport(actionEl.dataset.id || ''); return; }
       if (action === 'refresh-checkup') { runCheckup(); return; }
       if (action === 'cancel-job') { openCancelJobModal(); return; }
       if (action === 'confirm-cancel-job') { cancelActiveJob(); return; }
-      if (action === 'dismiss-job') { stopJobPolling(); state.activeJob = null; saveState(); renderRoute(); toast('已收起任务，草稿仍然保留'); return; }
+      if (action === 'dismiss-job') {
+        const mode = currentWorkspaceMode() || 'piano';
+        stopJobPolling(mode); setActiveJob(null, mode); saveState(); renderRoute(); toast('已收起任务，草稿仍然保留'); return;
+      }
       if (action === 'resume-draft') { resumeDraft(actionEl.dataset.id || ''); return; }
       if (action === 'delete-draft') { deleteDraft(actionEl.dataset.id || ''); return; }
       if (action === 'delete-project') { openDeleteProjectModal(actionEl.dataset.id || ''); return; }
@@ -2292,17 +2426,6 @@
       if (base && p.baseUrl) base.value = p.baseUrl;
       if (model && p.model) model.value = p.model;
       $$('.provider-option').forEach(o => o.classList.toggle('selected', o.querySelector('input')?.checked));
-    }
-    if (event.target.name === 'transcriptionModeInput') {
-      state.transcriptionMode = event.target.value === 'guitar' ? 'guitar' : 'piano';
-      saveState();
-      if (routeParts().path === '/app') {
-        renderRoute();
-        requestAnimationFrame(() => {
-          const picked = document.querySelector(`input[name="transcriptionModeInput"][value="${state.transcriptionMode}"]`);
-          if (picked) picked.focus({ preventScroll: true });
-        });
-      }
     }
   });
   function resetHeroWheelAccum() {

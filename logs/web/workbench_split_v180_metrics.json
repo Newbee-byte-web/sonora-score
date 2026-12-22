@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "productVersion": "1.8.0",
+  "apiVersion": "0.11.0",
+  "featureScope": "user-described major upgrade: three-board hub, independent piano/guitar workspaces, original guitar demo audio",
+  "versionPolicy": "ordinary upgrades +0.0.1; only user-described major upgrades +0.1.0",
+  "routes": {
+    "hub": "/app",
+    "piano": "/app/piano",
+    "guitar": "/app/guitar",
+    "comingSoon": "/app/upcoming"
+  },
+  "boards": [
+    "钢琴转谱",
+    "吉他转谱",
+    "敬请期待"
+  ],
+  "isolation": {
+    "state.activeJobs": [
+      "piano",
+      "guitar"
+    ],
+    "draftModeField": true,
+    "separatePolling": true,
+    "workspaceRecentAndStatsFiltered": true,
+    "libraryQueryFilters": [
+      "/library?mode=piano",
+      "/library?mode=guitar"
+    ],
+    "crossModeReportButtons": false,
+    "crossModeFailureFallback": false,
+    "backendLegacyRerunStillExists": true,
+    "uiExposesLegacyRerun": false
+  },
+  "guitarDemo": {
+    "script": "tools/build_guitar_demo_audio.py",
+    "originalComposition": "four-bar C-Am-F-G fingerpicked arpeggio",
+    "bpmComposed": 80,
+    "plucks": 34,
+    "durationSec": 14.2,
+    "audio": "web/assets/sonora-guitar-demo.wav",
+    "audioBytes": 1252484,
+    "audioSha256": "fc6a27c9209e07c29520c20d10669e6adf3d5dcb935d73573f9f24b1065aa68c",
+    "generatedScoreId": "test_guitar_demo_002",
+    "engine": "SynthTab-GuitarSet + Basic Pitch onset helper",
+    "page": "web/assets/sample-sonora-guitar.html",
+    "pageBytes": 3611713,
+    "pageSha256": "25738721d13a597579d45cffabc069d1fa85144ce0babc569fd82aa342c86a39",
+    "midi": "web/assets/sample-sonora-guitar.mid",
+    "midiBytes": 940,
+    "midiSha256": "34eabe31964abaf4e85cd38744c3b38c0a0d9e32f7ac1efd22683537b2b34003",
+    "scoreNotes": 108,
+    "scoreMeasures": 7,
+    "scoreBpm": 81.08,
+    "scoreKey": "C major",
+    "guitarEnergyShare": 0.999669,
+    "isolationUsed": false,
+    "rawNotes": 109,
+    "droppedSamePitchOnsetCollisions": 1
+  },
+  "tests": {
+    "workbench_section": {
+      "pass": 78,
+      "total": 78
+    },
+    "guitar_demo_page": {
+      "pass": 35,
+      "total": 35
+    },
+    "engine_section": {
+      "pass": 50,
+      "total": 50
+    },
+    "environment_check": {
+      "pass": 48,
+      "total": 48
+    },
+    "public_portability": {
+      "pass": 35,
+      "total": 35
+    },
+    "transcription_report": {
+      "pass": 26,
+      "total": 26
+    },
+    "engine_repair": {
+      "pass": 23,
+      "total": 23
+    },
+    "transcription_general": {
+      "pass": 6,
+      "total": 6
+    },
+    "job_manager": {
+      "pass": 12,
+      "total": 12
+    },
+    "smoke": {
+      "pass": 83,
+      "total": 83
+    },
+    "bridge_smoke": {
+      "pass": 26,
+      "total": 26
+    },
+    "ui_cancel": {
+      "pass": 8,
+      "total": 8
+    },
+    "home_section": {
+      "pass": 50,
+      "total": 50
+    }
+  },
+  "bugFixed": "Guitar same-pitch onset-collision drop made raw roll require a full sourceIndex permutation and failed the job; mapped kept sources only, recorded overlapTrimmed/overlapDropped stats and matching check_score audit."
+}

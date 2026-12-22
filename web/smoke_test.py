@@ -126,6 +126,11 @@ def main() -> int:
         page.wait_for_timeout(160)
         check(page.locator("#modalRoot .modal").count() == 0, "Escape closes profile modal")
 
+        # Enter the piano-only workspace from the three-board hub.
+        page.locator(".workspace-choice[data-workspace='piano']").click()
+        page.wait_for_function("document.body.dataset.route === '/app/piano'", timeout=5000)
+        page.wait_for_selector("#dropzone", timeout=5000)
+
         # 4. Audio import: native file chooser input, WebAudio decode, waveform, draft
         page.locator("#fileInput").set_input_files(str(AUDIO))
         page.wait_for_selector(".file-view", timeout=20000)
@@ -154,7 +159,7 @@ def main() -> int:
         page.locator("a.nav-link[href='#/library']").click()
         page.wait_for_function("document.body.dataset.route === '/library'", timeout=5000)
         page.wait_for_timeout(200)
-        check(page.locator(".project-card").count() == 2, "library shows sample score + saved draft")
+        check(page.locator(".project-card").count() == 3, "library shows both built-in samples + saved piano draft")
         check(page.locator("[data-action='resume-draft']").count() == 1, "saved draft offers resume button")
         snap(page, "07-library.png")
         page.reload(wait_until="load")
@@ -162,7 +167,7 @@ def main() -> int:
         check("林夏" in page.locator(".avatar-btn").inner_text(), "session survives a reload")
         check(page.locator("[data-action='resume-draft']").count() == 1, "draft metadata survives a reload")
         page.locator("[data-action='resume-draft']").click()
-        page.wait_for_function("document.body.dataset.route === '/app'", timeout=5000)
+        page.wait_for_function("document.body.dataset.route === '/app/piano'", timeout=5000)
         page.wait_for_selector(".file-view", timeout=8000)
         page.wait_for_timeout(300)
         check("00_source.mp3" == page.locator(".file-name strong").inner_text(), "resumed draft restores audio file from IndexedDB")
@@ -230,7 +235,7 @@ def main() -> int:
         page.wait_for_function("document.body.dataset.route === '/library'", timeout=5000)
         check(page.locator("[data-action='resume-draft']").count() == 1, "draft stays in library for its original owner")
         page.locator("[data-action='resume-draft']").click()
-        page.wait_for_function("document.body.dataset.route === '/app'", timeout=5000)
+        page.wait_for_function("document.body.dataset.route === '/app/piano'", timeout=5000)
         page.wait_for_selector(".file-view", timeout=8000)
         page.wait_for_timeout(300)
         check("00_source.mp3" == page.locator(".file-name strong").inner_text(), "switched-back owner can resume the draft")
@@ -257,6 +262,8 @@ def main() -> int:
         snap(page, "11-connect-connected.png")
         page.locator("a.nav-link[href='#/app']").click()
         page.wait_for_function("document.body.dataset.route === '/app'", timeout=5000)
+        page.locator(".workspace-choice[data-workspace='piano']").click()
+        page.wait_for_function("document.body.dataset.route === '/app/piano'", timeout=5000)
         page.wait_for_timeout(300)
         check(page.locator(".sidebar-stack .status-orb").count() == 1, "dashboard sidebar reflects linked engine")
         check("已连接模型" in page.locator(".sidebar-stack").inner_text(), "dashboard reports connected model after test")

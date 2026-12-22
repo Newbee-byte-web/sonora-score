@@ -342,7 +342,7 @@ def transcribe(folder: Path, *, audio_name: str = "00_audio.wav",
             json.dumps({"schemaVersion": 1, "id": folder.name, **isolation}, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8")
     if not (placed if used_synthtab else kept):
-        raise SystemExit("吉他模式没有识别到足够明确的音符。请换一段更清晰、以吉他为主的录音，或改用钢琴模式。")
+            raise SystemExit("吉他模式没有识别到足够明确的音符。请换一段更清晰、以吉他为主的录音；钢琴与吉他工作区相互独立，不会自动切换模式。")
 
     if not used_synthtab:
         cfg = load_phase1_config(DECODER_CONFIG)

@@ -82,8 +82,8 @@ def main() -> int:
     # ---- real checkup API ----
     response = requests.get(API + "/api/v1/checkup", timeout=20)
     live = response.json()
-    check(response.status_code == 200 and live.get("ok") is True and live.get("version") == "0.10.0",
-          "GET /api/v1/checkup returns 200 with service version 0.10.0")
+    check(response.status_code == 200 and live.get("ok") is True and live.get("version") == "0.11.0",
+          "GET /api/v1/checkup returns 200 with service version 0.11.0")
     check(live.get("summary", {}).get("status") == "ready" and
           live.get("summary", {}).get("readyModes") == 2 and live.get("summary", {}).get("blocking") == 0,
           "real environment is ready in both modes")
@@ -106,9 +106,9 @@ def main() -> int:
     check(str(ROOT) not in live_blob and "C:\\Users" not in live_blob and "E:\\" not in live_blob,
           "checkup API does not leak absolute paths")
     health = requests.get(API + "/api/v1/health", timeout=20).json()
-    check(health.get("version") == "0.10.0" and "environment_checkup" in health.get("features", []) and
+    check(health.get("version") == "0.11.0" and "environment_checkup" in health.get("features", []) and
           "engine_repair" in health.get("features", []),
-          "health advertises version 0.10.0 plus environment_checkup and engine_repair")
+          "health advertises version 0.11.0 plus environment_checkup and engine_repair")
 
     # ---- pure built-in cases: blocked, warning-only, and text output ----
     _, missing = make_missing_snapshot("blocked")

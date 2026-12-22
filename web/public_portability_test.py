@@ -43,8 +43,8 @@ def main() -> int:
     except Exception as exc:
         print("health request failed:", exc)
         return 2
-    check(health.get("version") == "0.10.0" and health.get("ok") is True,
-          "repaired service reports ok and version 0.10.0")
+    check(health.get("version") == "0.11.0" and health.get("ok") is True,
+          "repaired service reports ok and version 0.11.0")
     check("engine_repair" in health.get("features", []) and
           "environment_checkup" in health.get("features", []),
           "health advertises engine_repair and environment_checkup")
@@ -70,6 +70,11 @@ def main() -> int:
         page.fill("#authPassword", "demo1234")
         page.locator("#authForm button[type=submit]").click()
         page.wait_for_function("document.body.dataset.route === '/app'", timeout=30000)
+        check(page.locator(".workspace-choice").count() == 3 and
+              page.locator(".workspace-choice[data-workspace='piano']").count() == 1,
+              "logged-in public build opens the three-board workspace hub")
+        page.locator(".workspace-choice[data-workspace='piano']").click()
+        page.wait_for_function("document.body.dataset.route === '/app/piano'", timeout=10000)
         page.wait_for_function("document.querySelector('#recentAudio').readyState >= 1", timeout=15000)
         page.wait_for_timeout(250)
 
@@ -105,6 +110,13 @@ def main() -> int:
         page.wait_for_timeout(500)
         sample_card = page.locator(".project-card").filter(has_text="Sonora 示例练习").first
         check(sample_card.count() == 1, "library shows the bundled original sample")
+        guitar_sample_card = page.locator(".project-card").filter(has_text="Sonora 吉他示例练习").first
+        check(guitar_sample_card.count() == 1 and
+              guitar_sample_card.locator("a", has_text="打开跟弹页").get_attribute("href") ==
+              "assets/sample-sonora-guitar.html" and
+              guitar_sample_card.locator("a", has_text="MIDI").get_attribute("href") ==
+              "assets/sample-sonora-guitar.mid",
+              "library also ships the original guitar demo audio page and MIDI")
         open_link = sample_card.locator("a", has_text="打开跟弹页")
         midi_link = sample_card.locator("a", has_text="MIDI")
         check(open_link.get_attribute("href") == "assets/sample-sonora.html",
@@ -126,6 +138,19 @@ def main() -> int:
         check(audio_resp.status_code == 200 and len(audio_resp.content) > 500000 and
               audio_resp.headers.get("Content-Type", "").startswith("audio/"),
               "bundled sample audio returns 200 as audio")
+        guitar_audio = requests.get(API + "/web/assets/sonora-guitar-demo.wav", timeout=20)
+        guitar_html = requests.get(API + "/web/assets/sample-sonora-guitar.html", timeout=20)
+        guitar_midi = requests.get(API + "/web/assets/sample-sonora-guitar.mid", timeout=20)
+        check(guitar_audio.status_code == 200 and
+              guitar_audio.headers.get("Content-Type", "").startswith("audio/") and
+              guitar_audio.content[:4] == b"RIFF" and len(guitar_audio.content) > 1000000,
+              "bundled guitar demo WAV returns 200 as real audio")
+        check(guitar_html.status_code == 200 and 'id="speedRange"' in guitar_html.text and
+              "播放（原声吉他）" in guitar_html.text and "acoustic-guitar-samples" in guitar_html.text,
+              "bundled guitar sample page includes its practice deck and acoustic guitar samples")
+        check(guitar_midi.status_code == 200 and guitar_midi.content[:4] == b"MThd" and
+              len(guitar_midi.content) > 100,
+              "bundled guitar sample MIDI returns valid MIDI bytes")
         page.goto(sample_url, wait_until="load")
         page.wait_for_selector("#songTitle")
         page.wait_for_function("document.querySelector('#songTitle').textContent === 'Sonora 示例练习'", timeout=8000)

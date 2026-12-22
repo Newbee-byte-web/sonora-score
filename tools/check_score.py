@@ -114,8 +114,18 @@ def main() -> int:
         check(len(qmap.get("events", [])) == code_doc["noteCount"], "quantize map covers every note")
         # Every code event has an event_id and a source note; all source indices appear once.
         src_indices = [e["sourceIndex"] for e in qmap["events"]]
-        check(len(set(src_indices)) == len(src_indices) == len(perf["notes"]),
-              "all original notes are accounted for exactly once")
+        if perf.get("transcriptionMode") == "guitar" and len(src_indices) < len(perf["notes"]):
+            # Guitar mode may deliberately drop a lower-confidence duplicate
+            # when two same-pitch attacks snap onto the same onset cell. The
+            # quantize map's overlapDropped count records that decision.
+            dropped = int((qmap.get("stats") or {}).get("overlapDropped") or 0)
+            check(len(set(src_indices)) == len(src_indices) and
+                  all(0 <= i < len(perf["notes"]) for i in src_indices) and
+                  len(perf["notes"]) - len(src_indices) == dropped,
+                  "kept guitar notes are unique source notes; intentional onset-collision drops are counted")
+        else:
+            check(len(set(src_indices)) == len(src_indices) == len(perf["notes"]),
+                  "all original notes are accounted for exactly once")
         check(qmap["stats"]["overlapSamePitch"] == 0, "quantize map reports zero overlaps")
     else:
         print("[SKIP] 60_quantize_map.json is the pre-edit quantization audit; current notes are validated by code/MIDI")

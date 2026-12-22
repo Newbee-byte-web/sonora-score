@@ -42,15 +42,15 @@ def check(condition: bool, label: str) -> None:
 def main() -> int:
     # ---- pure failure classification ----
     f = transcribe_job.explain_job_failure(
-        "没有识别到有音高的音符。请换一段更清晰、音量更大的音乐。", "general", "general")
+        "没有识别到有音高的音符。请换一段更清晰、音量更大的音乐。", "guitar", "guitar")
     check(f["code"] == "no_pitched_notes" and f["title"] == "没有识别到有音高的声部",
           "no-note general failure gets a specific title")
-    check("15–60 秒" in f["hint"] and "钢琴模式" in f["hint"] and f["suggestedMode"] == "piano",
-          "no-note failure suggests a shorter clearer clip and piano fallback")
+    check("15–60 秒" in f["hint"] and "相互独立" in f["hint"] and f["suggestedMode"] is None,
+          "no-note failure asks for a clearer guitar clip but does not cross into the piano workspace")
     f = transcribe_job.explain_job_failure("HTDemucs_6s 吉他六轨分离失败：CUDA out of memory", "guitar", "guitar")
     check(f["code"] == "separation_failed" and "HTDemucs_6s" in f["hint"] and
-          "补全" in f["hint"] and f["suggestedMode"] == "piano",
-          "HTDemucs_6s failure points to guitar engine repair/log and piano fallback")
+          "补全" in f["hint"] and "不会自动切换" in f["hint"] and f["suggestedMode"] is None,
+          "HTDemucs_6s failure points to guitar engine repair/retry without a piano fallback")
     f = transcribe_job.explain_job_failure("音频短于 1 秒，无法转谱。", "copy", "general")
     check(f["code"] == "audio_too_short" and f["suggestedMode"] is None,
           "short-audio failure does not falsely suggest piano mode")
@@ -123,43 +123,54 @@ def main() -> int:
         page.wait_for_function("document.body.dataset.route === '/app'", timeout=12000)
         page.wait_for_timeout(300)
         failure = transcribe_job.explain_job_failure(
-            "没有识别到有音高的音符。请换一段更清晰、音量更大的音乐。", "general", "general")
+            "没有识别到有音高的音符。请换一段更清晰、音量更大的音乐。", "guitar", "guitar")
+        # Enter the guitar route first, then write the fixture.  renderRoute
+        # persists its in-memory state; writing localStorage before changing
+        # route would be overwritten by the old hub state.
+        page.evaluate("location.hash = '#/app/guitar'")
+        page.wait_for_function("document.body.dataset.route === '/app/guitar'", timeout=5000)
         page.evaluate("""(f) => {
           const s = JSON.parse(localStorage.getItem('sonora.app.v1'));
-          s.transcriptionMode = 'general';
-          s.activeJob = {jobId: 'job_iter2_failure_demo', scoreId: 'web_iter2_failure_demo',
-            ownerEmail: 'demo@sonora.app', draftId: null, title: '混合音乐失败示例', filename: 'mix.wav',
-            model: 'transkun-2+beat-this', baseUrl: '', transcriptionMode: 'general', status: 'error',
+          delete s.transcriptionMode;
+          s.activeJobs = { piano: null, guitar: {jobId: 'job_iter2_failure_demo', scoreId: 'web_iter2_failure_demo',
+            ownerEmail: 'demo@sonora.app', draftId: null, title: '吉他转谱失败示例', filename: 'guitar.wav',
+            model: 'transkun-2+beat-this', baseUrl: '', transcriptionMode: 'guitar', status: 'error',
             progress: 42, stage: 'error', stageLabel: '转谱失败',
-            error: '没有识别到有音高的音符。请换一段更清晰、音量更大的音乐。', failure: f};
+            error: '没有识别到有音高的音符。请换一段更清晰、音量更大的音乐。', failure: f} };
+          s.activeJob = null;
           localStorage.setItem('sonora.app.v1', JSON.stringify(s));
         }""", failure)
         page.reload(wait_until="load")
-        page.wait_for_function("document.body.dataset.route === '/app'", timeout=12000)
+        page.wait_for_function("document.body.dataset.route === '/app/guitar'", timeout=12000)
         page.wait_for_selector("#jobView.is-error", timeout=6000)
         page.wait_for_timeout(350)
         check(page.locator(".job-error strong").inner_text() == "没有识别到有音高的声部",
               "failure card shows the task-specific title from the backend")
         check("吉他模式会按高置信度阈值" in page.locator(".job-error-hint").inner_text() and
-              "改用钢琴模式" in page.locator(".job-error-hint").inner_text(),
-              "failure card shows a concrete next-step hint instead of only a raw error")
-        check(page.locator("[data-action='retry-with-piano']").count() == 1 and
+              "相互独立" in page.locator(".job-error-hint").inner_text() and
+              "改用钢琴模式" not in page.locator(".job-error-hint").inner_text(),
+              "failure card gives a same-workspace next step without suggesting a cross-mode switch")
+        check(page.locator("[data-action='retry-with-piano']").count() == 0 and
+              page.locator("[data-action='retry-transcribe']").count() == 1 and
               page.locator("[data-action='view-engine-log']").count() == 1,
-              "general failure offers piano fallback and the log entry")
+              "guitar failure offers retry/log in place, never a piano fallback button")
         check("没有生成乐谱" not in page.locator("#jobView").inner_text() and
               "没有识别到有音高的音符" in page.locator(".job-error").inner_text(),
               "old generic wording is replaced while the raw model message remains visible")
         page.evaluate("() => { document.getElementById('toastRoot').replaceChildren(); window.scrollTo(0,0); }")
         page.wait_for_timeout(100)
         page.screenshot(path=str(OUT / "56-general-failure-guidance.png"), full_page=True)
-        # With no draft attached to this synthetic error, clicking the fallback
-        # still switches the workbench mode and explains the missing draft.
-        page.locator("[data-action='retry-with-piano']").click()
+        # With no draft attached to this synthetic error, same-workspace retry
+        # explains the missing draft and never changes into another workspace.
+        page.locator("[data-action='retry-transcribe']").click()
         page.wait_for_timeout(350)
         after = page.evaluate("JSON.parse(localStorage.getItem('sonora.app.v1'))")
-        check(after.get("transcriptionMode") == "piano", "改用钢琴模式再试 switches the workbench mode to piano")
+        check(page.evaluate("document.body.dataset.route") == "/app/guitar" and
+              after.get("activeJobs", {}).get("guitar") is None and
+              after.get("activeJobs", {}).get("piano") is None,
+              "retry stays in the guitar workspace and only clears the guitar job")
         check("找不到这份草稿" in page.locator("#toastRoot").inner_text(),
-              "fallback with synthetic missing draft fails safely with a clear message")
+              "same-workspace retry with a missing draft fails safely with a clear message")
         check(not errors, "no uncaught JavaScript errors during failure-guidance test")
         ctx.close()
 

@@ -8,6 +8,16 @@ Transkun + Beat This! → 量化谱面 → 卷帘 / 五线谱 / 简谱 → 保�
 
 > 当前是**本机使用版**，没有公网部署，没有 HTTPS 终止、邮件验证、找回密码或 OAuth；不要把服务直接暴露到公网。
 
+## v1.8.0 / API 0.11.0（2026-12-22）：三板块工作台 + 独立钢琴/吉他工作区 + 原创吉他示例
+
+- **版本规则**：按用户指示，此后普通升级仅 `+0.0.1`；只有用户描述的大升级才 `+0.1.0`。本次是用户描述的结构性大升级，v1.7.0 → **v1.8.0**，API 0.10.0 → **0.11.0**。以后普通发布为 v1.8.1/v1.8.2…，不自动升 minor。
+- **入口**：`#/app` 登录后可看到三个板块 `workspace-choice` → **钢琴转谱** `/app/piano`、**吉他转谱** `/app/guitar`、**敬请期待** `/app/upcoming`。前两者进入固定模式，第三个仅预告不提供上传/播放器/任务。导航“工作台”保持指向入口，不再直接进入上传器。
+- **不互通**：删除 `transcriptionMode` 单选和 `state.transcriptionMode`；`data-workspace` 与路由决定类型。钢琴/吉他两个固定工作区各用自己 `workspace-mode-lock`、示例播放器、统计、最近谱面、草稿。`state.activeJobs={piano,guitar}` 两套独立轮询；IndexedDB draft 记录和 state metadata 带 `mode`（旧草稿迁移默认 piano）。每个工作区只轮询/显示自己的任务，互不抢占；谱库 `/library?mode=piano|guitar` 页签与从工作区进入时自动过滤，`/library` 无参数可全局查看。移除前端 `rerun-with-piano` / `retry-with-piano` 入口与提示（后台旧 `/rerun` API 保留兼容，但界面不暴露）。
+- **两套原创示例**：钢琴仍是 `assets/sonora-demo.wav` + `sample-sonora.html`，吉他新增 `assets/sonora-guitar-demo.wav`（`tools/build_guitar_demo_audio.py`，CC-BY吉他采样原创4小节指弹，80BPM、34拨弦、14.2s）+ `sample-sonora-guitar.html` / `.mid`（真实SynthTab流程 `test_guitar_demo_002`，108音、7小节、81.08BPM、C major）。卡片 class `recent-player guitar-sample|piano-sample`，`data-sample-mode`，分别只在自己的工作区出现。吉他示例页面播放仍为真实原声吉他采样。
+- **示例流程 bug**：吉他量化发生同音高 onset-collision drop 时，`build_duration_variants.build_raw_roll` 不再要求 sourceIndex 全排列，只映射 score 保留音；`build_score` stats 记录 overlapTrimmed/overlapDropped，`check_score` 对应审计。避免真实重复拨弦吉他谱在 raw roll 阶段整单失败。
+- **API**：`SERVICE_VERSION="0.11.0"` / `SonoraApp/0.11`，features 增 `split_workbench`、`separate_piano_guitar_workspaces`、`guitar_demo_audio`。无新权重/新运行依赖；model ID仍 `transkun-2+beat-this` 仅作连接 ID（UI提示与两个独立工作区区分）。引擎页两模式仅诊断，不标记当前选择。
+- **验收**：新 `web/workbench_section_test.py` 覆盖三板块、无单选、两套示例解码/播放、种子/草稿/任务/谱库隔离、真实吉他任务运行期间切钢琴再返回继续、报告无跨模式按钮、390px移动与reduced-motion。更新 engine_section/environment_check/public_portability/smoke/bridge_smoke/ui_cancel/transcription_report 断言。证据 `logs/web/WORKBENCH_SPLIT_V180_VALIDATION.md`。
+
 ## v1.7.0 / API 0.10.0（2026-12-22 晚）：真实原声吉他试听 + SynthTab 干净吉他直接弦品
 
 - **请尽量找较纯净的钢琴或吉他曲目**：工作台模式提示、引擎卡、转谱报告、README 与 Release 都明确写。干净的吉他独奏/清唱伴奏优先；以人声/钢琴/鼓为主、吉他不可闻的歌曲不应期待可用吉他谱。混音仍可能显著不准，**本版不声称解决任意混音**。

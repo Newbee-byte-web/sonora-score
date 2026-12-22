@@ -49,7 +49,7 @@ JOBS_DIR = ROOT / "logs" / "web" / "jobs"
 UPLOAD_DIR = ROOT / "logs" / "web" / "uploads"
 DB_PATH = ROOT / "logs" / "web" / "sonora.sqlite3"
 SERVICE_NAME = "sonora-local-bridge"
-SERVICE_VERSION = "0.10.0"
+SERVICE_VERSION = "0.11.0"
 MODEL_ID = "transkun-2+beat-this"
 MAX_UPLOAD_BYTES = 320 * 1024 * 1024
 MAX_AUDIO_SECONDS = transcribe_job.MAX_DURATION_SECONDS
@@ -346,7 +346,7 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
     repair_manager = engine_repair.EngineRepairManager()
 
     class Handler(BaseHTTPRequestHandler):
-        server_version = "SonoraApp/0.10"
+        server_version = "SonoraApp/0.11"
         protocol_version = "HTTP/1.1"
 
         def log_message(self, fmt, *args):
@@ -546,7 +546,7 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
                     "ok": True, "serviceName": SERVICE_NAME, "version": SERVICE_VERSION,
                     "engineReady": any(mode.get("ready") for mode in modes), "models": [{
                         "id": MODEL_ID, "name": "Transkun 2 + Beat This!",
-                        "description": "Sonora 本地桥接服务：同一连接下提供钢琴独奏与吉他六线谱两种模式",
+                        "description": "Sonora 本地桥接服务：提供钢琴与吉他两个独立转谱工作区的后端能力",
                         "durationMode": "raw+pedal",
                     }],
                     "transcriptionModes": modes,
@@ -561,6 +561,8 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
                                  "guitar_transcription", "guitar_string_fret", "guitar_views",
                                  "guitar_mix_isolation", "guitar_play_hints",
                                  "clean_guitar_synthtab", "guitar_playback_samples",
+                                 "split_workbench", "separate_piano_guitar_workspaces",
+                                 "guitar_demo_audio",
                                  "environment_checkup", "engine_repair"],
                     "activeJobs": manager.active_count(),
                     "authRequiredForJobs": True,

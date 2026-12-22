@@ -31,7 +31,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="pulse"></span> LOCAL-FIRST MUSIC TRANSCRIPTION STUDIO</p>
         <h1>把一段音乐，<br><span class="grad">变成能跟弹的谱。</span></h1>
-        <p class="lede">Sonora 声谱是一套在本机运行的音乐转谱工作台。导入一段音频，等模型把声音写成谱面，再用下落卷帘、五线谱和简谱跟弹练习：能变速、倒计时、开节拍器，也能 A-B 循环。它更适合<b>较纯净的钢琴或吉他录音</b>；包里还带一首可播放的原创示例，换台电脑也能直接试。</p>
+        <p class="lede">Sonora 声谱是一套在本机运行的音乐转谱工作台。点击工作台先选 <b>钢琴转谱 / 吉他转谱 / 敬请期待</b> 三块；钢琴与吉他是<b>互不相通的独立工作区</b>，各有自己的示例音频、上传、草稿、任务和谱库筛选。再把声音写成卷帘、五线谱与简谱来跟弹。它更适合<b>较纯净的钢琴或吉他录音</b>。</p>
         <div class="actions">
           <a class="btn primary" href="https://github.com/Newbee-byte-web/sonora-score/releases/latest">下载发布包 <span>↓</span></a>
           <a class="btn ghost" href="https://github.com/Newbee-byte-web/sonora-score">查看源码 <span>↗</span></a>
@@ -55,7 +55,7 @@
         <span class="spark s3" aria-hidden="true">♩</span>
         <figure class="app-frame">
           <div class="frame-bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">127.0.0.1:8765/web/</span><span class="local">LOCAL ONLY</span></div>
-          <a href="screenshots/workbench.png" aria-label="查看工作台大图"><img src="screenshots/workbench.png" width="1200" height="1237" alt="Sonora 工作台：左侧导入音频和选择转谱模式，下方是内置原创示例的试听播放器与最新生成的谱面。"></a>
+          <a href="screenshots/workbench.png" aria-label="查看工作台入口大图"><img src="screenshots/workbench.png" width="1200" height="1237" alt="Sonora 工作台入口：钢琴转谱、吉他转谱、敬请期待三个板块，钢琴与吉他是独立工作区。"></a>
         </figure>
       </div>
     </section>
@@ -66,7 +66,7 @@
     </section>
     <section class="notice wrap" aria-label="输入选择建议">
       <span class="notice-mark">♪</span>
-      <p><b>请尽量找较纯净的钢琴或吉他曲目进行转谱。</b> 优先独奏或吉他为主的清唱伴奏；以人声、钢琴、鼓、合成器为主的歌曲，或吉他听不清的混音，自动转谱仍可能明显不准。不要期待任意带人声/乐队的歌都能直接变成可跟弹的准确六线谱。</p>
+      <p><b>请尽量找较纯净的钢琴或吉他曲目进行转谱。</b> 优先独奏或吉他为主的清唱伴奏；以人声、钢琴、鼓、合成器为主的歌曲，或吉他听不清的混音，自动转谱仍可能明显不准。不要期待任意带人声/乐队的歌都能直接变成可跟弹的准确六线谱。工作台里有三个板块，前两个各进独立工作区，不互通。</p>
     </section>
 
     <section id="features" class="wrap section">
@@ -76,25 +76,25 @@
       </div>
       <div class="feature-grid">
         <article class="feature"><span class="f-icon">◉</span><h3>真实转谱流水线</h3><p>Transkun / Basic Pitch → Beat This! 节拍 → PPQ 480 量化 → 五线谱 → MIDI → 单文件跟弹页。引擎页报告双模式就绪与缓存；完成谱还带结构化转谱报告，拍号近似/拍位回退会明确 warning。</p><span class="f-tag">END-TO-END</span></article>
-        <article class="feature"><span class="f-icon">⌁</span><h3>两种音乐模式</h3><p>钢琴独奏用 Transkun；干净吉他（六轨能量吉他≥97%）用官方 SynthTab TabCNNx4 模型直接预测六弦/品位，Basic Pitch 只补重复拨弦的起音切点；试听是原声吉他采样。混合歌改走 Demucs HTDemucs_6s 独立吉他轨+串音过滤+Basic Pitch+TabSampler 保守回退，仍可能不准——优先选纯净曲目。三视图和“现在怎么弹”左手/右手弦品提示保留。</p><span class="f-tag">PIANO + GUITAR</span></article>
+        <article class="feature"><span class="f-icon">⌁</span><h3>三板块 · 两个独立工作区</h3><p>工作台先显示钢琴转谱、吉他转谱、敬请期待。前两者各有固定模式，不再共用同一张上传卡或模式单选：无跨类型重转，不共享任务/草稿/最近谱面的视图，可分别筛选谱库。钢琴有原创大钢琴示例；吉他新增原声吉他原创指弹示例。干净吉他（六轨能量吉他≥97%）用官方 SynthTab 直接预测六弦/品位；含其它乐器的混音仍走保守回退，可能不准。</p><span class="f-tag">SEPARATE WORKSPACES</span></article>
         <article class="feature"><span class="f-icon">▤</span><h3>跟弹也要练得顺</h3><p>三种读谱视图同步播放。新跟弹页有 30–100% 变速、3-2-1 倒计时、可选节拍器、A-B 循环与暂停后就近续播；下载谱面 MIDI。左右手模式只在有完整可信手别时解锁，不会按音高猜。</p><span class="f-tag">PRACTICE DECK</span></article>
         <article class="feature"><span class="f-icon">◈</span><h3>一键安装，缺权重也能补</h3><p>双击 <code>安装Sonora.cmd</code>：检查 Python、装 CPU 依赖、检测缓存与端口并自动打开；环境体检用中文说清缺什么、怎么修。缺 Beat This!/HTDemucs_6s/SynthTab 时引擎页有一键补全、断点续传、SHA校验和进度条。本地账号、草稿与失败重试仍不离开本机。</p><span class="f-tag">ONE-CLICK SETUP</span></article>
       </div>
     </section>
 
     <section id="modes" class="wrap section">
-      <div class="section-head compact"><div><p class="eyebrow">PICK A MODE</p><h2>先选对耳朵。</h2></div><p><b>请尽量找较纯净的钢琴或吉他曲目。</b>钢琴独奏选“钢琴独奏”，干净吉他选“转吉他谱”；两者都在工作台的同一张上传卡里切换。混音仍会走保守回退，准确率明显较低。</p></div>
+      <div class="section-head compact"><div><p class="eyebrow">PICK A ROOM · 三个板块</p><h2>先选一个工作区。</h2></div><p><b>请尽量找较纯净的钢琴或吉他曲目。</b>点击“钢琴转谱”进入钢琴工作区，或点击“吉他转谱”进入吉他工作区；两者<b>分开、不互通</b>，各有自己的示例音频、上传、草稿、任务与最近谱面。第三块“敬请期待”是预留给以后更多音乐模式，暂不支持上传。混音仍会走保守回退，准确率明显较低。</p></div>
       <div class="mode-grid">
         <article class="mode-card piano">
-          <div class="mode-top"><span class="mode-number">01</span><span class="pill">默认 · 钢琴</span></div>
-          <h3>钢琴独奏</h3>
+          <div class="mode-top"><span class="mode-number">01</span><span class="pill">独立工作区</span></div>
+          <h3>钢琴转谱</h3>
           <p><b>Transkun 2 + Beat This!</b>：识别钢琴音符、保留 CC64 踏板延音，量化到 480 PPQ，输出完整卷帘与五线谱。</p>
           <div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           <span class="mode-note">优先：较纯净的钢琴独奏（没有鼓、人声、吉他等其它乐器）</span>
         </article>
         <article class="mode-card guitar">
-          <div class="mode-top"><span class="mode-number">02</span><span class="pill warm">吉他 · 六线谱</span></div>
-          <h3>转吉他谱</h3>
+          <div class="mode-top"><span class="mode-number">02</span><span class="pill warm">独立工作区</span></div>
+          <h3>吉他转谱</h3>
           <p><b>SynthTab TabCNNx4（GuitarSet 微调）→ 直接弦/品</b>：干净吉他直接预测每根弦每品；Basic Pitch 只补同弦同品重复拨弦起音。六轨能量不足97%的混音才走 <b>Demucs HTDemucs_6s → Basic Pitch → TabSampler</b> 的保守回退。试听为真实原声吉他采样（不再是钢琴）。六弦列卷帘、指板高亮、8vb吉他五线谱、弦品简谱和“现在怎么弹”逐音左右手提示保留。</p>
           <div class="staff" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
           <span class="mode-note">优先：较纯净的吉他独奏/吉他为主的清唱伴奏；混音准确率仍有限；标准调弦、无变调夹。SynthTab直接模型可识别0–19品</span>
@@ -106,10 +106,10 @@
     <section id="start" class="wrap section">
       <div class="section-head compact"><div><p class="eyebrow">GET STARTED</p><h2>四步，开弹。</h2></div><p>下载 → 双击安装 → 环境体检 → 导入你的音频。</p></div>
       <div class="steps">
-        <article class="step"><span class="step-n">01</span><h3>下载并解压</h3><p>从 <a href="https://github.com/Newbee-byte-web/sonora-score/releases/latest">Releases</a> 取 <code>sonora-score-v1.7.0.zip</code>，解压到例如 <code>D:\Sonora</code>。</p></article>
+        <article class="step"><span class="step-n">01</span><h3>下载并解压</h3><p>从 <a href="https://github.com/Newbee-byte-web/sonora-score/releases/latest">Releases</a> 取 <code>sonora-score-v1.8.0.zip</code>，解压到例如 <code>D:\Sonora</code>。</p></article>
         <article class="step"><span class="step-n">02</span><h3>双击安装</h3><p>需要 Windows 11 与 Python 3.12（没装安装器会给出下载地址）。双击 <code>安装Sonora.cmd</code>：自动检查 Python、创建 <code>.venv</code>、装 CPU 依赖，再检测模型缓存与端口。</p></article>
         <article class="step"><span class="step-n">03</span><h3>自动启动 + 环境体检</h3><p>安装器自动启动本地服务并打开 <code>127.0.0.1:8765/web/#/checkup</code>。绿色即可用；黄色/红色会逐项说明缺什么、怎么修。以后启动只要双击 <code>StartSonora.cmd</code>；连上“转谱引擎”后可在缺权重时直接点“一键补全”。</p></article>
-        <article class="step"><span class="step-n">04</span><h3>登录 → 试听示例 → 开弹</h3><p>用 <code>demo@sonora.app</code> / <code>demo1234</code> 登录，工作台可先试听随包的原创示例，在谱库打开它带练琴面板的示例页；也可点“测试连接”后上传你有权使用的音频，完成后查看转谱报告、调速度、设 A-B 循环。</p></article>
+        <article class="step"><span class="step-n">04</span><h3>登录 → 选工作区 → 试听示例 → 开弹</h3><p>用 <code>demo@sonora.app</code> / <code>demo1234</code> 登录，在工作台入口选“钢琴转谱”或“吉他转谱”。两个工作区各有可试听的原创示例音频（钢琴 / 原声吉他），在谱库可打开带练琴面板的示例页；也可上传你有权使用的音频，完成后查看报告、调速度、设 A-B 循环。</p></article>
       </div>
       <div class="terminal">
         <div class="term-top"><span class="dots"><i></i><i></i><i></i></span><span>在解压后的目录 · 也可在 PowerShell 运行</span></div>
