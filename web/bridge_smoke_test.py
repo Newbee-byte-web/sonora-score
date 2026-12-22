@@ -75,7 +75,7 @@ def main() -> int:
         health = json.load(r)
     check(r.status == 200 and health.get("ok") is True, "bridge health returns ok=true")
     check(health.get("models", [{}])[0].get("id") == "transkun-2+beat-this", "bridge advertises the current pipeline model")
-    check(health.get("limits", {}).get("maxAudioSeconds") == 900.0, "bridge reports its audio-duration limit")
+    check(health.get("limits", {}).get("maxAudioSeconds") == 600.0, "bridge reports its 10-minute audio limit")
 
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", headless=True)

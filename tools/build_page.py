@@ -150,6 +150,8 @@ def main() -> int:
         "midiNoteCount": score["noteCount"],
         "midiPPQ": score["div"],
         "midiDownloadFilename": midi_download_filename,
+        "midiDurationMode": "performance-roll-to-ticks-v181",
+        "midiDurationSource": "61_roll_pedal.json" if (ROOT / "曲目" / args.id / "61_roll_pedal.json").exists() else "60_roll.json",
         "midiFile": str(midi_out.relative_to(ROOT)) if midi_out.is_relative_to(ROOT) else str(midi_out),
         "playbackInstrument": "guitar" if guitar_mode else "piano",
         "playbackSampleLibrary": playback_manifest.get("library"),

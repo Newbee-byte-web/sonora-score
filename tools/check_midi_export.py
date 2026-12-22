@@ -11,7 +11,8 @@ from pathlib import Path
 
 import mido
 
-from export_midi import build_score_midi, score_events
+from export_midi import (build_score_midi, duration_ms_by_score_key,
+                          refine_event_durations, score_events)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,6 +55,15 @@ def main() -> int:
 
     score = json.loads((FOLDER / "60_score_code.json").read_text(encoding="utf-8"))
     log = json.loads((FOLDER / "60_export_log.json").read_text(encoding="utf-8"))
+    roll = json.loads((FOLDER / "61_roll_pedal.json").read_text(encoding="utf-8"))
+    qmap = json.loads((FOLDER / "60_quantize_map.json").read_text(encoding="utf-8"))
+    duration_map = duration_ms_by_score_key(roll, qmap)
+    tick_ms = 60000.0 / float(score["bpm"]) / int(score["div"])
+    score_rows = score_events(score)
+    expected_events = [dict(e) for e in score_rows]
+    refine_event_durations(expected_events, duration_map, float(score["bpm"]), int(score["div"]))
+    expected = sorted((e["on_tick"], e["pitch"], e["off_tick"], e["velocity"]) for e in expected_events)
+    expected_total = max(int(score["totalTicks"]), max(e[2] for e in expected))
     raw = MIDI.read_bytes()
     midi = mido.MidiFile(MIDI)
     check(raw.startswith(b"MThd"), "44_score_export.mid starts with MThd")
@@ -68,17 +78,34 @@ def main() -> int:
     keys = [m.key for _t, m in meta if m.type == "key_signature"]
     check(keys == ["G"], f"key signature is G ({keys})")
     check(any("score MIDI" in str(getattr(m, "name", "")) for _t, m in meta), "metadata track names the score MIDI")
-    check([t for t, m in meta if m.type == "end_of_track"] == [157920], "metadata track ends at totalTicks")
-    check([t for t, m in abs_messages(midi.tracks[1]) if m.type == "end_of_track"] == [157920],
-          "piano track ends at totalTicks")
+    check([t for t, m in meta if m.type == "end_of_track"] == [expected_total],
+          "metadata track ends at max(totalTicks, refined final note-off)")
+    check([t for t, m in abs_messages(midi.tracks[1]) if m.type == "end_of_track"] == [expected_total],
+          "piano track ends at max(totalTicks, refined final note-off)")
 
     actual = sorted(note_list(midi.tracks[1]))
-    expected = sorted((e["on_tick"], e["pitch"], e["off_tick"], e["velocity"]) for e in score_events(score))
     check(len(actual) == 1513 == int(score["noteCount"]), "MIDI has 1513 notes")
-    check(actual == expected, "MIDI note pitch/on/off/velocity exactly match 60_score_code")
+    check(sorted((e["on_tick"], e["pitch"], e["velocity"]) for e in score_rows) ==
+          sorted((on, pitch, vel) for on, pitch, _off, vel in actual),
+          "MIDI onset/pitch/velocity exactly match the quantized score")
+    check(actual == expected, "MIDI note-off follows the performed roll duration rounded to one tick")
     check(all(0 <= p <= 127 and 1 <= v <= 127 for _on, p, _off, v in actual),
           "MIDI note numbers and velocities are in range")
     check(all(off > on for on, _p, off, _v in actual), "every MIDI note has positive duration")
+    refined_errors = [
+        abs((e["off_tick"] - e["on_tick"]) * tick_ms - duration_map[(e["on_tick"], e["pitch"])])
+        for e in expected_events
+    ]
+    quantized_errors = [
+        abs((e["off_tick"] - e["on_tick"]) * tick_ms - duration_map[(e["on_tick"], e["pitch"])])
+        for e in score_rows
+    ]
+    within_tick = sum(e <= tick_ms / 2 + 0.01 for e in refined_errors)
+    check(within_tick >= int(len(actual) * 0.85),
+          f"{within_tick}/{len(actual)} exported durations are within half a MIDI tick; "
+          "the rest are same-pitch overlap caps")
+    check(sum(refined_errors) < sum(quantized_errors) / 4,
+          "performance durations dramatically improve length accuracy vs score-grid lengths")
 
     check(MAIN_MIDI.read_bytes() == raw, "dist MIDI export equals canonical 44_score_export.mid")
     check(DOCS_MIDI.read_bytes() == raw, "docs MIDI export equals canonical 44_score_export.mid")
@@ -88,21 +115,26 @@ def main() -> int:
     check(log.get("midiNoteCount") == len(actual), "export log midiNoteCount matches")
     check(log.get("midiPPQ") == midi.ticks_per_beat, "export log midiPPQ matches")
     check(log.get("midiDownloadFilename") == "One-night_clean01_score.mid", "download filename recorded")
+    check(log.get("midiDurationMode") == "performance-roll-to-ticks-v181",
+          "export log records performance-derived note lengths")
 
     # Unicode song titles used to raise UnicodeEncodeError inside mido's
     # Latin-1 metadata encoder at 92%, failing otherwise complete jobs.  The
     # fallback must round-trip the title and keep the canonical ASCII export
     # byte-for-byte unchanged.
-    check(build_score_midi(score) == raw, "canonical ASCII/Latin-1 export bytes are unchanged")
+    check(build_score_midi(score, duration_map) == raw,
+          "canonical ASCII/Latin-1 duration-refined export bytes are unchanged")
     unicode_score = dict(score)
     unicode_score["title"] = "风吹心散   梦恋"
-    unicode_raw = build_score_midi(unicode_score)
+    unicode_raw = build_score_midi(unicode_score, duration_map)
     unicode_midi = mido.MidiFile(file=io.BytesIO(unicode_raw), charset="utf-8")
     unicode_names = [m.name for m in unicode_midi.tracks[0] if m.type == "track_name"]
     check(bool(unicode_names) and "风吹心散" in unicode_names[0],
           "Chinese score title is written to MIDI metadata without a UnicodeEncodeError")
     check(sum(1 for m in unicode_midi if m.type == "note_on" and m.velocity > 0) == 1513,
           "Unicode-title MIDI still contains all 1513 notes")
+    check(build_score_midi(score) != raw,
+          "legacy quantized-only fallback remains available but is not the production export")
 
     print(f"\nRESULT: {'PASS' if all(checks) else 'FAIL'} — {sum(checks)}/{len(checks)} checks")
     print(f"MIDI sha256={digest} bytes={len(raw)} length_s={midi.length:.3f}")

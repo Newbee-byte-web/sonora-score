@@ -54,7 +54,7 @@ def main() -> int:
     modes = health.get("transcriptionModes") or []
     mode_by_id = {m.get("id"): m for m in modes}
     cache = health.get("engineCache") or {}
-    check(health.get("ok") is True and health.get("version") == "0.11.0", "health is ok and reports server 0.11.0")
+    check(health.get("ok") is True and health.get("version") == "0.11.1", "health is ok and reports server 0.11.1")
     check([m.get("id") for m in modes] == ["piano", "guitar"], "health reports piano and guitar in stable order")
     check(all(m.get("ready") is True and m.get("missing") == [] for m in modes),
           "both local engines report real readiness in the full test environment")
@@ -155,7 +155,7 @@ def main() -> int:
         saved = page.evaluate("JSON.parse(localStorage.getItem('sonora.app.v1')).connection")
         check([m.get("id") for m in saved.get("modes", [])] == ["piano", "guitar"] and
               all(m.get("ready") is True for m in saved["modes"]), "successful test stores per-mode readiness")
-        check(saved.get("version") == "0.11.0" and saved.get("engineCache", {}).get("items", []).__len__() == 5,
+        check(saved.get("version") == "0.11.1" and saved.get("engineCache", {}).get("items", []).__len__() == 5,
               "successful test stores engine version and cache footprint")
         check(page.locator(".engine-state").all_inner_texts() == ["已就绪", "已就绪"],
               "both cards switch to 已就绪 after the real health probe")

@@ -38,10 +38,70 @@ def _verovio_resource_path() -> Path:
     import verovio
 
     src = Path(verovio.__file__).resolve().parent / "data"
-    dst = Path(tempfile.gettempdir()) / "dsh_verovio_data_v641"
-    if not (dst / "Bravura.xml").exists():
-        shutil.copytree(src, dst, dirs_exist_ok=True)
-    return dst
+    # ``tempfile.gettempdir()`` may silently fall back to the current project
+    # directory when the system temp is temporarily unwritable (for example
+    # under a restricted process sandbox).  This project path contains Chinese
+    # characters, which makes Verovio fail to load its fonts.  Prefer explicit
+    # ASCII temp/cache roots and never trust a directory just because its
+    # top-level Bravura.xml happens to exist.
+    expected = {p.relative_to(src): p.stat().st_size for p in src.rglob("*") if p.is_file()}
+
+    def complete(path: Path) -> bool:
+        try:
+            if not str(path).isascii() or not path.is_dir():
+                return False
+            return all((path / rel).is_file() and (path / rel).stat().st_size == size
+                       for rel, size in expected.items())
+        except OSError:
+            return False
+
+    candidates: list[Path] = []
+    override = os.environ.get("SONORA_VEROVIO_DATA_DIR", "")
+    if override:
+        candidates.append(Path(override))
+    for name in ("TEMP", "TMP"):
+        raw = os.environ.get(name, "")
+        if raw:
+            candidates.append(Path(raw) / "dsh_verovio_data_v641")
+    local = os.environ.get("LOCALAPPDATA", "")
+    if local:
+        candidates.append(Path(local) / "Sonora" / "cache" / "verovio_data_v641")
+    candidates.append(Path(tempfile.gettempdir()) / "dsh_verovio_data_v641")
+
+    seen: set[str] = set()
+    errors: list[str] = []
+    for dst in candidates:
+        key = str(dst).lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        if not str(dst).isascii():
+            errors.append(f"{dst}: 路径含非 ASCII 字符")
+            continue
+        if complete(dst):
+            return dst
+        staging = dst.with_name(dst.name + f".new-{os.getpid()}")
+        try:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            if staging.exists():
+                shutil.rmtree(staging)
+            shutil.copytree(src, staging)
+            # Atomic on the same volume; retry after removing a stale partial
+            # directory if another process left an incomplete cache.
+            try:
+                os.replace(staging, dst)
+            except OSError:
+                if dst.exists():
+                    shutil.rmtree(dst)
+                os.replace(staging, dst)
+            if complete(dst):
+                return dst
+            errors.append(f"{dst}: 复制后校验不完整")
+        except OSError as exc:
+            errors.append(f"{dst}: {exc}")
+            if staging.exists():
+                shutil.rmtree(staging, ignore_errors=True)
+    raise RuntimeError("无法准备 ASCII Verovio 字体缓存：" + "；".join(errors))
 
 
 def build_guitar_musicxml(score_doc: dict, structure: dict, out_path: Path) -> dict:

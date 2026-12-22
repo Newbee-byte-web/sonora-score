@@ -1,0 +1,204 @@
+{
+  "version": "1.8.1",
+  "api": "0.11.1",
+  "versionRule": "ordinary small update: patch +0.0.1 only",
+  "screenshots": {
+    "rounded_full": {
+      "path": "logs/web/v181_piano_roll_rounded.png",
+      "bytes": 235338,
+      "sha256": "65d1285e42f68bc421c2bb3deb7c1923ee2fdee6155f43e521eac936a943dac5"
+    },
+    "rounded_closeup": {
+      "path": "logs/web/v181_piano_roll_closeup.png",
+      "bytes": 80087,
+      "sha256": "fbddb8971c4fe404a46450db41429b0bc8c519f88724ba7cedfd221f942d5f88"
+    }
+  },
+  "artifacts": {
+    "template": {
+      "path": "60_page/跟弹学习页_v2.html",
+      "bytes": 85553,
+      "sha256": "a78fd6312e5bb2836c14a11592fee0f410dc12e798f739fe041dd29a683a8bd7"
+    },
+    "official_page": {
+      "path": "dist/跟弹学习页_v2.html",
+      "bytes": 6130129,
+      "sha256": "baceaf443d19dc8eeb46b6f13f0aa2bdd4c1e6b922ea6823d0fee37644a224c5"
+    },
+    "public_piano_page": {
+      "path": "web/assets/sample-sonora.html",
+      "bytes": 2929591,
+      "sha256": "1f64c305045b2285017dc72845ca62166ac199f8020e1ad17ea5d7698eb87a3c"
+    },
+    "public_piano_midi": {
+      "path": "web/assets/sample-sonora.mid",
+      "bytes": 359,
+      "sha256": "43f2ccc36c6ad4d9d95d005bfacfb8433e0a95857831b9b823aceef31e0ece2b"
+    },
+    "public_guitar_page": {
+      "path": "web/assets/sample-sonora-guitar.html",
+      "bytes": 3614128,
+      "sha256": "1b2e495ad6b1d6660ddf73bedd42b44fc16a962e5319e3e3c84fadd6f068a5b8"
+    },
+    "public_guitar_midi": {
+      "path": "web/assets/sample-sonora-guitar.mid",
+      "bytes": 967,
+      "sha256": "ed50d8cbd007b99f37971d6bb6d2c88ffa6b682b94f60554f78f7521513ccce8"
+    }
+  },
+  "clean01": {
+    "notes": 1513,
+    "tickMs": 1.5,
+    "durationRefinement": {
+      "version": "piano-duration-relative-v181",
+      "method": "quantise duration from snapped onset; do not snap note-off independently",
+      "gridTicks": 60,
+      "meanAbsErrorTicksBefore": 15.933,
+      "meanAbsErrorTicksAfter": 15.377,
+      "noteCount": 1513
+    },
+    "qmapDurationStats": {
+      "durationQuantization": "relative-to-onset-v181",
+      "durationAbsErrorTicksMeanBefore": 15.933,
+      "durationAbsErrorTicksMeanAfter": 15.377
+    },
+    "midiRefined": {
+      "withinHalfTick": 1310,
+      "total": 1513,
+      "withinPct": 86.58,
+      "medianAbsErrorMs": 0.48,
+      "meanAbsErrorMs": 22.73,
+      "maxAbsErrorMs": 1545.939,
+      "cappedForSamePitchOverlap": 203,
+      "scoreGridMeanAbsErrorMs": 549.41,
+      "scoreGridMedianAbsErrorMs": 349.99,
+      "scoreGridMaxAbsErrorMs": 7138.99
+    }
+  },
+  "longQa": {
+    "scoreId": "test_long_piano_600s_qa",
+    "source": "original public piano demo tiled with silence, QA only not in package",
+    "durationSec": 597.8,
+    "noteCount": 1175,
+    "measureCount": 245,
+    "bpm": 50.0,
+    "key": "C major",
+    "totalRuntimeSec": 174.75,
+    "stageSeconds": {
+      "preprocess": 1.77,
+      "transkun": 154.78,
+      "notes": 0.27,
+      "beat": 10.78,
+      "staff": 5.27,
+      "page": 0.52
+    },
+    "staffPages": 15,
+    "htmlBytes": 6796805,
+    "midiBytes": 9387,
+    "buildId": "3ea7e4ef9e04",
+    "chrome": {
+      "loadSeconds": 1.81,
+      "jianpuNotes": 1175,
+      "staffPages": 15,
+      "seekMaxMs": 597800,
+      "overflow": false,
+      "jsErrors": 0,
+      "failedRequests": 0
+    }
+  },
+  "previouslyFailedUserJobs": {
+    "web_20261222_203501_9722": {
+      "durationSec": 181.160229,
+      "notes": 2177,
+      "measures": 101,
+      "originalError": "五线谱构建 失败：[exit 3221225477 · 6.5s]",
+      "staffRebuildSec": 8.7,
+      "staffPages": 17
+    },
+    "web_20261222_202830_d256": {
+      "durationSec": 227.906349,
+      "notes": 1707,
+      "measures": 174,
+      "originalError": "五线谱构建 失败：[exit 1 · 9.0s]",
+      "staffRebuildSec": 22.3,
+      "staffPages": 17
+    }
+  },
+  "tests": {
+    "piano_patch": {
+      "passed": 26,
+      "total": 26
+    },
+    "browser_smoke": {
+      "passed": 110,
+      "total": 110
+    },
+    "check_midi_export": {
+      "passed": 29,
+      "total": 29
+    },
+    "check_duration_variants": {
+      "passed": 35,
+      "total": 35
+    },
+    "practice_page": {
+      "passed": 84,
+      "total": 84
+    },
+    "guitar_page": {
+      "passed": 35,
+      "total": 35
+    },
+    "engine_section": {
+      "passed": 50,
+      "total": 50
+    },
+    "environment_check": {
+      "passed": 48,
+      "total": 48
+    },
+    "public_portability": {
+      "passed": 35,
+      "total": 35
+    },
+    "transcription_report": {
+      "passed": 26,
+      "total": 26
+    },
+    "engine_repair": {
+      "passed": 23,
+      "total": 23
+    },
+    "transcription_general": {
+      "passed": 6,
+      "total": 6
+    },
+    "job_manager": {
+      "passed": 12,
+      "total": 12
+    },
+    "smoke": {
+      "passed": 83,
+      "total": 83
+    },
+    "bridge_smoke": {
+      "passed": 26,
+      "total": 26
+    },
+    "ui_cancel": {
+      "passed": 8,
+      "total": 8
+    },
+    "home_section": {
+      "passed": 50,
+      "total": 50
+    },
+    "check_score": "PASS",
+    "check_html": "PASS",
+    "workbench_section": {
+      "passed": 78,
+      "total": 78
+    },
+    "workbench_note": "Run with test-only writable TORCH_HOME cache mirror; identical weights. First attempt hit sandbox PermissionError on user cache refs/main, not product regression."
+  }
+}

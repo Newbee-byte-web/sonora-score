@@ -136,6 +136,39 @@ def main() -> int:
 
     rows.sort(key=lambda r: (r["on_tick"], r["pitch"], r["off_tick"], r["sourceIndex"]))
 
+    # Piano duration refinement (v1.8.1).  Snapping note-off independently to
+    # the 32nd grid can bias length by the difference of two rounding errors.
+    # Keep each onset where it was, but quantize the *duration* from that
+    # onset: this preserves performed note length much more faithfully in the
+    # score/MIDI export while remaining on the same editable grid.  Guitar
+    # keeps its existing absolute-offset policy and onset-collision handling.
+    duration_before_ticks: list[float] = []
+    duration_after_ticks: list[float] = []
+    if not guitar_mode:
+        for row in rows:
+            old_duration = row["off_tick"] - row["on_tick"]
+            raw_duration = max(1.0, float(row["raw_off_tick"]) - float(row["raw_on_tick"]))
+            duration_ticks = max(MIN_DURATION, int(round(raw_duration / ONSET_STEP)) * ONSET_STEP)
+            off_tick = row["on_tick"] + duration_ticks
+            if off_tick > total_ticks:
+                off_tick = total_ticks
+            if off_tick <= row["on_tick"]:
+                # Only the very tail of a track can lack one grid cell of room.
+                row["on_tick"] = max(0, total_ticks - MIN_DURATION)
+                off_tick = total_ticks
+            row["off_tick"] = off_tick
+            duration_before_ticks.append(old_duration - raw_duration)
+            duration_after_ticks.append((off_tick - row["on_tick"]) - raw_duration)
+        # The rounding change must never introduce same-pitch ambiguity.
+        after_by_pitch: dict[int, list[tuple[int, int]]] = {}
+        for row in rows:
+            after_by_pitch.setdefault(row["pitch"], []).append((row["on_tick"], row["off_tick"]))
+        for intervals in after_by_pitch.values():
+            intervals.sort()
+            if any(c < b for (_a, b), (c, _d) in zip(intervals, intervals[1:])):
+                raise SystemExit("duration-preserving quantisation created a same-pitch overlap")
+        rows.sort(key=lambda r: (r["on_tick"], r["pitch"], r["off_tick"], r["sourceIndex"]))
+
     # Validate same-pitch overlap after quantisation (would be ambiguous in the score).
     overlap = 0
     by_pitch: dict[int, list[tuple[int, int]]] = {}
@@ -260,6 +293,15 @@ def main() -> int:
         score_code["handNote"] = (
             "guitar mode stores plucked string/fret positions, not left/right-hand labels; "
             "hand stays empty because this is not a piano-hand split.")
+    else:
+        score_code["durationRefinement"] = {
+            "version": "piano-duration-relative-v181",
+            "method": "quantise duration from snapped onset; do not snap note-off independently",
+            "gridTicks": ONSET_STEP,
+            "meanAbsErrorTicksBefore": round(sum(abs(x) for x in duration_before_ticks) / len(duration_before_ticks), 3),
+            "meanAbsErrorTicksAfter": round(sum(abs(x) for x in duration_after_ticks) / len(duration_after_ticks), 3),
+            "noteCount": len(rows),
+        }
     (folder / "60_score_code.json").write_text(
         json.dumps(score_code, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -283,6 +325,11 @@ def main() -> int:
             # same-pitch note; record intentional trims/drops for audit.
             "overlapTrimmed": overlap_trimmed,
             "overlapDropped": overlap_dropped,
+            **({} if guitar_mode else {
+                "durationQuantization": "relative-to-onset-v181",
+                "durationAbsErrorTicksMeanBefore": round(sum(abs(x) for x in duration_before_ticks) / len(duration_before_ticks), 3),
+                "durationAbsErrorTicksMeanAfter": round(sum(abs(x) for x in duration_after_ticks) / len(duration_after_ticks), 3),
+            }),
         },
     }
     (folder / "60_quantize_map.json").write_text(

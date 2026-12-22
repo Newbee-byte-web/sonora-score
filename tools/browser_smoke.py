@@ -195,6 +195,12 @@ def main() -> int:
               "keyboard is attached inside the falling roll view")
         check(page.locator("body").get_attribute("data-roll-direction") == "falling",
               "roll direction is falling")
+        check(page.locator("#roll").get_attribute("data-piano-note-shape") == "rounded-arc",
+              "piano roll draws rounded note blocks with arc corners")
+        check(page.locator("#roll").get_attribute("data-piano-note-outline") == "rounded-glow",
+              "piano roll keeps rounded outlines and an active-note glow")
+        check(page.locator("#roll").get_attribute("data-piano-grid") == "half-second",
+              "piano roll has a half-second subgrid for clearer timing")
         check(page.locator("#rollView").is_visible(), "roll view visible at load")
         check(not page.locator("#staffView").is_visible() and not page.locator("#jianpuView").is_visible(),
               "other views hidden at load")
@@ -249,6 +255,12 @@ def main() -> int:
         check(page.locator("#playBtn").get_attribute("aria-pressed") == "true", "play button in playing state")
         check(int(page.locator("body").get_attribute("data-piano-scheduled") or 0) > 0,
               "playback scheduled decoded grand piano samples")
+        check(page.locator("body").get_attribute("data-playback-duration-refinement")
+              == "full-body-short-release-v181",
+              "piano playback holds note body through note-off with only a short release tail")
+        check(page.locator("body").get_attribute("data-playback-attack-release-lead-ms") == "12"
+              and page.locator("body").get_attribute("data-playback-release-tail-ms") == "18",
+              "playback envelope no longer begins its fade 60 ms before note-off")
         check(page.locator("body").get_attribute("data-synth-scheduled") == "0",
               "playback did not use the oscillator fallback")
         page.locator("#playBtn").click()

@@ -8,6 +8,14 @@ Transkun + Beat This! → 量化谱面 → 卷帘 / 五线谱 / 简谱 → 保�
 
 > 当前是**本机使用版**，没有公网部署，没有 HTTPS 终止、邮件验证、找回密码或 OAuth；不要把服务直接暴露到公网。
 
+## v1.8.1 / API 0.11.1（2026-12-22 晚）：专注钢琴·10分钟长音频、音长精度、圆角卷帘（小更新）
+
+- **只做小更新**：普通修复沿用版本规则 v1.8.0→**v1.8.1** / API **0.11.1**（`SonoraApp/0.11.1`）；新增 features `piano_long_audio_10min`、`piano_duration_refinement`、`piano_roll_rounded_visuals`。没有新权重/新依赖；三板块、独立工作区、示例、报告/草稿隔离均保持。
+- **长音频**：`MAX_DURATION_SECONDS`/health `limits.maxAudioSeconds` **600 秒（10分钟）**，上传提示和超限失败文案同步。修复 `tools/build_staff.py` 的 Verovio 字体缓存：只使用可写 ASCII TEMP/TMP/LOCALAPPDATA（可 `SONORA_VEROVIO_DATA_DIR` 指定），完整检查2680个资源、临时目录复制后原子替换。根因是系统 temp 不可写时 `tempfile.gettempdir()` 回退到含中文的项目目录导致字体加载失败；修复后原先失败的181s/228s五线谱构建分别8.7s/22.3s成功。真实 **597.8s** 钢琴QA输入（原创公开示例循环拼接，不入包）完成全流程：1175音/245小节，**174.75s**本机CPU（Transkun154.78s、staff5.27s，计时非保证）。任意长混音的准确率仍未解决。
+- **音长**：试听包络不再于 note-off 前60ms淡出：保持音体至结束前12ms，结束后最多18ms消噪收尾（`data-playback-duration-refinement=full-body-short-release-v181`）。`tools/export_midi.py` 的音符时长改由同一份实际/踏板卷帘 `61_roll_pedal.json` 的毫秒值按MIDI tick取整，onset/pitch/velocity仍是量化谱，同音高再次起奏会截断；clean01的1513音中1310音在半个tick内，203音为同音高截断。`build_score.py` 钢琴量化时值改为从已吸附 onset 只对相对时长取整，qmap/score记录前后误差。吉他分支不改；共享MIDI/模板变化经过吉他页35/35回归。
+- **圆角卷帘**：钢琴音量块真圆弧 `roundedBlockPath`/`arcTo`，半径最高8px、圆角描边、当前音柔光+浅色高光、车道对比增强、半秒细网格。`web/assets/sample-sonora.html`、官方 `dist/跟弹学习页_v2.html` 已重建；截图`logs/web/v181_piano_roll_rounded.png`。
+- **回归**：`web/piano_v181_test.py` **26/26**、`tools/browser_smoke.py` **110/110**、`tools/check_midi_export.py` **29/29**、`tools/practice_page_test.py` **84/84**、`tools/guitar_page_test.py` **35/35**；详见 `logs/web/PIANO_PATCH_V181_VALIDATION.md`。
+
 ## v1.8.0 / API 0.11.0（2026-12-22）：三板块工作台 + 独立钢琴/吉他工作区 + 原创吉他示例
 
 - **版本规则**：按用户指示，此后普通升级仅 `+0.0.1`；只有用户描述的大升级才 `+0.1.0`。本次是用户描述的结构性大升级，v1.7.0 → **v1.8.0**，API 0.10.0 → **0.11.0**。以后普通发布为 v1.8.1/v1.8.2…，不自动升 minor。

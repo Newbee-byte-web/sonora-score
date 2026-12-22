@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Export the quantized score code as a standard MIDI file.
+"""Export the score as a standard MIDI file with performance-accurate lengths.
 
 Usage:
     .venv\\Scripts\\python.exe tools\\export_midi.py --id clean01
 
-Reads 曲目/<id>/60_score_code.json and writes 曲目/<id>/44_score_export.mid.
-The output is the same quantized score shown in the staff/jianpu views:
-PPQ 480, tempo from score.bpm, the pickup time signature followed by the
-main meter, and all 1513 notes (note-off before note-on at the same tick).
-It is not the raw performance roll (C duration used for page playback).
+Reads 曲目/<id>/60_score_code.json and (when available) 61_roll_pedal.json or
+60_roll.json, then writes 曲目/<id>/44_score_export.mid.
+Onsets, pitches and velocities follow the quantised score (PPQ 480, pickup
+meter, score tempo).  Note lengths now come from the same raw/pedal-aware
+millisecond roll used by the practice page: independent snapping of note-off
+to the 32nd grid was a small but systematic duration error (v1.8.1).
 """
 
 from __future__ import annotations
@@ -52,12 +53,70 @@ def _midi_key(score: dict) -> str | None:
     return tonic
 
 
-def build_score_midi(score: dict) -> bytes:
-    """Return a deterministic Standard MIDI File for the current score."""
+def duration_ms_by_event(roll: dict) -> dict[str, float]:
+    """Map score event ids to performed sounding durations in milliseconds."""
+    return {
+        str(note["eventId"]): float(note["offMs"]) - float(note["onMs"])
+        for note in roll.get("notes", [])
+        if note.get("eventId") is not None
+    }
+
+
+def duration_ms_by_score_key(roll: dict, qmap: dict) -> dict[tuple[int, int], float]:
+    """Map a sorted score event (on_tick, pitch) to its performed duration.
+
+    Roll event ids are assigned before score-row sorting, so their numeric
+    order is not the same as the serialized score code order.  The quantize
+    map is the authoritative bridge between those ids and on_tick/pitch.
+    """
+    by_id = duration_ms_by_event(roll)
+    return {
+        (int(e["on_tick"]), int(e["pitch"])): by_id[str(e["eventId"])]
+        for e in qmap["events"]
+    }
+
+
+def refine_event_durations(events: list[dict], duration_ms: dict[tuple[int, int], float],
+                           bpm: float, ppq: int) -> None:
+    """Replace score-grid lengths with performed lengths in-place.
+
+    The performed duration is rounded to the nearest MIDI tick.  A piano
+    string cannot sound two same-pitch notes independently, so cap each end
+    at the next quantized onset of that pitch (same rule as the pedal-aware
+    roll).  Without this cap, tiny timing differences between the beat map
+    and fixed MIDI tempo could make one pitch overlap its next occurrence.
+    """
+    tick_ms = 60000.0 / float(bpm) / int(ppq)
+    for e in events:
+        ms = duration_ms.get((e["on_tick"], e["pitch"]))
+        if ms is not None and ms > 0:
+            e["off_tick"] = e["on_tick"] + max(1, int(round(float(ms) / tick_ms)))
+    by_pitch: dict[int, list[dict]] = {}
+    for e in events:
+        by_pitch.setdefault(e["pitch"], []).append(e)
+    for rows in by_pitch.values():
+        rows.sort(key=lambda e: (e["on_tick"], e["velocity"]))
+        for current, following in zip(rows, rows[1:]):
+            if following["on_tick"] > current["on_tick"] and current["off_tick"] > following["on_tick"]:
+                current["off_tick"] = following["on_tick"]
+
+
+def build_score_midi(score: dict, duration_ms: dict[tuple[int, int], float] | None = None) -> bytes:
+    """Return a deterministic Standard MIDI File for the current score.
+
+    ``duration_ms`` is optional so older callers can still obtain a purely
+    quantised score export.  Production exports pass the raw/pedal-aware roll:
+    onsets stay on the score grid while each note-off keeps its performed
+    length rounded to the nearest MIDI tick.
+    """
     ppq = int(score.get("div") or 480)
     total_ticks = int(score.get("totalTicks") or 0)
     if total_ticks <= 0:
         total_ticks = max(e["off_tick"] for e in score_events(score))
+    events = score_events(score)
+    if duration_ms is not None:
+        refine_event_durations(events, duration_ms, float(score["bpm"]), ppq)
+        total_ticks = max(total_ticks, max(e["off_tick"] for e in events))
     midi = mido.MidiFile(type=1, ticks_per_beat=ppq)
 
     # Track 0: tempo / meter / key / title metadata.
@@ -90,10 +149,12 @@ def build_score_midi(score: dict) -> bytes:
     meta.append(mido.MetaMessage("end_of_track", time=max(0, total_ticks - last_meta_tick)))
 
     # Track 1: the piano notes from 60_score_code.
-    events = score_events(score)
     track = mido.MidiTrack()
     midi.tracks.append(track)
-    track.append(mido.MetaMessage("track_name", name="Piano (quantized score)", time=0))
+    track.append(mido.MetaMessage(
+        "track_name", time=0,
+        name="Piano (duration-refined performance lengths)" if duration_ms is not None
+        else "Piano (quantized score)"))
     track.append(mido.Message("program_change", program=0, channel=0, time=0))
     messages: list[tuple[int, int, str, int, int]] = []
     for e in events:
@@ -133,9 +194,24 @@ def main() -> int:
         raise SystemExit(f"score file not found: {score_path}")
     score = json.loads(score_path.read_text(encoding="utf-8"))
     out = args.out or (folder / "44_score_export.mid")
+    duration_map = None
+    qmap_path = folder / "60_quantize_map.json"
+    roll_paths = (folder / "61_roll_pedal.json", folder / "60_roll.json")
+    if qmap_path.exists():
+        qmap = json.loads(qmap_path.read_text(encoding="utf-8"))
+        for roll_path in roll_paths:
+            if roll_path.exists():
+                duration_map = duration_ms_by_score_key(
+                    json.loads(roll_path.read_text(encoding="utf-8")), qmap)
+                missing = [(e["on_tick"], e["pitch"]) for e in score_events(score)
+                           if (e["on_tick"], e["pitch"]) not in duration_map]
+                if missing:
+                    raise SystemExit(f"{roll_path.name} lacks durations for {len(missing)} score notes")
+                break
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(build_score_midi(score))
-    print(f"wrote {out} ({out.stat().st_size} bytes, {len(score['code'])} notes)")
+    out.write_bytes(build_score_midi(score, duration_map))
+    print(f"wrote {out} ({out.stat().st_size} bytes, {len(score['code'])} notes, "
+          f"duration={'performance-roll-v181' if duration_map is not None else 'quantized-fallback'})")
     return 0
 
 

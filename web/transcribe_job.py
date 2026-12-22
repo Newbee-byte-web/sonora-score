@@ -38,7 +38,7 @@ from apply_edits import load_events, tick_to_seconds  # noqa: E402
 import build_duration_variants as duration_variants  # noqa: E402
 
 
-MAX_DURATION_SECONDS = 900.0
+MAX_DURATION_SECONDS = 600.0
 ALLOWED_EXTENSIONS = {".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".oga",
                       ".opus", ".wma", ".aiff", ".aif", ".amr", ".webm", ".mp4"}
 TRANSCRIPTION_MODES = ("piano", "guitar")
@@ -104,8 +104,8 @@ def explain_job_failure(message: str, stage: str = "", mode: str = "piano") -> d
         )
     if "音频短于 1 秒" in text:
         return result("audio_too_short", "音频太短", "请换一段至少 1 秒的录音；15–60 秒通常最容易判断转谱效果。")
-    if "超过" in text and ("15 分钟" in text or "上限" in text):
-        return result("audio_too_long", "音频超过本机 15 分钟上限",
+    if "超过" in text and ("10 分钟" in text or "上限" in text):
+        return result("audio_too_long", "音频超过本机 10 分钟上限",
                       "先用其他软件截取 15–60 秒的片段，再上传试听。")
     if "无法读取这段音频" in text:
         return result("unreadable_audio", "无法读取这段音频",
@@ -337,7 +337,7 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
         if duration < 1.0:
             raise JobError("音频短于 1 秒，无法转谱。")
         if duration > MAX_DURATION_SECONDS:
-            raise JobError(f"这段音频 {duration:.0f} 秒，超过本机桥接当前 15 分钟上限。请先截取一段再上传。")
+            raise JobError(f"这段音频 {duration:.0f} 秒，超过本机桥接当前 10 分钟上限。请先截取一段再上传。")
         display_title = (title or "").strip()[:80] or Path(src.name).stem[:80] or score_id
         report("preprocess", 8, "预处理音频（44.1 kHz WAV）")
         t0 = time.monotonic()

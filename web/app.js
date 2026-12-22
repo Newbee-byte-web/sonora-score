@@ -817,7 +817,7 @@
           <h3>把一段音乐，放进来。</h3>
           <p>拖放音频到这里，或按回车 / 点击按钮选择。</p>
           <button class="btn primary drop-choose" type="button" data-action="choose-file">选择音频 ${icon('arrow')}</button>
-          <div class="drop-formats">支持 MP3 · WAV · FLAC · M4A · AAC · OGG · Opus · WMA · AIFF · AMR · WebM。单个文件建议不超过 250 MB。</div>
+      <div class="drop-formats">支持 MP3 · WAV · FLAC · M4A · AAC · OGG · Opus · WMA · AIFF · AMR · WebM。音频最长 10 分钟（600 秒）；单个文件建议不超过 250 MB。</div>
         </div>
       </div>`;
     }

@@ -1,9 +1,10 @@
-# Sonora 本机服务 API 约定 v0.11（已实现本地版）
+# Sonora 本机服务 API 约定 v0.11.1（已实现本地版）
 
 > 实现：`web/bridge_server.py` + `web/auth_service.py` + `web/transcribe_job.py`。
 > 默认 `http://127.0.0.1:8765`，只监听回环地址；**本机个人版，不是公网生产 API**。
 > 同一个源同时提供 `/web/`、`/dist/` 静态文件、账号/谱库和转谱作业。
 > 前端默认服务 ID：`transkun-2+beat-this`（标识整个本地桥接服务，不是界面上的类型选择；前端从 `/app/piano`、`/app/guitar` 两个固定工作区进入，作业提交仍带明确的 `transcriptionMode`）。
+> 2026-12-22 晚 v1.8.1 / API **0.11.1**（小更新）：`health.version="0.11.1"` / `SonoraApp/0.11.1`，features 增 `piano_long_audio_10min`、`piano_duration_refinement`、`piano_roll_rounded_visuals`；`limits.maxAudioSeconds=600.0`（10分钟）。修复长钢琴音频在五线谱构建阶段的 Verovio ASCII 字体缓存选择；导出的MIDI备注音时长改取实际/踏板卷帘并按MIDI tick取整（同音高再次起奏前截断），钢琴试听包络不再提前60ms淡出；钢琴卷帘用真圆弧圆角/描边/柔光。不改工作台模式结构、不改吉他转谱行为、无新权重。
 > 2026-12-22 v1.8.0 / API **0.11.0**：`health.version="0.11.0"` / `SonoraApp/0.11`；features 增 `split_workbench`、`separate_piano_guitar_workspaces`、`guitar_demo_audio`。工作台 `/app` 改为三板块入口（钢琴转谱 `/app/piano`、吉他转谱 `/app/guitar`、敬请期待 `/app/upcoming`）；前端移除全局模式单选与 `state.transcriptionMode`，用 `state.activeJobs.{piano,guitar}` 分离两套任务轮询，草稿带 `mode`。转谱报告前端移除跨模式 `rerun-with-piano`；后台旧 `POST /api/v1/jobs/{id}/rerun` 保留向后兼容但不在界面暴露。公开示例新增 `assets/sonora-guitar-demo.wav`、`sample-sonora-guitar.html/.mid`。模式/权重/准确率说明同 v1.7：**请尽量找较纯净的钢琴或吉他曲目**，混合吉他仍是保守回退。版本规则：以后普通升级仅 `+0.0.1`；只有用户描述的大升级才 `+0.1.0`。
 > 2026-12-22 晚 v1.7.0 / API **0.10.0**：health `version:"0.10.0"` / `SonoraApp/0.10`，features 增 `clean_guitar_synthtab`、`guitar_playback_samples`。guitar requirements 增 `synthtab_weights`（FP32 ONNX 52,567,478 B，SHA256 `52a81db…b308ae`，Torch Hub/guitar_models 缓存，一键补全）；guitar 检查项15，缓存5项245,150,785 B。六轨能量 guitar≥0.97（或非auto的纯吉他）→ SynthTab TabCNNx4 直接弦品，`guitar.transcriptionEngine="synthtab_clean_guitar"`，`guitar.synthtab` 带上游/权重哈希/解码/起音helper统计；出音用 Basic Pitch 仅切分同弦品重复拨弦。混音门槛仍 v1.6 回退，`transcriptionEngine="basic_pitch_tabsampler_mixed"`。吉他页试听嵌入26个 CC-BY3.0 原声吉他采样（不是钢琴），`data-audio-source="acoustic-guitar-samples"`；钢琴页仍 `grand-piano`。**请尽量用较纯净的钢琴/吉他曲目**；任意混音准确率仍有限。
 > 2026-12-22 上午 v1.6.0 / API **0.9.0**：吉他模式改为 **Demucs HTDemucs_6s 六轨分离独立 guitar轨 + 其它五轨串音剔除**；六轨能量 guitar≥0.97 保留原音频，否则用 `30_guitar_isolated.wav` 与混音阈值。features 增 `guitar_mix_isolation`、`guitar_play_hints`；新增 `demucs6s_weights`（54,885,744 B，不再要求 HDEMUCS guitar权重），health version **0.9.0** / `SonoraApp/0.9`。吉他卷帘上方新增“现在怎么弹”cue（由同一 `score.guitar.positions` 派生）。
@@ -27,7 +28,7 @@
   需要额外来源时设 `SONORA_ALLOWED_ORIGINS=https://a.example,http://localhost:9999`（逗号分隔）。
 - **安全响应**：`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer`、`X-Frame-Options: DENY`，
   JSON `Cache-Control: no-store`；`web/index.html` 用 CSP meta（script-src self；无 unsafe-eval）。
-- **上传/容量**：HTTP 请求体上限 320 MiB（`335,544,320 B`）；音频时长 ≤ 900 秒；一个 CPU worker 顺序执行；
+- **上传/容量**：HTTP 请求体上限 320 MiB（`335,544,320 B`）；音频时长 ≤ 600 秒（10分钟）；一个 CPU worker 顺序执行；
   每账号同时最多 3 个、整机最多 12 个 `queued/processing` 任务（超过返回 400）。启动时清理无主/终态的 upload 临时文件。
 - 路径只由服务端生成：`scoreId=web_…`、`jobId=job_…`；上传文件名先取 basename。静态只开放 `/web/`、`/dist/`。
 
@@ -45,7 +46,7 @@ HTTP 200：
 {
   "ok": true,
   "serviceName": "sonora-local-bridge",
-        "version": "0.11.0",
+        "version": "0.11.1",
   "engineReady": true,
   "models": [
     { "id": "transkun-2+beat-this", "name": "Transkun 2 + Beat This!",
@@ -79,13 +80,15 @@ HTTP 200：
   },
   "engineProbe": { "checkedAt": "2026-12-21T15:42:04",
                    "method": "local package + weight-file check (no inference started)" },
-  "limits": { "maxUploadBytes": 335544320, "maxAudioSeconds": 900.0, "concurrency": 1,
+  "limits": { "maxUploadBytes": 335544320, "maxAudioSeconds": 600.0, "concurrency": 1,
               "maxActiveJobsPerUser": 3, "maxActiveJobsTotal": 12 },
   "features": ["accounts", "scores_sync", "audio_upload", "background_jobs",
                "job_cancel", "job_resume", "player_page", "midi_export",
                "guitar_transcription", "guitar_string_fret", "guitar_views",
                "guitar_mix_isolation", "guitar_play_hints",
-               "environment_checkup", "engine_repair"],
+               "environment_checkup", "engine_repair",
+               "split_workbench", "separate_piano_guitar_workspaces", "guitar_demo_audio",
+               "piano_long_audio_10min", "piano_duration_refinement", "piano_roll_rounded_visuals"],
   "activeJobs": 0,
   "authRequiredForJobs": true
 }
@@ -126,12 +129,12 @@ Accept: application/json
 Authorization: Bearer <api key>   ; 仅在服务设置 token 时需要（或带登录 Cookie）
 ```
 
-- 与 health 一样免登录（若服务设了 `--token` 仍受 Bearer/Cookie 校验）；不写入、不启动推理、不下载权重。成功 HTTP 200，`version:"0.11.0"`，`ok:true`，`schemaVersion:1`，`generatedAt` 为服务端本地时间。
+- 与 health 一样免登录（若服务设了 `--token` 仍受 Bearer/Cookie 校验）；不写入、不启动推理、不下载权重。成功 HTTP 200，`version:"0.11.1"`，`ok:true`，`schemaVersion:1`，`generatedAt` 为服务端本地时间。
 - 核心字段：
 
 ```json
 {
-    "ok": true, "schemaVersion": 1, "version": "0.11.0", "serviceName": "sonora-local-bridge",
+"ok": true, "schemaVersion": 1, "version": "0.11.1", "serviceName": "sonora-local-bridge",
   "summary": { "status": "ready", "title": "环境就绪，可以开始转谱", "detail": "…",
                "blocking": 0, "warnings": 0, "readyModes": 2, "totalModes": 2 },
   "environment": { "pythonVersion": "3.12.7", "pythonCompatible": true, "pythonRequirement": "3.12.x",
@@ -157,7 +160,7 @@ Authorization: Bearer <api key>   ; 仅在服务设置 token 时需要（或带�
 
 - `summary.status`：`ready`（环境就绪）｜`attention`（可以继续，但有提醒；如仅缺首次自动下载的权重）｜`blocked`（缺依赖/不兼容，需要修复）。`blocking/warnings` 分别给出阻断项/提醒数，`readyModes/totalModes` 是两模式就绪统计。
 - `environment` 不含绝对路径、用户名、邮箱或 token；`checks[].status` 为 `ok|warn|error`，非 ok 项和缺失的 `modes[].requirements[]` 都带中文 `fix`。缺失 weights 时按 id 区分：`beat_this_weights`/`demucs6s_weights` 可由引擎页一键补全（提醒），`transkun_weights`/`basic_pitch_weights` 属于需修复安装（阻断）。`cache.cachedCount/totalCount` 只清点4类权重。
-- 前端路由 `#/checkup`（导航“环境体检”，访客可看）自动/手动调用同源此接口；“重新体检”重新 GET。接口错误/旧版本返回非 JSON/404 时页面显示可读错误和重试入口。公开服务 `version:0.11.0`；此前0.5客户端可不识别 `environment_checkup` feature 而忽略。
+- 前端路由 `#/checkup`（导航“环境体检”，访客可看）自动/手动调用同源此接口；“重新体检”重新 GET。接口错误/旧版本返回非 JSON/404 时页面显示可读错误和重试入口。公开服务 `version:0.11.1`；此前0.5客户端可不识别 `environment_checkup` feature 而忽略。
 
 ### 1.3 模型权重补全（v0.8 新增，需登录）
 
