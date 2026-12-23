@@ -49,7 +49,7 @@ JOBS_DIR = ROOT / "logs" / "web" / "jobs"
 UPLOAD_DIR = ROOT / "logs" / "web" / "uploads"
 DB_PATH = ROOT / "logs" / "web" / "sonora.sqlite3"
 SERVICE_NAME = "sonora-local-bridge"
-SERVICE_VERSION = "0.11.1"
+SERVICE_VERSION = "0.12.0"
 MODEL_ID = "transkun-2+beat-this"
 MAX_UPLOAD_BYTES = 320 * 1024 * 1024
 MAX_AUDIO_SECONDS = transcribe_job.MAX_DURATION_SECONDS
@@ -57,6 +57,14 @@ MAX_ACTIVE_JOBS_PER_USER = 3
 MAX_ACTIVE_JOBS_TOTAL = 12
 ALLOWED_EXTENSIONS = transcribe_job.ALLOWED_EXTENSIONS
 STATIC_PREFIXES = ("/web/", "/dist/")
+
+
+def portable_profile() -> str:
+    return os.environ.get("SONORA_PORTABLE_PROFILE", "").strip().lower()
+
+
+def portable_piano_only() -> bool:
+    return portable_profile() == "piano"
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
@@ -195,6 +203,8 @@ class JobManager:
         transcription_mode = str(transcription_mode or "piano").strip().lower()
         if transcription_mode not in transcribe_job.TRANSCRIPTION_MODES:
             raise ValueError("不支持的转谱模式：" + transcription_mode)
+        if portable_piano_only() and transcription_mode != "piano":
+            raise ValueError("这是离线钢琴便携包，只包含钢琴转谱引擎；吉他转谱请使用完整版。")
         safe_name = Path(filename or "upload.wav").name
         ext = Path(safe_name).suffix.lower()
         if ext not in ALLOWED_EXTENSIONS:
@@ -346,7 +356,7 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
     repair_manager = engine_repair.EngineRepairManager()
 
     class Handler(BaseHTTPRequestHandler):
-        server_version = "SonoraApp/0.11.1"
+        server_version = "SonoraApp/0.12.0"
         protocol_version = "HTTP/1.1"
 
         def log_message(self, fmt, *args):
@@ -542,6 +552,16 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
             if path == "/api/v1/health":
                 engine_snapshot = engine_status.collect_engine_status()
                 modes = engine_snapshot["modes"]
+                if portable_piano_only():
+                    # The offline piano profile genuinely does not ship guitar
+                    # dependencies/weights.  Do not emit a misleading list of
+                    # "missing" components or a repair prompt on startup.
+                    modes = [mode for mode in modes if mode.get("id") == "piano"]
+                    cache = dict(engine_snapshot["cache"])
+                    cache["items"] = [item for item in cache.get("items", [])
+                                      if item.get("id") in ("transkun_weights", "beat_this_weights")]
+                    cache["totalBytes"] = sum(int(item.get("bytes") or 0) for item in cache["items"])
+                    engine_snapshot["cache"] = cache
                 payload = {
                     "ok": True, "serviceName": SERVICE_NAME, "version": SERVICE_VERSION,
                     "engineReady": any(mode.get("ready") for mode in modes), "models": [{
@@ -565,7 +585,9 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
                                  "guitar_demo_audio",
                                  "piano_long_audio_10min", "piano_duration_refinement",
                                  "piano_roll_rounded_visuals",
-                                 "environment_checkup", "engine_repair"],
+                                 "environment_checkup", "engine_repair",
+                                 *(["offline_piano_portable", "no_setup_or_weight_download"]
+                                   if portable_piano_only() else [])],
                     "activeJobs": manager.active_count(),
                     "authRequiredForJobs": True,
                 }
@@ -921,7 +943,10 @@ def main() -> int:
     print(f"accounts: sqlite {args.db} • jobs: {MODEL_ID} on CPU, one worker • limits {MAX_UPLOAD_BYTES} B / {MAX_AUDIO_SECONDS:.0f}s", flush=True)
     print(f"Open http://{display_host}:{args.port}/web/ · demo@sonora.app / demo1234", flush=True)
     if args.open:
-        threading.Timer(0.7, lambda: webbrowser.open(f"http://{display_host}:{args.port}/web/")).start()
+        open_url = f"http://{display_host}:{args.port}/web/"
+        if portable_piano_only():
+            open_url += "#/app/piano"
+        threading.Timer(0.7, lambda: webbrowser.open(open_url)).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -9,6 +9,7 @@
   const API_KEY = 'sonora.apiKey';
   const AUDIO_EXTENSIONS = ['mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'wma', 'aiff', 'aif', 'amr', 'webm', 'mp4'];
   const AUDIO_ACCEPT = AUDIO_EXTENSIONS.map(ext => '.' + ext).concat(['audio/*']).join(',');
+  const PORTABLE_PIANO_ONLY = window.__SONORA_PORTABLE_PROFILE__ === 'piano';
 
   const ICON_PATHS = {
     arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
@@ -381,6 +382,7 @@
   }
   async function bootApp() {
     await restoreServerSession();
+    if (PORTABLE_PIANO_ONLY) await connectPortableRuntime();
     for (const [jobMode, job] of allActiveJobs()) {
       if (job.status === 'preparing' && !job.jobId) {
         job.status = 'error'; job.stage = 'error'; job.stageLabel = '上传未完成';
@@ -874,6 +876,18 @@
     const probes = storedEngineModes();
     const cards = ['piano', 'guitar'].map(mode => {
       const meta = WORKSPACE_META[mode];
+      if (PORTABLE_PIANO_ONLY && mode === 'guitar') {
+        return `<div class="workspace-choice guitar portable-unavailable" data-workspace="guitar" data-portable-unavailable="true" aria-label="吉他转谱：当前离线钢琴便携包不含吉他引擎">
+          <span class="workspace-choice-glow" aria-hidden="true"></span>
+          <div class="workspace-choice-top"><span class="workspace-choice-number">${meta.number}</span><span class="tag">钢琴便携包</span></div>
+          <span class="workspace-choice-icon">${icon(meta.icon)}</span>
+          <span class="workspace-choice-eyebrow">PIANO-FIRST OFFLINE</span>
+          <h2>${esc(meta.label)}</h2>
+          <p>此离线包专注钢琴转谱，未安装吉他引擎。钢琴的全部运行文件与权重已随包，不需要补下载。</p>
+          <span class="workspace-choice-note">吉他示例仍可查看；吉他转谱需使用完整版</span>
+          <div class="workspace-choice-foot"><span>此版本不提供</span><b>仅钢琴可转谱</b></div>
+        </div>`;
+      }
       const mine = projectsForMode(account, mode, true).length;
       const drafts = draftsFor(account, mode).length;
       const probe = probes.find(m => m.id === mode);
@@ -890,7 +904,7 @@
       </a>`;
     }).join('');
     return `<div class="app-view route-in workspace-hub"><div class="app-main container">
-      <header class="app-header reveal"><div><span class="eyebrow">WORKSPACE HUB · 工作台</span><h1>${salutation}，${esc(account.name)}。</h1><p>先选一个转谱板块。钢琴与吉他是两个独立工作区：各自上传、示例、草稿、任务进度与最近谱面，不在同一个工作台里互相切换。</p></div><span class="header-note"><span class="dot-live"></span>三个板块 · 两个已开放</span></header>
+      <header class="app-header reveal"><div><span class="eyebrow">WORKSPACE HUB · 工作台</span><h1>${salutation}，${esc(account.name)}。</h1><p>${PORTABLE_PIANO_ONLY ? '这是离线钢琴便携包。全部运行环境、钢琴引擎与权重已随包，不需要安装 Python，也不需要再次下载。' : '先选一个转谱板块。钢琴与吉他是两个独立工作区：各自上传、示例、草稿、任务进度与最近谱面，不在同一个工作台里互相切换。'}</p></div><span class="header-note"><span class="dot-live"></span>${PORTABLE_PIANO_ONLY ? '离线钢琴版 · 开箱即用' : '三个板块 · 两个已开放'}</span></header>
       <section class="workspace-hub-grid reveal d1" aria-label="工作台板块">
         ${cards}
         <a class="workspace-choice upcoming" href="#/app/upcoming" data-workspace="upcoming" aria-label="敬请期待：更多转谱模式正在准备中">
@@ -899,20 +913,29 @@
           <span class="workspace-choice-icon">${icon('hourglass')}</span>
           <span class="workspace-choice-eyebrow">NEXT SOUND</span>
           <h2>敬请期待</h2>
-          <p>第三块音乐板块还在调音。现在可以先进入独立的钢琴或吉他工作台。</p>
+          <p>第三块音乐板块还在调音。现在可以先进入${PORTABLE_PIANO_ONLY ? '独立的钢琴工作台' : '独立的钢琴或吉他工作台'}。</p>
           <span class="workspace-choice-note">更多音乐模式 · 正在准备</span>
           <div class="workspace-choice-foot"><span>暂未开放上传</span><b>看看预告 ${icon('arrow')}</b></div>
         </a>
       </section>
-      <p class="workspace-hub-legend reveal d2">${icon('info')}<span><b>独立，不互通：</b>钢琴工作台只处理钢琴转谱与自己的草稿/任务；吉他工作台只处理吉他转谱与原声吉他示例。转谱报告也不再提供跨类型“再转一次”。</span></p>
+      <p class="workspace-hub-legend reveal d2">${icon('info')}<span><b>${PORTABLE_PIANO_ONLY ? '离线钢琴便携版：' : '独立，不互通：'}</b>${PORTABLE_PIANO_ONLY ? '直接点击“钢琴转谱”开始使用。所有依赖与模型已在包内，不需联网安装、不需补权重；吉他转谱不在本便携包内。' : '钢琴工作台只处理钢琴转谱与自己的草稿/任务；吉他工作台只处理吉他转谱与原声吉他示例。转谱报告也不再提供跨类型“再转一次”。'} </span></p>
     </div></div>`;
   }
 
   function upcomingHtml() {
+    if (PORTABLE_PIANO_ONLY) return `<div class="app-view route-in"><div class="app-main container"><header class="app-header reveal"><div><span class="eyebrow">NEXT MODE · 敬请期待</span><h1>新的声音，<br>还在调音。</h1><p>这是工作台的第三个板块预告。目前这里没有上传入口，也不会创建转谱任务。</p></div><span class="header-note"><span class="dot-live"></span>COMING SOON</span></header><section class="workspace-upcoming panel reveal d1"><span class="workspace-upcoming-icon">${icon('hourglass')}</span><div><span class="eyebrow">SOMETHING ELSE IS COMING</span><h2>敬请期待</h2><p>这个离线钢琴便携包目前只有钢琴转谱工作台。更多音乐模式还在准备中。</p><div class="workspace-upcoming-actions"><a class="btn primary" href="#/app/piano">${icon('piano')}钢琴转谱</a><a class="btn ghost" href="#/app">返回工作台入口</a></div></div></section></div></div>`;
     return `<div class="app-view route-in"><div class="app-main container">
       <header class="app-header reveal"><div><span class="eyebrow">NEXT MODE · 敬请期待</span><h1>新的声音，<br>还在调音。</h1><p>这是工作台的第三个板块预告。目前这里没有上传入口，也不会创建转谱任务。</p></div><span class="header-note"><span class="dot-live"></span>COMING SOON</span></header>
       <section class="workspace-upcoming panel reveal d1"><span class="workspace-upcoming-icon">${icon('hourglass')}</span><div><span class="eyebrow">SOMETHING ELSE IS COMING</span><h2>敬请期待</h2><p>更多音乐模式还在准备中。现在可以先使用两个已经开放、彼此独立的转谱工作台。</p><div class="workspace-upcoming-actions"><a class="btn primary" href="#/app/piano">${icon('piano')}钢琴转谱</a><a class="btn" href="#/app/guitar">${icon('guitar')}吉他转谱</a><a class="btn ghost" href="#/app">返回工作台入口</a></div></div></section>
     </div></div>`;
+  }
+
+  function portableGuitarUnavailableHtml() {
+    return `<div class="app-main container"><header class="app-header reveal"><div><span class="eyebrow">PIANO-FIRST OFFLINE · 钢琴便携包</span><h1>这个离线包不含吉他转谱。</h1><p>它是专注钢琴的离线便携版：运行环境、钢琴引擎和模型权重都已随包，不需要安装或补下载。需要吉他转谱时请使用完整源码版。</p></div></header><div class="notice reveal d1">返回钢琴工作区即可直接导入音频。吉他示例页仍可打开试听，但不会创建吉他转谱任务。</div><div style="margin-top:18px"><a class="btn primary" href="#/app/piano">去钢琴转谱 ${icon('arrow')}</a> <a class="btn ghost" href="#/app">回到工作台</a></div></div>`;
+  }
+
+  function portableEnvironmentHtml(title, body) {
+    return `<div class="app-main container"><header class="app-header reveal"><div><span class="eyebrow">OFFLINE PIANO PORTABLE · 随包环境</span><h1>${esc(title)}</h1><p>${esc(body)}</p></div></header><div class="notice reveal d1">这个包已内置 Python、钢琴转谱依赖、Transkun 权重和 Beat This! 权重。无需运行安装器、体检或补下载。请保持启动窗口打开，使用钢琴工作区。</div><div style="margin-top:18px"><a class="btn primary" href="#/app/piano">去钢琴转谱 ${icon('arrow')}</a></div></div>`;
   }
 
   function dashboardHtml(account, mode = currentWorkspaceMode() || 'piano') {
@@ -1372,6 +1395,9 @@
     else if (path === '/register') { html = authHtml('register'); title = '创建账号 · Sonora 声谱'; }
     else if (path === '/app') { html = workspaceHubHtml(account); title = '工作台入口 · Sonora 声谱'; }
     else if (path === '/app/upcoming') { html = upcomingHtml(); title = '敬请期待 · Sonora 声谱'; }
+    else if (path === '/app/guitar' && PORTABLE_PIANO_ONLY) { html = portableGuitarUnavailableHtml(); title = '吉他转谱不含在此便携包 · Sonora 声谱'; }
+    else if (path === '/connect' && PORTABLE_PIANO_ONLY) { html = portableEnvironmentHtml('钢琴便携包已内置引擎。', '不需要体检、连接或下载模型；直接去钢琴工作区上传音频即可。'); title = '离线便携环境 · Sonora 声谱'; }
+    else if (path === '/checkup' && PORTABLE_PIANO_ONLY) { html = portableEnvironmentHtml('离线环境已随包准备好。', '运行环境与钢琴模型均已包含，无需安装或一键补全。'); title = '离线便携环境 · Sonora 声谱'; }
     else if (routeMode) { html = dashboardHtml(account, routeMode); title = `${WORKSPACE_META[routeMode].label} · Sonora 声谱`; }
     else if (path === '/library') { html = libraryHtml(account); title = '谱库 · Sonora 声谱'; }
     else if (path === '/my-scores') { html = myScoresHtml(account); title = '我的谱子 · Sonora 声谱'; }
@@ -1384,8 +1410,8 @@
     document.body.dataset.workspace = routeMode || '';
     window.scrollTo(0, 0);
     if (routeMode) initDashboard();
-    if (path === '/checkup') runCheckup();
-    if (path === '/connect') loadEngineRepairState();
+    if (path === '/checkup' && !PORTABLE_PIANO_ONLY) runCheckup();
+    if (path === '/connect' && !PORTABLE_PIANO_ONLY) loadEngineRepairState();
     if (account) for (const [jobMode, job] of allActiveJobs()) {
       if (job.jobId && ['queued', 'processing'].includes(job.status)) startJobPolling(job.jobId, jobMode);
     }
@@ -1626,6 +1652,7 @@
   async function handleFile(file) {
     if (!file) return;
     const targetMode = currentWorkspaceMode() || 'piano';
+    if (PORTABLE_PIANO_ONLY && targetMode === 'guitar') { toast('这个离线便携包只含钢琴转谱，不含吉他引擎。', 'error'); return; }
     const ext = (file.name.split('.').pop() || '').toLowerCase();
     const isAudio = (file.type || '').startsWith('audio/') || AUDIO_EXTENSIONS.includes(ext);
     if (!isAudio) { toast('请选择音频文件（MP3 / WAV / FLAC / M4A…）。', 'error'); return; }
@@ -1985,6 +2012,37 @@
       sessionStorage.setItem(API_KEY, c.apiKey); saveState(); renderRoute();
       const after = $('#connResult'); if (after) { after.className = 'result err'; after.textContent = msg; }
     } finally { clearTimeout(timer); connectionBusy = false; }
+  }
+
+  async function connectPortableRuntime() {
+    // The offline piano package ships its own runtime/weights and has no
+    // engine page to visit.  Establish the same-origin local connection
+    // automatically so "import -> start transcription" is the entire flow.
+    const base = location.origin;
+    const model = 'transkun-2+beat-this';
+    try {
+      const res = await fetch(base + '/api/v1/health', {
+        method: 'GET', headers: { Accept: 'application/json' }, credentials: 'include'
+      });
+      const body = await res.json();
+      if (!res.ok || !body || body.ok !== true) throw new Error('离线服务未就绪');
+      state.connection = {
+        provider: 'local-bridge', baseUrl: base, model, status: 'connected',
+        lastTestedAt: new Date().toISOString(), serviceName: body.serviceName || '',
+        availableModels: [model], version: body.version || '',
+        modes: normaliseServiceModes(body), engineReady: body.engineReady === true,
+        engineCache: normaliseEngineCache(body.engineCache),
+        engineProbe: null
+      };
+      saveState();
+    } catch (err) {
+      state.connection = {
+        provider: 'local-bridge', baseUrl: base, model, status: 'error',
+        error: '离线钢琴服务未响应，请关闭启动窗口后重新双击启动。',
+        lastTestedAt: new Date().toISOString(), modes: [], engineCache: null
+      };
+      saveState();
+    }
   }
   function saveConnectionDraft(form) {
     const c = readConnectForm(form);

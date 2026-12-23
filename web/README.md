@@ -8,6 +8,14 @@ Transkun + Beat This! → 量化谱面 → 卷帘 / 五线谱 / 简谱 → 保�
 
 > 当前是**本机使用版**，没有公网部署，没有 HTTPS 终止、邮件验证、找回密码或 OAuth；不要把服务直接暴露到公网。
 
+## v1.9.0 / API 0.12.0（2026-12-23）：离线钢琴便携版，下载解压双击即用
+
+- **为解决换机下载/启动/补下载门槛**，交付 `Sonora-Piano-v1.9.0.zip`：自带可移动的CPython312（`runtime/python`）、裁剪后的钢琴依赖（torch/torchaudio/transkun/beat_this/music21/verovio等）、Transkun与Beat This!权重、本地应用。无需Python/pip/权重下载/安装器。该ZIP约1GB未压缩，详见发布记录。
+- **无配置启动**：根目录`Sonora.exe` → `StartSonora.ps1` 检测到`runtime/python/python.exe`时设 `SONORA_PORTABLE_PROFILE=piano`、`TORCH_HOME=runtime/models`、离线环境变量、自动端口8765起、打开`#/app/piano`。同机再次点会复用已有服务；端口被别的程序占用会自动换下一个。
+- **便携profile**：`web/bridge_server.py` 的health在profile=piano时只返回ready的钢琴模式与已内置2权重（137,467,119B），features含`offline_piano_portable`、`no_setup_or_weight_download`；拒绝吉他任务。`web/app.js` 的便携标记（只注入便携包`web/index.html`，源码默认不开）把工作台文案改为离线钢琴版、吉他卡显示“不含此引擎”且不是链接；`/app/guitar`无上传器；`/connect`与`/checkup`显示无需设置/下载；启动自动连接同源`/api/v1/health`，导入→开始转谱不需先点连接。
+- **可重定位工具调用**：`transcribe_job._tool_command`在便携profile用 `sys.executable -c`调用`transkun.transcribe:main`/`beat_this.cli:main`，不依赖pip生成的写死绝对路径`.venv\Scripts\*.exe`。`build_staff`增加PUBLIC/PROGRAMDATA ASCII缓存候选，照顾中文Windows用户名。没有新模型/算法。
+- **完整版保留**：`sonora-score-v1.9.0.zip`源码/完整模式仍三板块、吉他可用；源码venv和开发测试不随便携包。便携测试 `web/portable_v190_test.py` 22/22（真实15s钢琴任务、页面本地请求、无下载）；详见 `logs/web/OFFLINE_PORTABLE_V190_VALIDATION.md`。
+
 ## v1.8.1 / API 0.11.1（2026-12-22 晚）：专注钢琴·10分钟长音频、音长精度、圆角卷帘（小更新）
 
 - **只做小更新**：普通修复沿用版本规则 v1.8.0→**v1.8.1** / API **0.11.1**（`SonoraApp/0.11.1`）；新增 features `piano_long_audio_10min`、`piano_duration_refinement`、`piano_roll_rounded_visuals`。没有新权重/新依赖；三板块、独立工作区、示例、报告/草稿隔离均保持。

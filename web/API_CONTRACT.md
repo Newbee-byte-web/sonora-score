@@ -1,9 +1,10 @@
-# Sonora 本机服务 API 约定 v0.11.1（已实现本地版）
+# Sonora 本机服务 API 约定 v0.12.0（已实现本地版）
 
 > 实现：`web/bridge_server.py` + `web/auth_service.py` + `web/transcribe_job.py`。
 > 默认 `http://127.0.0.1:8765`，只监听回环地址；**本机个人版，不是公网生产 API**。
 > 同一个源同时提供 `/web/`、`/dist/` 静态文件、账号/谱库和转谱作业。
 > 前端默认服务 ID：`transkun-2+beat-this`（标识整个本地桥接服务，不是界面上的类型选择；前端从 `/app/piano`、`/app/guitar` 两个固定工作区进入，作业提交仍带明确的 `transcriptionMode`）。
+> 2026-12-23 v1.9.0 / API **0.12.0**（交付大升级）：health `version:"0.12.0"` / `SonoraApp/0.12.0`。新增离线钢琴便携版 `Sonora-Piano-v1.9.0.zip`，并非新的转谱模型：自带Python312/依赖/Transkun/Beat This!权重，`Sonora.exe`双击启动即打开`#/app/piano`，不安装不补下载。便携进程环境`SONORA_PORTABLE_PROFILE=piano`时，`/api/v1/health`只暴露ready的`piano`模式与`transkun_weights`,`beat_this_weights`，features增`offline_piano_portable`,`no_setup_or_weight_download`；吉他任务被明确拒绝。源码完整版默认无该环境变量，仍暴露钢琴+吉他全部能力。模型/limit/数据格式未变。
 > 2026-12-22 晚 v1.8.1 / API **0.11.1**（小更新）：`health.version="0.11.1"` / `SonoraApp/0.11.1`，features 增 `piano_long_audio_10min`、`piano_duration_refinement`、`piano_roll_rounded_visuals`；`limits.maxAudioSeconds=600.0`（10分钟）。修复长钢琴音频在五线谱构建阶段的 Verovio ASCII 字体缓存选择；导出的MIDI备注音时长改取实际/踏板卷帘并按MIDI tick取整（同音高再次起奏前截断），钢琴试听包络不再提前60ms淡出；钢琴卷帘用真圆弧圆角/描边/柔光。不改工作台模式结构、不改吉他转谱行为、无新权重。
 > 2026-12-22 v1.8.0 / API **0.11.0**：`health.version="0.11.0"` / `SonoraApp/0.11`；features 增 `split_workbench`、`separate_piano_guitar_workspaces`、`guitar_demo_audio`。工作台 `/app` 改为三板块入口（钢琴转谱 `/app/piano`、吉他转谱 `/app/guitar`、敬请期待 `/app/upcoming`）；前端移除全局模式单选与 `state.transcriptionMode`，用 `state.activeJobs.{piano,guitar}` 分离两套任务轮询，草稿带 `mode`。转谱报告前端移除跨模式 `rerun-with-piano`；后台旧 `POST /api/v1/jobs/{id}/rerun` 保留向后兼容但不在界面暴露。公开示例新增 `assets/sonora-guitar-demo.wav`、`sample-sonora-guitar.html/.mid`。模式/权重/准确率说明同 v1.7：**请尽量找较纯净的钢琴或吉他曲目**，混合吉他仍是保守回退。版本规则：以后普通升级仅 `+0.0.1`；只有用户描述的大升级才 `+0.1.0`。
 > 2026-12-22 晚 v1.7.0 / API **0.10.0**：health `version:"0.10.0"` / `SonoraApp/0.10`，features 增 `clean_guitar_synthtab`、`guitar_playback_samples`。guitar requirements 增 `synthtab_weights`（FP32 ONNX 52,567,478 B，SHA256 `52a81db…b308ae`，Torch Hub/guitar_models 缓存，一键补全）；guitar 检查项15，缓存5项245,150,785 B。六轨能量 guitar≥0.97（或非auto的纯吉他）→ SynthTab TabCNNx4 直接弦品，`guitar.transcriptionEngine="synthtab_clean_guitar"`，`guitar.synthtab` 带上游/权重哈希/解码/起音helper统计；出音用 Basic Pitch 仅切分同弦品重复拨弦。混音门槛仍 v1.6 回退，`transcriptionEngine="basic_pitch_tabsampler_mixed"`。吉他页试听嵌入26个 CC-BY3.0 原声吉他采样（不是钢琴），`data-audio-source="acoustic-guitar-samples"`；钢琴页仍 `grand-piano`。**请尽量用较纯净的钢琴/吉他曲目**；任意混音准确率仍有限。
@@ -46,7 +47,7 @@ HTTP 200：
 {
   "ok": true,
   "serviceName": "sonora-local-bridge",
-        "version": "0.11.1",
+        "version": "0.12.0",
   "engineReady": true,
   "models": [
     { "id": "transkun-2+beat-this", "name": "Transkun 2 + Beat This!",
@@ -129,12 +130,12 @@ Accept: application/json
 Authorization: Bearer <api key>   ; 仅在服务设置 token 时需要（或带登录 Cookie）
 ```
 
-- 与 health 一样免登录（若服务设了 `--token` 仍受 Bearer/Cookie 校验）；不写入、不启动推理、不下载权重。成功 HTTP 200，`version:"0.11.1"`，`ok:true`，`schemaVersion:1`，`generatedAt` 为服务端本地时间。
+- 与 health 一样免登录（若服务设了 `--token` 仍受 Bearer/Cookie 校验）；不写入、不启动推理、不下载权重。成功 HTTP 200，`version:"0.12.0"`，`ok:true`，`schemaVersion:1`，`generatedAt` 为服务端本地时间。
 - 核心字段：
 
 ```json
 {
-"ok": true, "schemaVersion": 1, "version": "0.11.1", "serviceName": "sonora-local-bridge",
+"ok": true, "schemaVersion": 1, "version": "0.12.0", "serviceName": "sonora-local-bridge",
   "summary": { "status": "ready", "title": "环境就绪，可以开始转谱", "detail": "…",
                "blocking": 0, "warnings": 0, "readyModes": 2, "totalModes": 2 },
   "environment": { "pythonVersion": "3.12.7", "pythonCompatible": true, "pythonRequirement": "3.12.x",
@@ -160,7 +161,7 @@ Authorization: Bearer <api key>   ; 仅在服务设置 token 时需要（或带�
 
 - `summary.status`：`ready`（环境就绪）｜`attention`（可以继续，但有提醒；如仅缺首次自动下载的权重）｜`blocked`（缺依赖/不兼容，需要修复）。`blocking/warnings` 分别给出阻断项/提醒数，`readyModes/totalModes` 是两模式就绪统计。
 - `environment` 不含绝对路径、用户名、邮箱或 token；`checks[].status` 为 `ok|warn|error`，非 ok 项和缺失的 `modes[].requirements[]` 都带中文 `fix`。缺失 weights 时按 id 区分：`beat_this_weights`/`demucs6s_weights` 可由引擎页一键补全（提醒），`transkun_weights`/`basic_pitch_weights` 属于需修复安装（阻断）。`cache.cachedCount/totalCount` 只清点4类权重。
-- 前端路由 `#/checkup`（导航“环境体检”，访客可看）自动/手动调用同源此接口；“重新体检”重新 GET。接口错误/旧版本返回非 JSON/404 时页面显示可读错误和重试入口。公开服务 `version:0.11.1`；此前0.5客户端可不识别 `environment_checkup` feature 而忽略。
+- 前端路由 `#/checkup`（导航“环境体检”，访客可看）自动/手动调用同源此接口；“重新体检”重新 GET。接口错误/旧版本返回非 JSON/404 时页面显示可读错误和重试入口。公开服务 `version:0.12.0`；此前0.5客户端可不识别 `environment_checkup` feature 而忽略。
 
 ### 1.3 模型权重补全（v0.8 新增，需登录）
 

@@ -31,7 +31,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="pulse"></span> LOCAL-FIRST MUSIC TRANSCRIPTION STUDIO</p>
         <h1>把一段音乐，<br><span class="grad">变成能跟弹的谱。</span></h1>
-        <p class="lede">Sonora 声谱是一套在本机运行的音乐转谱工作台。点击工作台先选 <b>钢琴转谱 / 吉他转谱 / 敬请期待</b> 三块；钢琴与吉他是<b>互不相通的独立工作区</b>，各有自己的示例音频、上传、草稿、任务和谱库筛选。再把声音写成卷帘、五线谱与简谱来跟弹。它更适合<b>较纯净的钢琴或吉他录音</b>。<b>最新 v1.8.1 小更新专注钢琴：最长10分钟、音长更贴近实际、圆角卷帘更清晰。</b></p>
+        <p class="lede">Sonora 声谱是一套在本机运行的音乐转谱工作台。前两版已实现钢琴/吉他独立工作区、最长10分钟钢琴、时长与圆角卷帘改进。<b>最新 v1.9.0 为新手提供“离线钢琴便携版”：下载 → 解压 → 双击 Sonora.exe 就用，不用安装 Python、不用补下载权重、不用联网。</b>它更适合<b>较纯净的钢琴或吉他录音</b>。</p>
         <div class="actions">
           <a class="btn primary" href="https://github.com/Newbee-byte-web/sonora-score/releases/latest">下载发布包 <span>↓</span></a>
           <a class="btn ghost" href="https://github.com/Newbee-byte-web/sonora-score">查看源码 <span>↗</span></a>
@@ -75,6 +75,7 @@
         <p>不是只有“上传一个文件”。从试听、识别、量化、五线谱到练习页，每一步都有真实输出。</p>
       </div>
       <div class="feature-grid">
+        <article class="feature"><span class="f-icon">⇩</span><h3>v1.9.0 · 新手：下载完解压双击就用</h3><p><b>离线钢琴便携版已内置 Python 运行时、钢琴依赖、Transkun 与 Beat This! 权重。</b>下载 <code>Sonora-Piano-v1.9.0.zip</code>，完整解压后双击 <code>Sonora.exe</code> 即打开钢琴工作区，不再看缺项/补下载。启动器自动选空闲端口、无需管理员。此便携包明确只含钢琴（不显示吉他缺组件）；完整源码包仍保留吉他。</p><span class="f-tag">OFFLINE PIANO PORTABLE</span></article>
         <article class="feature"><span class="f-icon">♪</span><h3>v1.8.1 · 钢琴更耐用、更好看</h3><p><b>10分钟（600秒）钢琴音频上限</b>，修复长曲在五线谱构建阶段失败的字体缓存问题，并实测597.8秒音频全流程。试听不再在结束时提前60ms淡出，导出MIDI采用实际/踏板卷帘的演奏时长；钢琴卷帘改为真圆弧圆角、柔光当前音、更清楚的车道与半秒网格。没有新增权重或依赖。</p><span class="f-tag">PIANO POLISH · PATCH</span></article>
         <article class="feature"><span class="f-icon">◉</span><h3>真实转谱流水线</h3><p>Transkun / Basic Pitch → Beat This! 节拍 → PPQ 480 量化 → 五线谱 → MIDI → 单文件跟弹页。引擎页报告双模式就绪与缓存；完成谱还带结构化转谱报告，拍号近似/拍位回退会明确 warning。</p><span class="f-tag">END-TO-END</span></article>
         <article class="feature"><span class="f-icon">⌁</span><h3>三板块 · 两个独立工作区</h3><p>工作台先显示钢琴转谱、吉他转谱、敬请期待。前两者各有固定模式，不再共用同一张上传卡或模式单选：无跨类型重转，不共享任务/草稿/最近谱面的视图，可分别筛选谱库。钢琴有原创大钢琴示例；吉他新增原声吉他原创指弹示例。干净吉他（六轨能量吉他≥97%）用官方 SynthTab 直接预测六弦/品位；含其它乐器的混音仍走保守回退，可能不准。</p><span class="f-tag">SEPARATE WORKSPACES</span></article>
@@ -107,7 +108,7 @@
     <section id="start" class="wrap section">
       <div class="section-head compact"><div><p class="eyebrow">GET STARTED</p><h2>四步，开弹。</h2></div><p>下载 → 双击安装 → 环境体检 → 导入你的音频。</p></div>
       <div class="steps">
-<article class="step"><span class="step-n">01</span><h3>下载并解压</h3><p>从 <a href="https://github.com/Newbee-byte-web/sonora-score/releases/latest">Releases</a> 取 <code>sonora-score-v1.8.1.zip</code>，解压到例如 <code>D:\Sonora</code>。</p></article>
+<article class="step"><span class="step-n">01</span><h3>新手下载便携包并解压</h3><p>从 <a href="https://github.com/Newbee-byte-web/sonora-score/releases/latest">Releases</a> 取 <code>Sonora-Piano-v1.9.0.zip</code>，完整解压到例如 <code>D:\Sonora-Piano</code>，双击 <code>Sonora.exe</code> 自动打开钢琴工作区。无需Python、安装器或补下载。需要吉他/开发才取完整源码包 sonora-score-v1.9.0.zip并运行安装器。</p></article>
         <article class="step"><span class="step-n">02</span><h3>双击安装</h3><p>需要 Windows 11 与 Python 3.12（没装安装器会给出下载地址）。双击 <code>安装Sonora.cmd</code>：自动检查 Python、创建 <code>.venv</code>、装 CPU 依赖，再检测模型缓存与端口。</p></article>
         <article class="step"><span class="step-n">03</span><h3>自动启动 + 环境体检</h3><p>安装器自动启动本地服务并打开 <code>127.0.0.1:8765/web/#/checkup</code>。绿色即可用；黄色/红色会逐项说明缺什么、怎么修。以后启动只要双击 <code>StartSonora.cmd</code>；连上“转谱引擎”后可在缺权重时直接点“一键补全”。</p></article>
         <article class="step"><span class="step-n">04</span><h3>登录 → 选工作区 → 试听示例 → 开弹</h3><p>用 <code>demo@sonora.app</code> / <code>demo1234</code> 登录，在工作台入口选“钢琴转谱”或“吉他转谱”。两个工作区各有可试听的原创示例音频（钢琴 / 原声吉他），在谱库可打开带练琴面板的示例页；也可上传你有权使用的音频，完成后查看报告、调速度、设 A-B 循环。</p></article>

@@ -42,8 +42,8 @@ def main() -> int:
     app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
     check("音频最长 10 分钟（600 秒）" in app, "upload hint visibly states 10 minutes / 600 seconds")
     server = (ROOT / "web" / "bridge_server.py").read_text(encoding="utf-8")
-    check('SERVICE_VERSION = "0.11.1"' in server and "SonoraApp/0.11.1" in server,
-          "small update uses patch version API 0.11.1 / v1.8.1")
+    check('SERVICE_VERSION = "0.12.0"' in server and "SonoraApp/0.12.0" in server,
+          "v1.9.0 portable runtime uses API 0.12.0")
     for feature in ("piano_long_audio_10min", "piano_duration_refinement", "piano_roll_rounded_visuals"):
         check(f'"{feature}"' in server, f"health advertises {feature}")
 

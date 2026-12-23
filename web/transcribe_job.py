@@ -47,6 +47,11 @@ GUITAR_MODEL_LABEL = "SynthTab TabCNNx4 (GuitarSet-finetuned) + Basic Pitch onse
 MIXED_GUITAR_MODEL_LABEL = "HTDemucs_6s + guitar-tuned Basic Pitch ONNX + TabSampler string/fret decoder"
 
 
+def portable_profile() -> str:
+    """Return the optional distribution profile ('' in the full source tree)."""
+    return os.environ.get("SONORA_PORTABLE_PROFILE", "").strip().lower()
+
+
 class JobError(RuntimeError):
     """A user-facing pipeline failure."""
 
@@ -177,6 +182,29 @@ def _exe(name: str) -> Path:
     raise JobError(f"找不到本地可执行文件 {name}（{folder}）")
 
 
+def _tool_command(name: str, args: list[str]) -> list[str]:
+    """Run a console tool via an adjacent launcher, or via its Python module.
+
+    A copied offline Python runtime has no pip-generated absolute-path
+    ``Scripts/*.exe`` wrappers.  Calling the same installed entry points with
+    ``sys.executable -c`` keeps the package relocatable (also used on POSIX).
+    """
+    if portable_profile() != "piano":
+        try:
+            return [str(_exe(name)), *args]
+        except JobError:
+            pass
+    entry_points = {
+        "transkun": ("transkun.transcribe", "main"),
+        "beat_this": ("beat_this.cli", "main"),
+    }
+    if name not in entry_points:
+        raise JobError(f"找不到本地可执行文件 {name}")
+    module, func = entry_points[name]
+    code = f"import sys; sys.argv[0]={name!r}; from {module} import {func}; raise SystemExit({func}())"
+    return [sys.executable, "-c", code, *args]
+
+
 def new_score_id() -> str:
     return datetime.now().strftime("web_%Y%m%d_%H%M%S") + "_" + secrets.token_hex(2)
 
@@ -292,6 +320,8 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
     mode = str(mode or "piano").strip().lower()
     if mode not in TRANSCRIPTION_MODES:
         raise JobError(f"不支持的转谱模式：{mode}")
+    if portable_profile() == "piano" and mode != "piano":
+        raise JobError("这是离线钢琴便携包，只包含钢琴转谱引擎。吉他转谱请使用完整版。")
     score_id = score_id or new_score_id()
     if not (score_id.startswith("web_") or score_id.startswith("test_")):
         # Prevent accidental overwrite of production songs such as clean01.
@@ -320,6 +350,10 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
     env = os.environ.copy()
     env["PYTHONUTF8"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
+    if portable_profile() == "piano":
+        env["HF_HUB_OFFLINE"] = "1"
+        env["TRANSFORMERS_OFFLINE"] = "1"
+        env["PIP_NO_INDEX"] = "1"
     stage_times: dict[str, float] = {}
     started = time.monotonic()
     try:
@@ -367,10 +401,10 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
         else:
             report("transkun", 22, "Transkun 正在识别钢琴音符")
             t0 = time.monotonic()
-            _run("Transkun 转谱", [
-                str(_exe("transkun")), str(folder / "00_audio.wav"), str(folder / "20_perf_primary.mid"),
+            _run("Transkun 转谱", _tool_command("transkun", [
+                str(folder / "00_audio.wav"), str(folder / "20_perf_primary.mid"),
                 "--device", "cpu",
-            ], log_path, env, cancel_event=cancel_event)
+            ]), log_path, env, cancel_event=cancel_event)
             stage_times["transkun"] = round(time.monotonic() - t0, 2)
             engine_label = PIANO_MODEL_LABEL
             engine_runtime = stage_times["transkun"]
@@ -440,10 +474,10 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
 
         report("beat", 62, "Beat This! 正在估计节拍")
         t0 = time.monotonic()
-        _run("Beat This! 节拍", [
-            str(_exe("beat_this")), str(folder / "00_audio.wav"),
+        _run("Beat This! 节拍", _tool_command("beat_this", [
+            str(folder / "00_audio.wav"),
             "--output", str(folder / "41_beats.txt"), "--gpu", "-1",
-        ], log_path, env, cancel_event=cancel_event)
+        ]), log_path, env, cancel_event=cancel_event)
         stage_times["beat"] = round(time.monotonic() - t0, 2)
         if not (folder / "41_beats.txt").exists():
             raise JobError("Beat This! 没有写出节拍文件。")

@@ -66,6 +66,13 @@ def _verovio_resource_path() -> Path:
     local = os.environ.get("LOCALAPPDATA", "")
     if local:
         candidates.append(Path(local) / "Sonora" / "cache" / "verovio_data_v641")
+    # A Unicode Windows profile (e.g. C:\Users\张三\AppData\Local\Temp) cannot
+    # be passed to Verovio directly.  The Public/ProgramData roots are normally
+    # writable by ordinary users and have ASCII locations on standard Windows.
+    for name in ("PUBLIC", "PROGRAMDATA"):
+        raw = os.environ.get(name, "")
+        if raw:
+            candidates.append(Path(raw) / "Sonora" / "cache" / "verovio_data_v641")
     candidates.append(Path(tempfile.gettempdir()) / "dsh_verovio_data_v641")
 
     seen: set[str] = set()
