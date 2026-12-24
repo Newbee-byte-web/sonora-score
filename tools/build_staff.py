@@ -252,22 +252,24 @@ def build_musicxml(score_doc: dict, structure: dict, out_path: Path) -> dict:
     top.id = "P1"
     bottom.id = "P2"
 
+    # makeNotation drops trailing silent measures independently for each
+    # staff.  A short selected interval can leave the treble line complete
+    # but the bass line with a shorter final bar (for example 3 vs 2 measures).
+    # Pad BOTH staves to the same grid, taking any overhang into account.
+    top_measures = len(top.getElementsByClass("Measure"))
+    bottom_measures = len(bottom.getElementsByClass("Measure"))
+    target_measures = max(int(score_doc["measureCount"]), top_measures, bottom_measures)
+    for part in (top, bottom):
+        while len(part.getElementsByClass("Measure")) < target_measures:
+            extra = stream.Measure(number=len(part.getElementsByClass("Measure")) + 1)
+            extra.append(note.Rest(quarterLength=score_doc["timeSigNum"][0] * 4.0 /
+                                   score_doc["timeSigNum"][1]))
+            part.append(extra)
     n_measures = len(top.getElementsByClass("Measure"))
-    # makeNotation drops trailing measures that contain only silence.  The
-    # full-track grid deliberately has a final padding bar; add it back so
-    # the staff has the same measure count as 60_score_code.
-    if n_measures < score_doc["measureCount"]:
-        for part in (top, bottom):
-            while len(part.getElementsByClass("Measure")) < score_doc["measureCount"]:
-                extra = stream.Measure(number=len(part.getElementsByClass("Measure")) + 1)
-                extra.append(note.Rest(quarterLength=score_doc["timeSigNum"][0] * 4.0 /
-                                       score_doc["timeSigNum"][1]))
-                part.append(extra)
-        n_measures = len(top.getElementsByClass("Measure"))
-    if n_measures != score_doc["measureCount"] or n_top + n_bottom != score_doc["noteCount"]:
+    if n_measures != target_measures or len(bottom.getElementsByClass("Measure")) != target_measures:
+        raise SystemExit(f"top/bottom staves have different measure counts: top {top_measures}, bottom {bottom_measures}")
+    if n_measures < int(score_doc["measureCount"]) or n_top + n_bottom != score_doc["noteCount"]:
         raise SystemExit(f"staff layout count mismatch: measures {n_measures}, notes {n_top}+{n_bottom}")
-    if len(bottom.getElementsByClass("Measure")) != n_measures:
-        raise SystemExit("top/bottom staves have different measure counts")
 
     score = stream.Score()
     score.insert(0, metadata.Metadata(title=score_doc.get("title", ""),

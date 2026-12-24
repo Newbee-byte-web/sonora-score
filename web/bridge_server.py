@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import mimetypes
+import math
 import os
 import queue
 import re
@@ -49,7 +50,7 @@ JOBS_DIR = ROOT / "logs" / "web" / "jobs"
 UPLOAD_DIR = ROOT / "logs" / "web" / "uploads"
 DB_PATH = ROOT / "logs" / "web" / "sonora.sqlite3"
 SERVICE_NAME = "sonora-local-bridge"
-SERVICE_VERSION = "0.12.0"
+SERVICE_VERSION = "0.12.1"
 MODEL_ID = "transkun-2+beat-this"
 MAX_UPLOAD_BYTES = 320 * 1024 * 1024
 MAX_AUDIO_SECONDS = transcribe_job.MAX_DURATION_SECONDS
@@ -197,7 +198,8 @@ class JobManager:
             return sum(1 for j in self.jobs.values() if j.get("status") in ("queued", "processing"))
 
     def create(self, upload_bytes: bytes, filename: str, title: str, model: str, owner: dict,
-               transcription_mode: str = "piano") -> dict:
+               transcription_mode: str = "piano", start_seconds: float | None = None,
+               end_seconds: float | None = None) -> dict:
         if model != MODEL_ID:
             raise ValueError("不支持的模型：" + model)
         transcription_mode = str(transcription_mode or "piano").strip().lower()
@@ -232,6 +234,7 @@ class JobManager:
             "title": display_title, "artist": "", "sourceFilename": safe_name,
             "audioBytes": len(upload_bytes), "sourceFormat": ext.lstrip(".").upper(),
             "model": model, "transcriptionMode": transcription_mode, "error": None, "result": None,
+            "startSeconds": start_seconds, "endSeconds": end_seconds,
             "ownerId": owner.get("id"), "ownerEmail": owner.get("email"),
             "uploadPath": str(upload_path.relative_to(ROOT)).replace("\\", "/"),
             "logFile": f"logs/web/jobs/{score_id}.log",
@@ -307,6 +310,8 @@ class JobManager:
                     upload_path, title=title, score_id=score_id,
                     log_path=log_path, progress=progress, cancel_event=event,
                     mode=job_mode,
+                    start_seconds=job.get("startSeconds"),
+                    end_seconds=job.get("endSeconds"),
                 )
                 if isinstance(result.get("report"), dict):
                     result["report"]["sourceFilename"] = job.get("sourceFilename") or ""
@@ -356,7 +361,7 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
     repair_manager = engine_repair.EngineRepairManager()
 
     class Handler(BaseHTTPRequestHandler):
-        server_version = "SonoraApp/0.12.0"
+        server_version = "SonoraApp/0.12.1"
         protocol_version = "HTTP/1.1"
 
         def log_message(self, fmt, *args):
@@ -585,6 +590,7 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
                                  "guitar_demo_audio",
                                  "piano_long_audio_10min", "piano_duration_refinement",
                                  "piano_roll_rounded_visuals",
+                                 "piano_transcription_interval", "public_domain_score_library",
                                  "environment_checkup", "engine_repair",
                                  *(["offline_piano_portable", "no_setup_or_weight_download"]
                                    if portable_piano_only() else [])],
@@ -801,8 +807,26 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
                     transcription_mode = (fields.get("transcriptionMode") or "piano").strip()
                     title = fields.get("title") or Path(filename).stem
                     original = fields.get("originalFilename") or filename
+                    clip_values = {}
+                    for field_name, label in (("startSeconds", "起点"), ("endSeconds", "终点")):
+                        raw_value = fields.get(field_name)
+                        if raw_value in (None, ""):
+                            clip_values[field_name] = None
+                            continue
+                        try:
+                            value = float(raw_value)
+                        except (TypeError, ValueError) as exc:
+                            raise ValueError(f"转谱区间{label}必须是秒数。") from exc
+                        if not math.isfinite(value) or value < 0:
+                            raise ValueError(f"转谱区间{label}必须是有限的非负秒数。")
+                        clip_values[field_name] = value
+                    if (clip_values["startSeconds"] is not None and clip_values["endSeconds"] is not None
+                            and clip_values["endSeconds"] <= clip_values["startSeconds"]):
+                        raise ValueError("转谱区间终点必须在起点之后。")
                     job = manager.create(payload, filename, title, model, user,
-                                         transcription_mode=transcription_mode)
+                                         transcription_mode=transcription_mode,
+                                         start_seconds=clip_values["startSeconds"],
+                                         end_seconds=clip_values["endSeconds"])
                     job["sourceFilename"] = Path(original).name[:180]
                     job["sourceFormat"] = Path(original).suffix.lstrip(".").upper() or job["sourceFormat"]
                     manager._update(job["jobId"], sourceFilename=job["sourceFilename"], sourceFormat=job["sourceFormat"])
@@ -811,6 +835,8 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
                                 "stage": job["stage"], "stageLabel": job["stageLabel"],
                                 "model": job["model"],
                                 "transcriptionMode": job.get("transcriptionMode", "piano"),
+                                "startSeconds": job.get("startSeconds"),
+                                "endSeconds": job.get("endSeconds"),
                                 "createdAt": job["createdAt"]}
                     self._json(202, response)
                 except ValueError as exc:

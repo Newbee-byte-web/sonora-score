@@ -9,6 +9,8 @@
   const API_KEY = 'sonora.apiKey';
   const AUDIO_EXTENSIONS = ['mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'wma', 'aiff', 'aif', 'amr', 'webm', 'mp4'];
   const AUDIO_ACCEPT = AUDIO_EXTENSIONS.map(ext => '.' + ext).concat(['audio/*']).join(',');
+  const MAX_CLIP_SECONDS = 600;
+  const MIN_CLIP_SECONDS = 1;
   const PORTABLE_PIANO_ONLY = window.__SONORA_PORTABLE_PROFILE__ === 'piano';
 
   const ICON_PATHS = {
@@ -78,6 +80,39 @@
     audio: 'assets/sonora-guitar-demo.wav', link: 'assets/sample-sonora-guitar.html',
     midi: 'assets/sample-sonora-guitar.mid'
   };
+  // v1.9.1: three public-domain piano editions fetched from the Mutopia
+  // Project.  PDFs, original MIDI and LilyPond source stay local inside the
+  // app; the license/source details are recorded in SOURCES.json beside them.
+  const PUBLIC_PIANO_SCORES = [
+    {
+      id: 'public-bach-bwv-anh118', title: '小步舞曲 · 降B大调（BWV Anh. 118）', artist: 'J. S. Bach · Mutopia 公版',
+      durationSec: 78, noteCount: 225, measureCount: 26, bpm: 60, key: 'B-flat major', badge: '公版曲谱 · Mutopia',
+      status: 'ready', createdAt: '2026-12-24', sourceType: 'public-score', transcriptionMode: 'piano',
+      link: 'assets/public-scores/bach-bwv-anh118.pdf', linkLabel: '打开公版乐谱 PDF',
+      midi: 'assets/public-scores/bach-bwv-anh118.midi', midiFilename: 'Bach-BWV-Anh118.midi',
+      sourceUrl: 'https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1014', sourceLabel: 'Mutopia Project · Public Domain',
+      license: 'Public Domain'
+    },
+    {
+      id: 'public-bach-bwv-anh120', title: '小步舞曲 · A小调（BWV Anh. 120）', artist: 'J. S. Bach · Mutopia 公版',
+      durationSec: 63.75, noteCount: 165, measureCount: 28, bpm: 80, key: 'A minor', badge: '公版曲谱 · Mutopia',
+      status: 'ready', createdAt: '2026-12-24', sourceType: 'public-score', transcriptionMode: 'piano',
+      link: 'assets/public-scores/bach-bwv-anh120.pdf', linkLabel: '打开公版乐谱 PDF',
+      midi: 'assets/public-scores/bach-bwv-anh120.midi', midiFilename: 'Bach-BWV-Anh120.midi',
+      sourceUrl: 'https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1612', sourceLabel: 'Mutopia Project · Public Domain',
+      license: 'Public Domain'
+    },
+    {
+      id: 'public-bach-bwv-anh121', title: '小步舞曲 · C小调（BWV Anh. 121）', artist: 'J. S. Bach · Mutopia 公版',
+      durationSec: 40, noteCount: 149, measureCount: 24, bpm: 108, key: 'C minor', badge: '公版曲谱 · Mutopia',
+      status: 'ready', createdAt: '2026-12-24', sourceType: 'public-score', transcriptionMode: 'piano',
+      link: 'assets/public-scores/bach-bwv-anh121.pdf', linkLabel: '打开公版乐谱 PDF',
+      midi: 'assets/public-scores/bach-bwv-anh121.midi', midiFilename: 'Bach-BWV-Anh121.midi',
+      sourceUrl: 'https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1613', sourceLabel: 'Mutopia Project · Public Domain',
+      license: 'Public Domain'
+    }
+  ];
+  const BUILTIN_PROJECTS = [GUITAR_SAMPLE_PROJECT, SAMPLE_PROJECT, ...PUBLIC_PIANO_SCORES];
   const WORKSPACE_META = {
     piano: {
       mode: 'piano', route: '/app/piano', number: '01', label: '钢琴转谱', icon: 'piano',
@@ -148,7 +183,7 @@
   function freshState() {
     return JSON.parse(JSON.stringify({
       version: 3, accounts: DEMO_ACCOUNTS, sessionEmail: null,
-      connection: null, projects: [SAMPLE_PROJECT, GUITAR_SAMPLE_PROJECT], drafts: [],
+      connection: null, projects: [SAMPLE_PROJECT, GUITAR_SAMPLE_PROJECT, ...PUBLIC_PIANO_SCORES], drafts: [],
       activeJobs: { piano: null, guitar: null }, activeJob: null
     }));
   }
@@ -161,12 +196,12 @@
     for (const demo of DEMO_ACCOUNTS) {
       if (!state.accounts.some(a => a.email.toLowerCase() === demo.email)) state.accounts.push({ ...demo });
     }
-    if (!Array.isArray(state.projects)) state.projects = [SAMPLE_PROJECT, GUITAR_SAMPLE_PROJECT];
+    if (!Array.isArray(state.projects)) state.projects = [SAMPLE_PROJECT, GUITAR_SAMPLE_PROJECT, ...PUBLIC_PIANO_SCORES];
     // v1.4.0 shipped a One night placeholder that only existed on the author's
     // machine. Replace old sample cards in existing localStorage with the
     // self-contained, public-safe original demo shipped in web/assets/.
-    state.projects = state.projects.filter(p => !(p && p.sourceType === 'sample'));
-    state.projects.unshift(GUITAR_SAMPLE_PROJECT, SAMPLE_PROJECT);
+    state.projects = state.projects.filter(p => !(p && ['sample', 'public-score'].includes(p.sourceType)));
+    state.projects.unshift(...BUILTIN_PROJECTS);
     if (!Array.isArray(state.drafts)) state.drafts = [];
     for (const d of state.drafts) if (d && !['piano', 'guitar'].includes(d.mode)) d.mode = 'piano';
     if (!('connection' in state)) state.connection = null;
@@ -311,6 +346,25 @@
   function titleFromName(name) {
     const base = String(name || '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
     return (base || '我的录音').slice(0, 80);
+  }
+
+  function clipBounds(d) {
+    const source = Math.max(0, Number(d && d.durationSec) || 0);
+    let start = Number(d && d.clipStart);
+    let end = Number(d && d.clipEnd);
+    if (!Number.isFinite(start)) start = 0;
+    if (!Number.isFinite(end)) end = Math.min(source, MAX_CLIP_SECONDS);
+    start = Math.max(0, Math.min(start, source));
+    end = Math.max(start, Math.min(end, source));
+    return { start, end, duration: end - start, source };
+  }
+
+  function clipError(d) {
+    const b = clipBounds(d);
+    if (b.source < MIN_CLIP_SECONDS) return '音频短于 1 秒，无法转谱。';
+    if (b.duration < MIN_CLIP_SECONDS) return '所选区间短于 1 秒，请扩大区间再试。';
+    if (b.duration > MAX_CLIP_SECONDS) return '所选区间超过 10 分钟（600 秒），请缩短区间再试。';
+    return '';
   }
 
   /* ---------- server account API (same-origin at 8765, or loopback 8765 from static 4321) ---------- */
@@ -672,10 +726,12 @@
       `${project.noteCount || 0} 音`, `${project.measureCount || 0} 小节`,
       project.key || 'G major', `♩=${project.bpm || 60}`
     ].map(t => `<span class="tag">${esc(t)}</span>`).join('');
+    const clipLabel = project.clip && Number.isFinite(Number(project.clip.startSec)) && Number.isFinite(Number(project.clip.endSec))
+      ? ` · 片段 ${formatSeconds(Number(project.clip.startSec), 0)}–${formatSeconds(Number(project.clip.endSec), 0)}` : '';
     return `<article class="project-card${extraClass ? ' ' + extraClass : ''}">
       <div class="project-cover"><span class="tag gold project-cover-label">${esc(project.badge || '已保存')}</span><span class="project-cover-mark">SONORA · SCORE</span></div>
-      <div class="project-card-body"><div><h3>${esc(project.title)}</h3><p>${esc(project.artist || (project.sourceType === 'upload' ? '我的录音' : '未知作者'))} · ${esc(formatSeconds(project.durationSec))} · ${esc(project.createdAt || '')}</p></div><a class="btn small primary" href="${esc(project.link)}" target="_blank" rel="noopener">打开跟弹页 ${icon('outer')}</a></div>
-      <div class="project-details">${tags}${project.midi ? `<a class="tag gold" href="${esc(project.midi)}" download>${icon('download')}MIDI</a>` : ''}${project.report ? `<button class="btn small report-btn" type="button" data-action="open-report" data-id="${esc(project.id)}" aria-label="查看《${esc(project.title)}》的转谱报告">${icon('fileText')}转谱报告</button>` : ''}${project.sourceType === 'upload' && project.ownerEmail ? `<button class="btn small danger" type="button" data-action="delete-project" data-id="${esc(project.id)}">${icon('trash')}删除</button>` : ''}</div>
+      <div class="project-card-body"><div><h3>${esc(project.title)}</h3><p>${esc(project.artist || (project.sourceType === 'upload' ? '我的录音' : '未知作者'))} · ${esc(formatSeconds(project.durationSec))}${esc(clipLabel)} · ${esc(project.createdAt || '')}</p></div><a class="btn small primary" href="${esc(project.link)}" target="_blank" rel="noopener">${esc(project.linkLabel || '打开跟弹页')} ${icon('outer')}</a></div>
+      <div class="project-details">${tags}${project.midi ? `<a class="tag gold" href="${esc(project.midi)}" download="${esc(project.midiFilename || '')}">${icon('download')}${project.sourceType === 'public-score' ? '原始 MIDI' : 'MIDI'}</a>` : ''}${project.sourceUrl ? `<a class="tag" href="${esc(project.sourceUrl)}" target="_blank" rel="noopener noreferrer">${icon('outer')}${esc(project.sourceLabel || '来源与授权')}</a>` : ''}${project.report ? `<button class="btn small report-btn" type="button" data-action="open-report" data-id="${esc(project.id)}" aria-label="查看《${esc(project.title)}》的转谱报告">${icon('fileText')}转谱报告</button>` : ''}${project.sourceType === 'upload' && project.ownerEmail ? `<button class="btn small danger" type="button" data-action="delete-project" data-id="${esc(project.id)}">${icon('trash')}删除</button>` : ''}</div>
     </article>`;
   }
 
@@ -804,6 +860,20 @@
     </div>`;
   }
 
+  function clipControlHtml(d) {
+    if (!Number.isFinite(Number(d.durationSec))) return '';
+    const b = clipBounds(d);
+    const error = clipError(d);
+    const maxStart = Math.max(0, b.source - MIN_CLIP_SECONDS);
+    return `<section class="clip-select" id="clipSelect" aria-labelledby="clipSelectTitle">
+      <div class="clip-select-head"><div><span class="eyebrow">TRANSCRIPTION RANGE</span><h3 id="clipSelectTitle">选择转谱区间</h3></div><span id="clipDuration" class="clip-duration ${error ? 'is-invalid' : ''}">${esc(error || `已选 ${formatDurationWords(b.duration)}`)}</span></div>
+      <div class="clip-slider"><label for="clipStart"><span>起点 <output id="clipStartText" for="clipStart">${esc(formatSeconds(b.start, 1))}</output></span><span class="clip-scale-end">${esc(formatSeconds(b.source, 1))}</span></label><input id="clipStart" type="range" min="0" max="${maxStart.toFixed(2)}" step="0.1" value="${b.start.toFixed(1)}" aria-describedby="clipHint"></div>
+      <div class="clip-slider"><label for="clipEnd"><span>终点 <output id="clipEndText" for="clipEnd">${esc(formatSeconds(b.end, 1))}</output></span></label><input id="clipEnd" type="range" min="${Math.min(b.source, MIN_CLIP_SECONDS).toFixed(2)}" max="${b.source.toFixed(2)}" step="0.1" value="${b.end.toFixed(1)}" aria-describedby="clipHint"></div>
+      <div class="clip-select-foot"><span>波形亮区就是将要转谱的片段；拖动下方两个滑块调整。</span><button class="btn small ghost" type="button" data-action="clip-reset">${b.source > MAX_CLIP_SECONDS ? '选前 10 分钟' : '恢复整段'}</button></div>
+      <p class="hint clip-hint ${error ? 'is-invalid' : ''}" id="clipHint" aria-live="polite">${error ? esc(error) : esc(b.source > MAX_CLIP_SECONDS ? '原音频超过 10 分钟，已先选中前 10 分钟；请按需要移动起点/终点。' : '只会把这个区间送去转谱；区间最长 10 分钟（600 秒）。')}</p>
+    </section>`;
+  }
+
   function uploadPanelHtml() {
     const mode = currentWorkspaceMode() || 'piano';
     const job = activeJob(mode);
@@ -819,7 +889,7 @@
           <h3>把一段音乐，放进来。</h3>
           <p>拖放音频到这里，或按回车 / 点击按钮选择。</p>
           <button class="btn primary drop-choose" type="button" data-action="choose-file">选择音频 ${icon('arrow')}</button>
-      <div class="drop-formats">支持 MP3 · WAV · FLAC · M4A · AAC · OGG · Opus · WMA · AIFF · AMR · WebM。音频最长 10 分钟（600 秒）；单个文件建议不超过 250 MB。</div>
+      <div class="drop-formats">支持 MP3 · WAV · FLAC · M4A · AAC · OGG · Opus · WMA · AIFF · AMR · WebM。导入后可选不超过 10 分钟（600 秒）的转谱区间；原音频可以更长。单个文件建议不超过 250 MB。</div>
         </div>
       </div>`;
     }
@@ -835,10 +905,11 @@
         <div class="file-head"><div class="file-icon">${icon('music')}</div><div class="file-name"><strong>${esc(draft.name)}</strong><small>${esc(draft.ext)} · ${esc(formatBytes(draft.size))} · ${esc(durationText)}${draft.sampleRate ? ' · ' + Math.round(draft.sampleRate / 1000) + ' kHz' : ''}</small></div><button class="file-remove" type="button" data-action="clear-draft" aria-label="移除音频">${icon('close')}</button></div>
         <div class="wave-box"><div class="wave-caption"><span>WAVEFORM PREVIEW</span><span>${draft.decodeError ? 'NO PREVIEW' : 'READY TO TRANSCRIBE'}</span></div><canvas id="waveCanvas" aria-label="音频波形预览"></canvas></div>
         ${preview}
+        ${mode === 'piano' ? clipControlHtml(draft) : ''}
         <div class="file-foot"><span class="file-pill">${esc(draft.ext)}</span><span class="file-pill">${esc(formatBytes(draft.size))}</span>${Number.isFinite(draft.durationSec) ? `<span class="file-pill">${esc(formatSeconds(draft.durationSec))}</span>` : ''}${draft.channels ? `<span class="file-pill">${draft.channels === 1 ? '单声道' : '立体声'}</span>` : ''}${draft.id ? '<span class="tag good">草稿已保存</span>' : '<span class="tag">未保存</span>'}</div>
         <div class="field title-field"><label for="jobTitleInput">谱名</label><input id="jobTitleInput" type="text" maxlength="80" value="${esc(draft.title || titleFromName(draft.name))}" placeholder="给这张谱起一个名字" aria-describedby="jobTitleHint"><span class="hint" id="jobTitleHint">最多 80 字；默认取文件名。</span></div>
         <div class="file-cta-row">
-          <button class="btn primary" type="button" data-action="start-transcribe">开始转谱 ${icon('arrow')}</button>
+          <button class="btn primary" type="button" data-action="start-transcribe" ${mode === 'piano' && clipError(draft) ? 'disabled title="请先修正转谱区间"' : ''}>开始转谱 ${icon('arrow')}</button>
           <button class="btn" type="button" data-action="save-draft" ${saved ? 'disabled' : ''}>${saved ? '草稿已保存' : '保存草稿'}</button>
           <span class="hint">${conn.connected ? '将使用 ' + esc(state.connection.model) : '还没有连接转谱引擎，先前往「转谱引擎」。'}</span>
         </div>
@@ -943,7 +1014,9 @@
     const hour = new Date().getHours();
     const salutation = hour < 6 ? '夜深了' : hour < 12 ? '早上好' : hour < 18 ? '下午好' : '晚上好';
     const conn = connectionSummary();
-    const ownProjects = projectsForMode(account, mode);
+    // Curated public-domain scores live in the library, but do not inflate
+    // this workspace's "my piano/guitar scores" counter.
+    const ownProjects = projectsForMode(account, mode).filter(p => p.sourceType !== 'public-score');
     const ownDrafts = draftsFor(account, mode);
     const latestGenerated = projectsForMode(account, mode, true).slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0] || null;
     const recentScore = latestGenerated
@@ -1552,7 +1625,7 @@
       const allServerIds = new Set(serverScores.map(s => s.id));
       const leftovers = localOwned.filter(p => !allServerIds.has(p.id));
       const others = state.projects.filter(p => p.ownerEmail && p.ownerEmail !== account.email && p.sourceType !== 'sample');
-      state.projects = dedupeProjects([SAMPLE_PROJECT, GUITAR_SAMPLE_PROJECT, ...serverScores, ...leftovers, ...others]);
+      state.projects = dedupeProjects([...BUILTIN_PROJECTS, ...serverScores, ...leftovers, ...others]);
       saveState();
       if (routeParts().path.startsWith('/app') || ['/library', '/my-scores'].includes(routeParts().path)) renderRoute();
       return true;
@@ -1662,12 +1735,14 @@
     const previous = targetMode === 'guitar' ? draftCache.guitar : draftCache.piano;
     if (previous && previous.url) URL.revokeObjectURL(previous.url);
     const nextDraft = { file, name: file.name, title: titleFromName(file.name), size: file.size, ext: (ext || 'AUDIO').toUpperCase(), url: URL.createObjectURL(file), ownerEmail: currentAccount()?.email || null, mode: targetMode, ...info };
+    nextDraft.clipStart = 0;
+    nextDraft.clipEnd = Math.min(Math.max(0, Number(info.durationSec) || 0), MAX_CLIP_SECONDS);
     draftCache[targetMode] = nextDraft;
     if (currentWorkspaceMode() === targetMode) draft = nextDraft;
     sessionStorage.removeItem('sonora.draftCleared');
     renderRoute();
   }
-  function drawWaveform(canvas, peaks) {
+  function drawWaveform(canvas, peaks, clip = null) {
     if (!canvas) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = Math.max(280, canvas.clientWidth), h = Math.max(70, canvas.clientHeight || 104);
@@ -1694,6 +1769,45 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+    if (clip && clip.source > 0) {
+      const x0 = Math.max(0, Math.min(w, w * clip.start / clip.source));
+      const x1 = Math.max(x0, Math.min(w, w * clip.end / clip.source));
+      ctx.fillStyle = 'rgba(5,11,22,.70)';
+      ctx.fillRect(0, 0, x0, h); ctx.fillRect(x1, 0, w - x1, h);
+      ctx.fillStyle = 'rgba(255,209,102,.08)';
+      ctx.fillRect(x0, 0, Math.max(0, x1 - x0), h);
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x0, h); ctx.moveTo(x1, 0); ctx.lineTo(x1, h); ctx.stroke();
+      ctx.fillStyle = '#ffd166';
+      for (const x of [x0, x1]) {
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(Math.max(0, Math.min(w - 5, x - 2.5)), h / 2 - 17, 5, 34, 2.5);
+        else ctx.rect(Math.max(0, Math.min(w - 5, x - 2.5)), h / 2 - 17, 5, 34);
+        ctx.fill();
+      }
+    }
+  }
+
+  function updateClipUi(d) {
+    if (!d) return;
+    const b = clipBounds(d);
+    const error = clipError(d);
+    const start = $('#clipStart'), end = $('#clipEnd');
+    if (start) { start.max = Math.max(0, b.source - MIN_CLIP_SECONDS).toFixed(2); start.value = b.start.toFixed(1); }
+    if (end) { end.min = Math.min(b.source, MIN_CLIP_SECONDS).toFixed(2); end.value = b.end.toFixed(1); }
+    const st = $('#clipStartText'), et = $('#clipEndText');
+    if (st) st.textContent = formatSeconds(b.start, 1);
+    if (et) et.textContent = formatSeconds(b.end, 1);
+    const dur = $('#clipDuration');
+    if (dur) { dur.textContent = error || `已选 ${formatDurationWords(b.duration)}`; dur.classList.toggle('is-invalid', !!error); }
+    const hint = $('#clipHint');
+    if (hint) {
+      hint.textContent = error || (b.source > MAX_CLIP_SECONDS ? '原音频超过 10 分钟，已先选中前 10 分钟；请按需要移动起点/终点。' : '只会把这个区间送去转谱；区间最长 10 分钟（600 秒）。');
+      hint.classList.toggle('is-invalid', !!error);
+    }
+    const btn = $('[data-action="start-transcribe"]');
+    if (btn) { btn.disabled = !!error; btn.title = error || ''; }
+    drawWaveform($('#waveCanvas'), d.peaks, b);
   }
 
   const RECENT_NOTE_GLYPHS = ['♪', '♫', '♩', '♬', '♭', '♯', '𝄞'];
@@ -1815,7 +1929,7 @@
     initRecentPreview();
     if (draft) {
       const canvas = $('#waveCanvas');
-      requestAnimationFrame(() => drawWaveform(canvas, draft.peaks));
+      requestAnimationFrame(() => drawWaveform(canvas, draft.peaks, currentWorkspaceMode() === 'piano' ? clipBounds(draft) : null));
     }
     const zone = $('#dropzone');
     if (!zone) return;
@@ -1873,12 +1987,14 @@
       const rec = {
         id, ownerEmail: account.email, mode: draftMode, name: draft.name, title: draft.title || titleFromName(draft.name), size: draft.size, ext: draft.ext,
         durationSec: draft.durationSec, sampleRate: draft.sampleRate, channels: draft.channels,
+        clipStart: clipBounds(draft).start, clipEnd: clipBounds(draft).end,
         peaks: draft.peaks || null, decodeError: draft.decodeError || null,
         createdAt: new Date().toISOString(), blob: draft.file
       };
       await idbPut(rec);
       const meta = { id, ownerEmail: account.email, mode: draftMode, name: draft.name, title: rec.title, size: draft.size, ext: draft.ext,
         durationSec: draft.durationSec, sampleRate: draft.sampleRate, channels: draft.channels,
+        clipStart: rec.clipStart, clipEnd: rec.clipEnd,
         createdAt: rec.createdAt };
       state.drafts = [meta, ...state.drafts.filter(d => d.id !== id)]; saveState();
       draft.id = id; draft.saved = true;
@@ -1897,7 +2013,9 @@
       if (draftWorkspaceMode && draftWorkspaceMode !== draftMode) draftCache[draftWorkspaceMode] = draft;
       const restored = { id: rec.id, file: rec.blob, ownerEmail: rec.ownerEmail, mode: draftMode, name: rec.name, title: rec.title || titleFromName(rec.name), size: rec.size, ext: rec.ext,
         url: URL.createObjectURL(rec.blob), durationSec: rec.durationSec, sampleRate: rec.sampleRate,
-        channels: rec.channels, peaks: rec.peaks || null, wavBlob: null, decodeError: rec.decodeError || null };
+        channels: rec.channels, peaks: rec.peaks || null, wavBlob: null, decodeError: rec.decodeError || null,
+        clipStart: Number.isFinite(Number(rec.clipStart)) ? Number(rec.clipStart) : 0,
+        clipEnd: Number.isFinite(Number(rec.clipEnd)) ? Number(rec.clipEnd) : Math.min(Number(rec.durationSec) || 0, MAX_CLIP_SECONDS) };
       draftCache[draftMode] = restored; draft = restored; draftWorkspaceMode = draftMode;
       toast('已载入草稿：' + rec.name);
       const target = workspaceRoute(draftMode);
@@ -2162,6 +2280,7 @@
       createdAt: new Date().toISOString().slice(0, 10), sourceType: 'upload',
       ownerEmail: job.ownerEmail, link: res.playerUrl, midi: res.midiUrl, buildId: res.buildId,
       transcriptionMode: job.transcriptionMode || jobMode,
+      ...(res.clip && typeof res.clip === 'object' ? { clip: res.clip } : {}),
       sourceJobId: job.jobId || null, rerunOf: job.rerunOf || null,
       report: res.report && typeof res.report === 'object'
         ? { ...res.report, sourceFilename: res.report.sourceFilename || job.filename || '' } : null,
@@ -2292,11 +2411,14 @@
     if (!draft) { toast('草稿已失效，请重新导入音频。', 'error'); return; }
     if (currentWorkspaceMode() !== mode) return;
     const sourceDraft = draft;
+    const clip = clipBounds(sourceDraft);
+    if (mode === 'piano' && clipError(sourceDraft)) { toast(clipError(sourceDraft), 'error'); updateClipUi(sourceDraft); return; }
     const title = ((sourceDraft.title || '').trim() || titleFromName(sourceDraft.name)).slice(0, 80);
     const newJob = {
       jobId: null, scoreId: null, ownerEmail: account.email, draftId: sourceDraft.id || null,
       title, filename: sourceDraft.name, model: conn.model, baseUrl: conn.baseUrl,
       transcriptionMode: mode,
+      clipStartSec: mode === 'piano' ? clip.start : null, clipEndSec: mode === 'piano' ? clip.end : null,
       status: 'preparing', progress: 0, stage: 'preparing',
       stageLabel: '正在准备音频并上传…', startedAt: new Date().toISOString(), error: null,
     };
@@ -2321,6 +2443,10 @@
       form.append('title', title);
       form.append('model', conn.model);
       form.append('transcriptionMode', mode);
+      if (mode === 'piano') {
+        form.append('startSeconds', clip.start.toFixed(3));
+        form.append('endSeconds', clip.end.toFixed(3));
+      }
       const res = await fetch(jobBaseUrl(live) + '/api/v1/jobs', { method: 'POST', headers: jobRequestHeaders(), credentials: 'include', body: form });
       const body = await res.json().catch(() => null);
       if (!res.ok || !body || !body.ok) {
@@ -2446,6 +2572,10 @@
       }
       if (action === 'save-draft') { saveCurrentDraft(); return; }
       if (action === 'start-transcribe') { startTranscription(); return; }
+      if (action === 'clip-reset') {
+        if (draft) { draft.clipStart = 0; draft.clipEnd = Math.min(clipBounds(draft).source, MAX_CLIP_SECONDS); updateClipUi(draft); }
+        return;
+      }
       if (action === 'retry-transcribe') { retryTranscription(); return; }
       if (action === 'open-report') { openTranscriptionReport(actionEl.dataset.id || ''); return; }
       if (action === 'refresh-checkup') { runCheckup(); return; }
@@ -2475,6 +2605,13 @@
   });
   document.addEventListener('input', event => {
     if (event.target.id === 'jobTitleInput' && draft) draft.title = event.target.value.slice(0, 80);
+    if (draft && (event.target.id === 'clipStart' || event.target.id === 'clipEnd')) {
+      const b = clipBounds(draft), value = Number(event.target.value);
+      const minimum = Math.min(MIN_CLIP_SECONDS, b.source);
+      if (event.target.id === 'clipStart') draft.clipStart = Math.max(0, Math.min(value, b.end - minimum));
+      else draft.clipEnd = Math.max(b.start + minimum, Math.min(value, b.source));
+      updateClipUi(draft);
+    }
   });
   document.addEventListener('change', event => {
     if (event.target.id === 'fileInput') { const f = event.target.files && event.target.files[0]; if (f) handleFile(f); event.target.value = ''; }

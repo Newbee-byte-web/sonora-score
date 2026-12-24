@@ -1,0 +1,94 @@
+{
+  "retrievedAt": "2026-12-24",
+  "source": "Mutopia Project",
+  "license": "Public Domain (as declared on each piece listing/page)",
+  "items": [
+    {
+      "id": "public-bach-bwv118",
+      "file": "bach-bwv-anh118",
+      "title": "Minuet in B-flat major",
+      "catalog": "BWV Anh. 118",
+      "titleZh": "小步舞曲 · 降B大调",
+      "mutopiaId": 1014,
+      "sourcePage": "https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1014",
+      "files": {
+        "midi": {
+          "name": "bach-bwv-anh118.midi",
+          "url": "https://www.mutopiaproject.org/ftp/BachJS/BWVAnh118/BWV-118/BWV-118.mid",
+          "bytes": 2168,
+          "sha256": "6b4c28b80a5a4ce6119468a75a020ad94ea4de227f62d175bd626b4e32307f07"
+        },
+        "pdf": {
+          "name": "bach-bwv-anh118.pdf",
+          "url": "https://www.mutopiaproject.org/ftp/BachJS/BWVAnh118/BWV-118/BWV-118-a4.pdf",
+          "bytes": 69336,
+          "sha256": "7f0e9a1765897d1ee088a18c7daf851c6de037b25e278880cee15e34f3a5f0b6"
+        },
+        "ly": {
+          "name": "bach-bwv-anh118.ly",
+          "url": "https://www.mutopiaproject.org/ftp/BachJS/BWVAnh118/BWV-118/BWV-118.ly",
+          "bytes": 4449,
+          "sha256": "5da396a3b9e815b670645b78718ebfabba1348632ad75c64d2195f2ddb00a88b"
+        }
+      }
+    },
+    {
+      "id": "public-bach-bwv120",
+      "file": "bach-bwv-anh120",
+      "title": "Minuet in A minor",
+      "catalog": "BWV Anh. 120",
+      "titleZh": "小步舞曲 · A小调",
+      "mutopiaId": 1612,
+      "sourcePage": "https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1612",
+      "files": {
+        "midi": {
+          "name": "bach-bwv-anh120.midi",
+          "url": "https://www.mutopiaproject.org/ftp/BachJS/BWVAnh120/BWV-120/BWV-120.mid",
+          "bytes": 1624,
+          "sha256": "0946fa8ab89a3340e53edacb213bbc3e21e45522057b062614ccdfc8e99ffc66"
+        },
+        "pdf": {
+          "name": "bach-bwv-anh120.pdf",
+          "url": "https://www.mutopiaproject.org/ftp/BachJS/BWVAnh120/BWV-120/BWV-120-a4.pdf",
+          "bytes": 53687,
+          "sha256": "86435e170268a04201966492e120371348abbc7d77712221e362b91d97832eeb"
+        },
+        "ly": {
+          "name": "bach-bwv-anh120.ly",
+          "url": "https://www.mutopiaproject.org/ftp/BachJS/BWVAnh120/BWV-120/BWV-120.ly",
+          "bytes": 4254,
+          "sha256": "94eb4cee31216e0c90157011774305ff898d19f37e6f5ed34195065f82e54bbe"
+        }
+      }
+    },
+    {
+      "id": "public-bach-bwv121",
+      "file": "bach-bwv-anh121",
+      "title": "Minuet in C minor",
+      "catalog": "BWV Anh. 121",
+      "titleZh": "小步舞曲 · C小调",
+      "mutopiaId": 1613,
+      "sourcePage": "https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1613",
+      "files": {
+        "midi": {
+          "name": "bach-bwv-anh121.midi",
+          "url": "https://www.mutopiaproject.org/ftp/BachJS/BWVAnh121/BWV-121/BWV-121.mid",
+          "bytes": 1503,
+          "sha256": "197d23ad4db1d3d6bb1963d3898e1cb0a4419d8078fbd34f9e9a1210357f1485"
+        },
+        "pdf": {
+          "name": "bach-bwv-anh121.pdf",
+          "url": "https://www.mutopiaproject.org/ftp/BachJS/BWVAnh121/BWV-121/BWV-121-a4.pdf",
+          "bytes": 54960,
+          "sha256": "63ba508cad84451a0319ef999f3e70a1dad5d1df28560d2f917ea7ef1758ec31"
+        },
+        "ly": {
+          "name": "bach-bwv-anh121.ly",
+          "url": "https://www.mutopiaproject.org/ftp/BachJS/BWVAnh121/BWV-121/BWV-121.ly",
+          "bytes": 4271,
+          "sha256": "afe8a26dcf49476938428ee623f74dd8a5f1a4ab601236a3de70ee7d2c6ace83"
+        }
+      }
+    }
+  ]
+}

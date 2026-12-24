@@ -8,6 +8,13 @@ Transkun + Beat This! → 量化谱面 → 卷帘 / 五线谱 / 简谱 → 保�
 
 > 当前是**本机使用版**，没有公网部署，没有 HTTPS 终止、邮件验证、找回密码或 OAuth；不要把服务直接暴露到公网。
 
+## v1.9.1 / API 0.12.1（2026-12-24，默认小更新）：钢琴区间转谱 + 公版曲库 + 轻量更新
+
+- **区间转谱**：钢琴工作台导入音频后显示 `TRANSCRIPTION RANGE`：两枚滑块（step 0.1s）、波形亮区/暗区、实时起止时间与时长。默认整段，若源长≥600s则先选前600s；所选<1s或>600s时开始按钮禁用并解释；可一键恢复整段/前10分钟。区间与音频/谱名一样存IndexedDB草稿并在恢复时带回。完整版与便携版共用此UI/后端。
+- **后端**：`POST /api/v1/jobs`新增可选multipart字段`startSeconds`,`endSeconds`。`transcribe_job.transcribe_new_audio(...,start_seconds=None,end_seconds=None)`以原文件时长校验范围；只让所选区间参与`preprocess.py --start/--end`和后续全部步骤，原音频可超过10分钟（只限制所选区间≤600s）。返回`clip`及report同名字段；项目卡显示片段。`build_staff`修正短片段高/低音谱表尾小节分别缺失导致失败：两谱表统一补到max(score measures, top实际, bottom实际)。
+- **公版曲库**：`web/assets/public-scores/`新增3首Mutopia Project明确Public Domain的钢琴小步舞曲（BWV Anh.118/120/121）的PDF、原始MIDI、.ly与`SOURCES.json`；`PUBLIC_PIANO_SCORES`只读内置卡片显示“公版曲谱·Mutopia”，链接本地PDF/原始MIDI/来源页，刷新与服务同步后仍存在且不重复，不计“我的生成谱”。
+- **下载/升级**：Release同时提供本次小增量update ZIP与完整便携包；见根README、`logs/web/UPDATE_V191_VALIDATION.md`。
+
 ## v1.9.0 / API 0.12.0（2026-12-23）：离线钢琴便携版，下载解压双击即用
 
 - **为解决换机下载/启动/补下载门槛**，交付 `Sonora-Piano-v1.9.0.zip`：自带可移动的CPython312（`runtime/python`）、裁剪后的钢琴依赖（torch/torchaudio/transkun/beat_this/music21/verovio等）、Transkun与Beat This!权重、本地应用。无需Python/pip/权重下载/安装器。该ZIP约1GB未压缩，详见发布记录。

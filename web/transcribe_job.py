@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import secrets
 import shutil
@@ -305,7 +306,9 @@ def _build_quantized_roll(score: dict, structure: dict, meta: dict, perf: dict) 
 def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
                          artist: str = "", score_id: str | None = None,
                          log_path: str | Path | None = None, progress=None,
-                         cancel_event=None, mode: str = "piano") -> dict:
+                         cancel_event=None, mode: str = "piano",
+                         start_seconds: float | None = None,
+                         end_seconds: float | None = None) -> dict:
     """Run the complete pipeline for one uploaded file.
 
     ``audio_source`` is the uploaded file (the browser normally sends a WAV it
@@ -367,18 +370,36 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
             info = sf.info(str(dest))
         except Exception as exc:
             raise JobError("无法读取这段音频。请换成 WAV、MP3 或 FLAC 再试。") from exc
-        duration = float(info.frames) / float(info.samplerate)
-        if duration < 1.0:
-            raise JobError("音频短于 1 秒，无法转谱。")
-        if duration > MAX_DURATION_SECONDS:
-            raise JobError(f"这段音频 {duration:.0f} 秒，超过本机桥接当前 10 分钟上限。请先截取一段再上传。")
+        source_duration = float(info.frames) / float(info.samplerate)
+        # Piano workspace interval selection (v1.9.1).  The uploaded source may
+        # be longer than ten minutes; only the selected excerpt runs through
+        # expensive preprocessing/transcription and counts against the cap.
+        try:
+            clip_start = 0.0 if start_seconds is None else float(start_seconds)
+            clip_end = source_duration if end_seconds is None else float(end_seconds)
+        except (TypeError, ValueError) as exc:
+            raise JobError("转谱区间的起点和终点必须是秒数。") from exc
+        if not (math.isfinite(clip_start) and math.isfinite(clip_end)):
+            raise JobError("转谱区间包含无效数值。")
+        if clip_start < -1e-6 or clip_end > source_duration + 0.05 or clip_end <= clip_start:
+            raise JobError("转谱区间超出音频范围或终点不在起点之后，请重新选择。")
+        clip_start = max(0.0, min(clip_start, source_duration))
+        clip_end = min(source_duration, clip_end)
+        clip_duration = clip_end - clip_start
+        if clip_duration < 1.0:
+            raise JobError("所选区间短于 1 秒，请扩大区间再试。")
+        if clip_duration > MAX_DURATION_SECONDS:
+            raise JobError(f"所选区间 {clip_duration:.1f} 秒，超过本机桥接当前 10 分钟上限。请缩短区间再试。")
+        selection_text = f"{clip_start:.3f}–{clip_end:.3f}s of {source_duration:.3f}s source"
+        with log_path.open("a", encoding="utf-8") as log:
+            log.write(f"selected interval: {selection_text}\n")
         display_title = (title or "").strip()[:80] or Path(src.name).stem[:80] or score_id
-        report("preprocess", 8, "预处理音频（44.1 kHz WAV）")
+        report("preprocess", 8, f"预处理所选区间 {clip_start:.1f}–{clip_end:.1f} 秒（44.1 kHz WAV）")
         t0 = time.monotonic()
         _run("预处理", _python_tool("preprocess.py") + [
-            "--id", score_id, "--start", "0", "--end", str(round(duration, 6)),
+            "--id", score_id, "--start", str(round(clip_start, 6)), "--end", str(round(clip_end, 6)),
             "--fade-ms", "10", "--title", display_title, "--artist", artist,
-            "--why", "full user-uploaded audio; resampled by the local Sonora bridge",
+            "--why", f"selected interval {selection_text}; resampled by the local Sonora bridge",
         ], log_path, env, cancel_event=cancel_event)
         stage_times["preprocess"] = round(time.monotonic() - t0, 2)
 
@@ -511,7 +532,7 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
             pedal_roll, pedal_stats = duration_variants.build_pedal_roll(raw_roll, perf)
         # The player assumes notes end at or before its duration.  A pedal tail
         # may be a few milliseconds past the container's duration.
-        audio_ms = int(round(duration * 1000))
+        audio_ms = int(round(clip_duration * 1000))
         max_end = max((int(n["offMs"]) for n in pedal_roll["notes"]), default=audio_ms)
         pedal_roll["durationMs"] = max(audio_ms, max_end)
         for name, data in (("60_roll_quantized_A.json", quantized_roll),
@@ -541,7 +562,7 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
         report("done", 100, "转谱完成")
         result = {
             "scoreId": score_id, "title": display_title, "artist": artist,
-            "durationSec": round(duration, 3), "noteCount": int(score["noteCount"]),
+            "durationSec": round(clip_duration, 3), "noteCount": int(score["noteCount"]),
             "measureCount": int(score["measureCount"]), "bpm": score["bpm"], "key": score["key"],
             "keySig": score.get("keySig", ""),
             "playerUrl": f"../dist/jobs/{out_html.name}",
@@ -549,6 +570,9 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
             "buildId": export_log.get("buildId"), "htmlBytes": out_html.stat().st_size,
             "midiBytes": out_midi.stat().st_size, "createdAt": datetime.now().isoformat(timespec="seconds"),
             "durationMode": "raw+pedal", "pedalExtensionStats": pedal_stats,
+            "clip": {"startSec": round(clip_start, 3), "endSec": round(clip_end, 3),
+                     "durationSec": round(clip_duration, 3),
+                     "sourceDurationSec": round(source_duration, 3)},
             "transcriptionMode": mode, "transcriptionEngine": engine_label,
             "stageSeconds": stage_times, "runtimeSeconds": round(time.monotonic() - started, 2),
             "log": str(log_path.relative_to(ROOT)).replace("\\", "/"),
@@ -634,7 +658,10 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
                 "sourceEnergyShare": guitar_stage.get("sourceEnergyShare") if guitar_stage is not None else None,
                 "crossStemFilter": guitar_stage.get("crossStemFilter") if guitar_stage is not None else None,
             },
-            "audioDurationSec": round(duration, 3),
+            "audioDurationSec": round(clip_duration, 3),
+            "clip": {"startSec": round(clip_start, 3), "endSec": round(clip_end, 3),
+                     "durationSec": round(clip_duration, 3),
+                     "sourceDurationSec": round(source_duration, 3)},
             "runtimeSeconds": result["runtimeSeconds"],
             "stageSeconds": dict(stage_times),
             "noteCount": int(score["noteCount"]),
