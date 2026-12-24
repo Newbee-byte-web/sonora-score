@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-24 晚 — v1.9.2：钢琴自动左右手判断、卷帘青/粉双色与单手练习（API 0.12.2，默认小更新）
+
+- **版本**：用户要求实现左右手判断与卷帘分色；按默认规则 `v1.9.1→v1.9.2 / API0.12.1→0.12.2`，health features新增`piano_hand_assignment`，无新模型/权重。
+- **算法**：`tools/assign_hands.py`（rule-dp-v192）对量化后音符按onset分组；组内按音高单调切分，低音可归左手、高音归右手；代价由C4软音区先验、同组手跨度（超八度/十度罚分）、手位移动连续性和长休止衰减组成，宽度24束搜索最小代价。输入为空返回0；保证每个钢琴note恰有L/R，确定性；吉他保持空手别。`build_score.py`为每个piano code行写L/R，写 `handAssignment{method,label,noteCount,leftCount,rightCount,leftPitchRange,rightPitchRange,note,parameters}`；quantize_map/roll/61 pedal roll/result/report沿同一eventId传递。规则明确是**自动建议手别，不是原演奏者真值**。
+- **MIDI**：`43_score_hands.mid`与`44_score_export.mid`存在手别时将R写MIDI通道1（0基0）、L写通道2（0基1）；无手别旧谱维持旧字节。音符/时长/PPQ/轨道数2不变。
+- **跟弹页**：模板新增青绿色左手`#43e0cb` / 粉红色右手`#ff7eaa`；`drawRoll`按手别选色（深色键用对应深色，活跃仍保留同色系亮色），键盘活跃键同步分色；模板HTML新增颜色图例与左右手计数。完整映射解锁双手/L/R；若合法只有一个手有音，只禁另一手；旧谱缺手别仍全部禁用单手并说明，不会按音高临时猜。图例/`handsNote`明确“规则估算、不是原演奏者真实手别”。单手过滤沿用已存在的handFilter链路（卷帘、键盘、调度、续播）。`app.js`转谱报告显示左右手统计。内置`web/assets/sample-sonora.html/.mid`已用新流水线重建（24音：左手9青/右手15粉），官方clean01旧产物未强改。
+- **验收**：新`web/hand_assignment_v192_test.py`23/23（内置示例UI+真实canvas fill颜色+单左手/右手后最新帧仅一色；真实3–8s新转谱结果手别完整、代码/MIDI通道、重新打开生成的跟弹页手别/图例/颜色/按钮均正确）；`tools/assign_hands_test.py`11/11（空、右旋律、左bass、宽和弦、旋律下行连续性、确定性、样本9/15）；旧practice84/84（缺失/合成/部分手别路径）、piano_v181 26/26、interval24/24、workbench78/78、MIDI导出旧clean01 29/29字节稳定。发布与便携/增量细节随后记录。
+
 ## 2026-12-24 — v1.9.1：钢琴转谱区间选择、Mutopia 公版曲库、轻量更新/安全下载助手（API 0.12.1，默认小更新）
 
 - **版本依据**：用户要求升级区间转谱、获取公版谱导入谱库，并解决 GitHub 下载慢/包大/解压久；按 2026-12-24 明确规则“未特殊说明默认小更新”，只升 **v1.9.0 → v1.9.1 / API 0.12.1**。health features增 `piano_transcription_interval`,`public_domain_score_library`。

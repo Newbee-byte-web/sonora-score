@@ -151,19 +151,26 @@ def build_score_midi(score: dict, duration_ms: dict[tuple[int, int], float] | No
     # Track 1: the piano notes from 60_score_code.
     track = mido.MidiTrack()
     midi.tracks.append(track)
+    has_hands = any(e.get("hand") in ("L", "R") for e in events)
     track.append(mido.MetaMessage(
         "track_name", time=0,
-        name="Piano (duration-refined performance lengths)" if duration_ms is not None
-        else "Piano (quantized score)"))
-    track.append(mido.Message("program_change", program=0, channel=0, time=0))
-    messages: list[tuple[int, int, str, int, int]] = []
+        name=("Piano (duration-refined performance lengths; right=channel1, left=channel2)" if has_hands
+              else "Piano (duration-refined performance lengths)") if duration_ms is not None
+        else ("Piano (quantized score; right=channel1, left=channel2)" if has_hands
+              else "Piano (quantized score)")))
+    channels = sorted({(1 if e.get("hand") == "L" else 0) for e in events}) if has_hands else [0]
+    for channel in channels or [0]:
+        track.append(mido.Message("program_change", program=0, channel=channel, time=0))
+    messages: list[tuple[int, int, str, int, int, int]] = []
     for e in events:
-        messages.append((e["on_tick"], 1, "note_on", e["pitch"], max(1, e["velocity"])))
-        messages.append((e["off_tick"], 0, "note_off", e["pitch"], 0))
-    messages.sort(key=lambda x: (x[0], x[1], x[3]))
+        channel = (1 if e.get("hand") == "L" else 0) if has_hands else 0
+        messages.append((e["on_tick"], 1, "note_on", e["pitch"], max(1, e["velocity"]), channel))
+        messages.append((e["off_tick"], 0, "note_off", e["pitch"], 0, channel))
+    messages.sort(key=lambda x: (x[0], x[1], x[3], x[5]))
     last = 0
-    for tick, _order, kind, pitch, velocity in messages:
-        track.append(mido.Message(kind, note=pitch, velocity=velocity, time=tick - last))
+    for tick, _order, kind, pitch, velocity, channel in messages:
+        track.append(mido.Message(kind, note=pitch, velocity=velocity, channel=channel,
+                                  time=tick - last))
         last = tick
     track.append(mido.MetaMessage("end_of_track", time=max(0, total_ticks - last)))
 

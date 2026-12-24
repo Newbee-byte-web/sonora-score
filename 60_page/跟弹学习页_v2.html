@@ -104,6 +104,15 @@ input[type=range] { width: 100%; accent-color: var(--accent); margin: 16px 0 8px
 .resume-hint:not(:empty)::before { content: "↳ "; color: var(--accent); }
 .hands-note { color: #8396b3; font-size: 12px; line-height: 1.65; margin: 3px 2px 0; }
 .hands-note strong { color: #f1d692; }
+.hand-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 10px; padding: 9px 12px; border: 1px solid rgba(123,159,205,.26); border-radius: 10px; background: rgba(10,21,38,.62); color: #c7d7ed; font-size: 12px; }
+.hand-legend[hidden] { display: none !important; }
+.hand-legend-title { color: #ffe4a8; font-size: 11px; font-weight: 700; letter-spacing: .08em; }
+.hand-legend-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.hand-legend-item b { font-variant-numeric: tabular-nums; color: #f5f8ff; }
+.hand-swatch { display: inline-block; width: 13px; height: 13px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.40); }
+.hand-swatch-L { background: #43e0cb; }
+.hand-swatch-R { background: #ff7eaa; }
+.hand-legend-note { margin-left: auto; color: #879bb8; font-size: 11px; line-height: 1.5; }
 .countdown-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; pointer-events: none; background: rgba(5,10,20,.58); backdrop-filter: blur(3px); }
 .countdown-overlay[hidden] { display: none !important; }
 .countdown-card { display: flex; flex-direction: column; align-items: center; min-width: 220px; padding: 23px 34px 21px; border: 1px solid rgba(91,226,198,.48); border-radius: 24px; background: radial-gradient(circle at 50% 30%, rgba(91,226,198,.18), transparent 65%), #111c2f; box-shadow: 0 30px 100px rgba(0,0,0,.55); text-align: center; }
@@ -243,6 +252,12 @@ body.guitar-instrument #keys { height: 154px; }
 
       <div id="rollView" class="viewpane" role="tabpanel" aria-label="卷帘视图">
         <div class="canvas-title"><span><b id="rollTitle">卷帘</b> · <span id="rollHint">12 秒窗口 · 方块向下落向琴键</span></span><span id="windowInfo"></span></div>
+        <div id="handLegend" class="hand-legend" aria-label="钢琴卷帘左右手颜色图例" hidden>
+          <span class="hand-legend-title">手别颜色</span>
+          <span class="hand-legend-item"><i class="hand-swatch hand-swatch-L" aria-hidden="true"></i>左手 <b id="leftHandLegendCount">0</b> 音</span>
+          <span class="hand-legend-item"><i class="hand-swatch hand-swatch-R" aria-hidden="true"></i>右手 <b id="rightHandLegendCount">0</b> 音</span>
+          <span class="hand-legend-note">自动判断的是建议手别；可在上方切换单手练习</span>
+        </div>
         <div id="guitarCue" class="guitar-cue" aria-live="polite" aria-atomic="true" hidden>
           <div class="guitar-cue-copy">
             <span class="guitar-cue-label">现在怎么弹 · 左手按哪里 / 右手拨哪根</span>
@@ -260,7 +275,7 @@ body.guitar-instrument #keys { height: 154px; }
       <div id="staffView" class="viewpane" role="tabpanel" aria-label="五线谱视图" hidden>
         <div class="canvas-title"><span><b id="staffTitle">五线谱</b></span><span class="now-wrap"><span id="staffNow" class="now-chip" hidden></span><span id="staffInfo">载入中…</span></span></div>
         <div id="staffHost" class="staff-host"></div>
-        <p class="subnote" id="staffNote">上下两条谱表只是按 MIDI≥60 分的显示栏，不代表左右手。</p>
+        <p class="subnote" id="staffNote">上下两条谱表只是按 MIDI≥60 分的高低音显示栏，不代表左右手；手别请看卷帘的青/粉颜色或上方左右手提示。</p>
       </div>
 
       <div id="jianpuView" class="viewpane" role="tabpanel" aria-label="简谱视图" hidden>
@@ -350,6 +365,17 @@ body.guitar-instrument #keys { height: 154px; }
       stringNumber: n.stringNumber, positionPosterior: n.positionPosterior, confidence: n.confidence };
   });
   notes.sort(function (a, b) { return (a.on - b.on) || (a.pitch - b.pitch) || (a.off - b.off); });
+  var HAND_COLORS = {
+    L: { label: '左手', swatch: '#43e0cb', active: '#86fff0', activeOutline: 'rgba(224,255,250,.96)', glow: 'rgba(67,224,203,.72)', white: 'rgba(53,218,199,', black: 'rgba(18,137,132,', outline: 'rgba(193,255,247,.48)' },
+    R: { label: '右手', swatch: '#ff7eaa', active: '#ffc0d4', activeOutline: 'rgba(255,236,243,.96)', glow: 'rgba(255,126,170,.70)', white: 'rgba(255,126,170,', black: 'rgba(180,63,108,', outline: 'rgba(255,220,233,.50)' }
+  };
+  function pianoHandPalette(n, active) {
+    var c = HAND_COLORS[n && n.hand];
+    if (!c) return null;
+    if (active) return { fill: c.active, outline: c.activeOutline, glow: c.glow, stroke: 1.5 };
+    var alpha = (0.58 + 0.36 * (n.vel / 127)).toFixed(2);
+    return { fill: (isBlack(n.pitch) ? c.black : c.white) + alpha + ')', outline: c.outline, glow: null, stroke: 1 };
+  }
   var DURATION = Math.max(0.1, data.durationMs / 1000);
   var WINDOW = 12;
   var PITCH_MIN = 21, PITCH_MAX = 108;
@@ -387,12 +413,13 @@ body.guitar-instrument #keys { height: 154px; }
   }
 
   var handCoverage = 0;
+  var handCounts = { L: 0, R: 0 };
   for (var hi = 0; hi < notes.length; hi++) {
-    if (notes[hi].hand === 'L' || notes[hi].hand === 'R') handCoverage++;
+    if (notes[hi].hand === 'L' || notes[hi].hand === 'R') { handCoverage++; handCounts[notes[hi].hand]++; }
   }
-  // Only a complete L/R map may unlock one-hand practice. A partial or
-  // guessed split would silently drop notes, so it stays fully disabled.
-  var hasHands = notes.length > 0 && handCoverage === notes.length;
+  // A complete piano map unlocks hand practice.  If a map legitimately
+  // contains only one hand, only that hand's button is usable.
+  var hasHands = !isGuitar && notes.length > 0 && handCoverage === notes.length;
   var handFilter = 'all';
   function applyHandFilter() {
     var btns = document.querySelectorAll('[data-hand]');
@@ -403,16 +430,31 @@ body.guitar-instrument #keys { height: 154px; }
   }
   $('handsGroup').hidden = isGuitar;
   Array.prototype.forEach.call(document.querySelectorAll('[data-hand]'), function (btn) {
-    if (btn.dataset.hand !== 'all') btn.disabled = !hasHands;
+    if (btn.dataset.hand !== 'all') btn.disabled = !hasHands || handCounts[btn.dataset.hand] === 0;
   });
   document.body.dataset.handCoverage = String(handCoverage);
   document.body.dataset.handData = hasHands ? 'full' : (handCoverage ? 'partial' : 'missing');
+  document.body.dataset.handLeft = String(handCounts.L);
+  document.body.dataset.handRight = String(handCounts.R);
+  document.body.dataset.handMethod = hasHands ? ((data.handAssignment && data.handAssignment.method) || 'supplied') : 'unknown';
+  document.body.dataset.handColors = hasHands ? 'teal-left,pink-right' : 'legacy';
+  if (!isGuitar) {
+    $('leftHandLegendCount').textContent = String(handCounts.L);
+    $('rightHandLegendCount').textContent = String(handCounts.R);
+    $('handLegend').hidden = !hasHands;
+    $('roll').setAttribute('aria-label', hasHands
+      ? '钢琴卷帘：音符从上向下落向琴键，横向为音高；青色是左手，粉色是右手，当前发声音有高亮'
+      : '钢琴卷帘：方块从上向下落向琴键，横向为音高');
+  }
   if (isGuitar) {
     $('handsNote').textContent = '吉他模式：看卷帘上方的“现在怎么弹”即可照着按弦、拨弦；0 是空弦不用按。弦/品是按标准调弦与可演奏性推断的推荐按法，不一定等同原演奏者指法。';
   } else if (hasHands) {
-    $('handsNote').textContent = '手别数据完整：可在双手 / 左手 / 右手间切换；单手模式过滤卷帘、键盘、声音与续播定位，五线谱 / 简谱保留完整参考。';
+    var handBreakdown = handCounts.L && handCounts.R
+      ? '左手 ' + handCounts.L + ' 音（青色） · 右手 ' + handCounts.R + ' 音（粉色）'
+      : (handCounts.L ? '全部 ' + handCounts.L + ' 音判为左手（青色），右手 0 音' : '全部 ' + handCounts.R + ' 音判为右手（粉色），左手 0 音');
+    $('handsNote').textContent = '手别判断已覆盖全部 ' + notes.length + ' 个钢琴音：' + handBreakdown + '。这是按音高、同时发声跨度与手位连续性给出的自动建议（' + document.body.dataset.handMethod + '），不是原演奏者的真实手别；单手模式会过滤卷帘、键盘、声音与续播定位，五线谱 / 简谱保留完整参考。';
   } else {
-    $('handsNote').textContent = '手别未知：本谱没有完整可信的左右手标注，左手 / 右手练习暂不可用。不会按音高猜测；当前为双手练习。';
+    $('handsNote').textContent = '手别未知：这份旧谱没有完整判断数据，不会按音高猜测；当前为双手练习。请重新转谱或打开新版示例，获得自动左右手建议。';
   }
   Array.prototype.forEach.call(document.querySelectorAll('[data-hand]'), function (btn) {
     btn.addEventListener('click', function () {
@@ -1091,15 +1133,24 @@ body.guitar-instrument #keys { height: 154px; }
       var xBlock = keyCenter(n.pitch, geom) - wBlock / 2;
       var hBlock = Math.max(3, bottom - top - 1.5);
       var active = n.on <= t && t < n.off;
-      var color;
-      if (active) color = '#ffe066';
-      else if (isBlack(n.pitch)) color = 'rgba(24,120,115,.95)';
-      else color = 'rgba(90,222,198,' + (0.55 + 0.40 * (n.vel / 127)).toFixed(2) + ')';
+      var handPalette = pianoHandPalette(n, active);
+      var color, outline, glow = null, outlineWidth = active ? 1.5 : 1;
+      if (handPalette) {
+        color = handPalette.fill; outline = handPalette.outline;
+        glow = handPalette.glow; outlineWidth = handPalette.stroke;
+      } else {
+        if (active) color = '#ffe066';
+        else if (isBlack(n.pitch)) color = 'rgba(24,120,115,.95)';
+        else color = 'rgba(90,222,198,' + (0.55 + 0.40 * (n.vel / 127)).toFixed(2) + ')';
+        outline = active ? 'rgba(255,255,255,.92)' :
+          (isBlack(n.pitch) ? 'rgba(151,242,226,.34)' : 'rgba(224,255,248,.44)');
+        if (active) glow = 'rgba(255,209,102,.68)';
+      }
       var radius = Math.min(8, wBlock * 0.48, Math.max(2.5, hBlock / 2));
       roundedBlockPath(ctx, xBlock, top + .75, wBlock, hBlock, radius);
       ctx.save();
-      if (active) {
-        ctx.shadowColor = 'rgba(255,209,102,.68)';
+      if (active && glow) {
+        ctx.shadowColor = glow;
         ctx.shadowBlur = 13;
       }
       ctx.fillStyle = color;
@@ -1108,9 +1159,8 @@ body.guitar-instrument #keys { height: 154px; }
       // A visible rounded outline keeps dark-key notes readable on the dark
       // lane background and highlights the active note with the same radius.
       roundedBlockPath(ctx, xBlock, top + .75, wBlock, hBlock, radius);
-      ctx.lineWidth = active ? 1.5 : 1;
-      ctx.strokeStyle = active ? 'rgba(255,255,255,.92)' :
-        (isBlack(n.pitch) ? 'rgba(151,242,226,.34)' : 'rgba(224,255,248,.44)');
+      ctx.lineWidth = outlineWidth;
+      ctx.strokeStyle = outline;
       ctx.stroke();
       if (active) {
         var shineH = Math.min(3.2, Math.max(1.6, hBlock * .2));
@@ -1136,6 +1186,7 @@ body.guitar-instrument #keys { height: 154px; }
     rollCanvas.dataset.pianoNoteShape = 'rounded-arc';
     rollCanvas.dataset.pianoNoteOutline = 'rounded-glow';
     rollCanvas.dataset.pianoGrid = 'half-second';
+    rollCanvas.dataset.handColors = hasHands ? 'teal-left,pink-right' : 'legacy';
   }
 
   function drawKeys(t) {
@@ -1151,12 +1202,13 @@ body.guitar-instrument #keys { height: 154px; }
     var active = {};
     for (var i = 0; i < notes.length; i++) {
       var n = notes[i];
-      if ((handFilter === 'all' || n.hand === handFilter) && n.on <= t && t < n.off) active[n.pitch] = true;
+      if ((handFilter === 'all' || n.hand === handFilter) && n.on <= t && t < n.off) active[n.pitch] = n.hand || '?';
     }
 
     for (var j = 0; j < WHITE_KEYS.length; j++) {
       var p = WHITE_KEYS[j], x = geom.x0 + j * geom.ww;
-      ctx.fillStyle = active[p] ? '#ffd166' : '#e7ecf4';
+      var activeHand = active[p], activeCol = HAND_COLORS[activeHand];
+      ctx.fillStyle = activeCol ? activeCol.active : (activeHand ? '#ffd166' : '#e7ecf4');
       ctx.fillRect(x, 0, geom.ww - 1, H);
       if (geom.ww >= 18 && p % 12 === 0) {
         ctx.fillStyle = '#5b6a82';
@@ -1172,7 +1224,7 @@ body.guitar-instrument #keys { height: 154px; }
       var idx = WHITE_KEY_INDEX[p - 1];
       if (idx < 0) continue;
       var bx = geom.x0 + (idx + 1) * geom.ww - geom.bw / 2;
-      ctx.fillStyle = active[p] ? '#ffb84d' : '#121826';
+      ctx.fillStyle = activeCol ? (activeHand === 'L' ? '#2bc8bd' : '#dd6f9b') : (activeHand ? '#ffb84d' : '#121826');
       ctx.fillRect(bx, 0, geom.bw, bh);
     }
 

@@ -11,7 +11,7 @@ Writes 曲目/<id>/43_score_hands.musicxml
 This is the P3 v1 staff view.  The quantized score is stored with
 music21 at exact tick/480 quarter lengths, then engraved by Verovio.
 For readability the two staves are split by pitch at MIDI 60 (C4): this is
-a DISPLAY split only, not a hand assignment (hand stays "").  No VexFlow
+a DISPLAY split only, not the independently estimated left/right hand assignment.  No VexFlow
 runtime is needed in the final page.
 """
 
@@ -342,7 +342,7 @@ def main() -> int:
         "pageCount": info["pages"],
         "pages": pages,
         "displaySplitPitch": split_info["displaySplitPitch"],
-        "displaySplitNote": "Display-only treble/bass split at MIDI 60 (C4); hand is still unknown (empty string).",
+        "displaySplitNote": "Display-only treble/bass split at MIDI 60 (C4); it is not the rule-based left/right hand estimate.",
         "notesOnTop": split_info["treble"],
         "notesOnBottom": split_info["bass"],
     }

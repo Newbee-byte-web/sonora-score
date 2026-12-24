@@ -10,9 +10,9 @@ Inputs:
   曲目/<id>/00_meta.json          title / artist
 Outputs:
   曲目/<id>/42_score_quantized.mid
-  曲目/<id>/43_score_hands.mid             (same notes; hand = "" for now)
+  曲目/<id>/43_score_hands.mid             (same notes; MIDI channels 1/2 = R/L)
   曲目/<id>/60_score_code.json             ticks at PPQ=480, not div=100
-  曲目/<id>/60_quantize_map.json            event_id -> original note mapping
+  曲目/<id>/60_quantize_map.json            event_id -> original note mapping (incl. hand)
 
 v1 quantizer: snap onsets and offsets to 1/32 note (60 ticks), minimum duration
 one 32nd note. It does NOT recognize triplets/graces yet.
@@ -28,6 +28,8 @@ import math
 from pathlib import Path
 
 import mido
+
+from assign_hands import apply_hands
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,7 +56,8 @@ def snap(x: float, step: int) -> int:
 
 
 def _write_midi(path: Path, events: list[dict], bpm: float,
-                time_sig: list[int], key_sig: str | None) -> None:
+                time_sig: list[int], key_sig: str | None,
+                *, use_hand_channels: bool = False) -> None:
     midi = mido.MidiFile(ticks_per_beat=PPQ, type=1)
     track = mido.MidiTrack()
     midi.tracks.append(track)
@@ -66,19 +69,27 @@ def _write_midi(path: Path, events: list[dict], bpm: float,
             track.append(mido.MetaMessage("key_signature", key=key_sig, time=0))
         except Exception as exc:
             print(f"  [warn] could not add key_signature {key_sig!r}: {exc}")
-    track.append(mido.MetaMessage("track_name", name="P3 quantized score (hand unknown)", time=0))
-    track.append(mido.Message("program_change", program=0, channel=0, time=0))
+    has_hands = use_hand_channels and any(e.get("hand") in ("L", "R") for e in events)
+    track.append(mido.MetaMessage(
+        "track_name", time=0,
+        name=("P3 quantized score (right=channel1, left=channel2)" if has_hands
+              else "P3 quantized score (hand unknown)")))
+    channels = sorted({(1 if e.get("hand") == "L" else 0) if has_hands else 0 for e in events}) or [0]
+    for channel in channels:
+        track.append(mido.Message("program_change", program=0, channel=channel, time=0))
 
     # delta-time events, note-off before note-on at the same tick
-    msg_list: list[tuple[int, int, str, int, int]] = []
+    msg_list: list[tuple[int, int, str, int, int, int]] = []
     for e in events:
-        msg_list.append((e["on_tick"], 1, "note_on", e["pitch"], e["velocity"]))
-        msg_list.append((e["off_tick"], 0, "note_off", e["pitch"], 0))
-    msg_list.sort(key=lambda x: (x[0], x[1], x[3]))
+        channel = (1 if e.get("hand") == "L" else 0) if has_hands else 0
+        msg_list.append((e["on_tick"], 1, "note_on", e["pitch"], e["velocity"], channel))
+        msg_list.append((e["off_tick"], 0, "note_off", e["pitch"], 0, channel))
+    msg_list.sort(key=lambda x: (x[0], x[1], x[3], x[5]))
     last = 0
-    for tick, _ord, kind, pitch, velocity in msg_list:
+    for tick, _ord, kind, pitch, velocity, channel in msg_list:
         delta = max(0, tick - last)
-        track.append(mido.Message(kind, note=int(pitch), velocity=int(velocity or 0), time=delta))
+        track.append(mido.Message(kind, note=int(pitch), velocity=int(velocity or 0),
+                                  channel=int(channel), time=delta))
         last = tick
     track.append(mido.MetaMessage("end_of_track", time=0))
     midi.save(str(path))
@@ -220,6 +231,10 @@ def main() -> int:
     if overlap:
         raise SystemExit(f"quantisation created {overlap} same-pitch overlaps; do not write silently")
 
+    hand_info = None
+    if not guitar_mode:
+        hand_info = apply_hands(rows)
+
     # 60_score_code.json -- code items are [dt_ticks, midi, dur_ticks, vel, hand].
     code: list[list] = []
     last_on = 0
@@ -237,11 +252,9 @@ def main() -> int:
         pass
 
     midi_paths = [folder / "42_score_quantized.mid", folder / "43_score_hands.mid"]
-    for p in midi_paths:
-        _write_midi(p, rows, structure["bpm"], ts, key_sig)
-    # both files are identical at this stage because hand stays "" (unknown)
-    if midi_paths[0].read_bytes() != midi_paths[1].read_bytes():
-        raise SystemExit("42 and 43 MIDI differ unexpectedly")
+    _write_midi(midi_paths[0], rows, structure["bpm"], ts, key_sig)
+    _write_midi(midi_paths[1], rows, structure["bpm"], ts, key_sig,
+                use_hand_channels=not guitar_mode)
 
     score_code = {
         "schemaVersion": "2.1",
@@ -274,7 +287,9 @@ def main() -> int:
             "method": "snap to beat-relative 32nd grid; no triplets or grace handling in v1",
             "overflowNotes": 0,
         },
-        "handNote": "hand is unknown in P3 v1; empty string. No midi>=split hard assignment.",
+        "handNote": ("v1.9.2 rule-DP estimate: every piano note has L or R from pitch register, "
+                     "chord span and hand-movement continuity; not original-hand ground truth."
+                     if not guitar_mode else "hand is unknown in P3 v1."),
         "source": "20_perf_primary.json + 41_structure.json",
     }
     if guitar_mode:
@@ -294,6 +309,7 @@ def main() -> int:
             "guitar mode stores plucked string/fret positions, not left/right-hand labels; "
             "hand stays empty because this is not a piano-hand split.")
     else:
+        score_code["handAssignment"] = hand_info
         score_code["durationRefinement"] = {
             "version": "piano-duration-relative-v181",
             "method": "quantise duration from snapped onset; do not snap note-off independently",

@@ -50,7 +50,7 @@ JOBS_DIR = ROOT / "logs" / "web" / "jobs"
 UPLOAD_DIR = ROOT / "logs" / "web" / "uploads"
 DB_PATH = ROOT / "logs" / "web" / "sonora.sqlite3"
 SERVICE_NAME = "sonora-local-bridge"
-SERVICE_VERSION = "0.12.1"
+SERVICE_VERSION = "0.12.2"
 MODEL_ID = "transkun-2+beat-this"
 MAX_UPLOAD_BYTES = 320 * 1024 * 1024
 MAX_AUDIO_SECONDS = transcribe_job.MAX_DURATION_SECONDS
@@ -361,7 +361,7 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
     repair_manager = engine_repair.EngineRepairManager()
 
     class Handler(BaseHTTPRequestHandler):
-        server_version = "SonoraApp/0.12.1"
+        server_version = "SonoraApp/0.12.2"
         protocol_version = "HTTP/1.1"
 
         def log_message(self, fmt, *args):
@@ -591,6 +591,7 @@ def make_handler(manager: JobManager, token: str, auth: AuthService, static_root
                                  "piano_long_audio_10min", "piano_duration_refinement",
                                  "piano_roll_rounded_visuals",
                                  "piano_transcription_interval", "public_domain_score_library",
+                                 "piano_hand_assignment",
                                  "environment_checkup", "engine_repair",
                                  *(["offline_piano_portable", "no_setup_or_weight_download"]
                                    if portable_piano_only() else [])],

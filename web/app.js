@@ -744,6 +744,7 @@
     const audio = report.inputAudio && typeof report.inputAudio === 'object' ? report.inputAudio : {};
     const sixStem = guitarMode && Number.isFinite(Number(audio.guitarEnergyShare));
     const rhythm = report.rhythm && typeof report.rhythm === 'object' ? report.rhythm : {};
+    const handInfo = report.handAssignment && typeof report.handAssignment === 'object' ? report.handAssignment : null;
     const warnings = Array.isArray(rhythm.warnings) ? rhythm.warnings.filter(w => w && w.title) : [];
     const limitations = Array.isArray(report.limitations) ? report.limitations.filter(Boolean) : [];
     const drumUsed = audio.guitarFocusUsed === true || audio.drumSeparationUsed === true;
@@ -784,6 +785,7 @@
     actions.push(`<button class="btn ghost" type="button" data-action="close-modal">关闭</button>`);
     openModal(`<div class="modal-head report-head"><div><span class="eyebrow">TRANSCRIPTION REPORT</span><h2 data-modal-autofocus tabindex="-1">转谱报告</h2><p class="report-project-title">${esc(project.title)}</p></div></div>
       <div class="report-summary"><span class="tag ${guitarMode ? 'good' : general ? 'report-tag-experimental' : 'good'}">${guitarMode ? '吉他六线谱 · 弦品对应' : general ? '通用转谱 · 实验模式' : '钢琴独奏'}</span><span class="tag">${esc(report.modeLabel || (guitarMode ? '吉他六线谱' : general ? '多乐器 / 混合音乐（实验）' : '钢琴独奏'))}</span></div>
+      ${!guitarMode && handInfo ? `<div class="report-banner"><strong>左右手建议：左手 ${esc(String(handInfo.leftCount || 0))} 音 · 右手 ${esc(String(handInfo.rightCount || 0))} 音。</strong> 这是按音高、同时发声跨度与手位连续性给出的规则估计，不是原演奏者真实手别；跟弹页卷帘的青色为左手、粉色为右手，并可切换单手练习。</div>` : ''}
       <div class="report-banner ${general && !guitarMode ? 'is-experimental' : ''}"><strong>${guitarMode ? '吉他六线谱初稿：音高、节奏与弦/品均为本地模型推断，请对照原音频。' : general ? '实验模式：输出的是钢琴缩谱初稿，不包含鼓谱。' : '钢琴独奏自动初稿。'}</strong>${limitations.length ? `<ul class="report-limits">${limitations.map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : ''}</div>
       <section class="report-rhythm ${rhythmClass}">
         <div class="report-rhythm-head"><div><span class="eyebrow">RHYTHM CHECK</span><h3>节奏与拍号</h3></div><span class="report-rhythm-state">${esc(rhythmTitle)}</span></div>

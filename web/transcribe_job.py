@@ -297,6 +297,8 @@ def _build_quantized_roll(score: dict, structure: dict, meta: dict, perf: dict) 
         "noteCount": len(notes), "notes": notes,
         "eventIds": [n["eventId"] for n in notes],
     }
+    if score.get("transcriptionMode") != "guitar" and score.get("handAssignment"):
+        roll["handAssignment"] = score["handAssignment"]
     if score.get("transcriptionMode") == "guitar":
         roll["transcriptionMode"] = "guitar"
         roll["guitar"] = {k: v for k, v in guitar_meta.items() if k != "positions"}
@@ -570,6 +572,7 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
             "buildId": export_log.get("buildId"), "htmlBytes": out_html.stat().st_size,
             "midiBytes": out_midi.stat().st_size, "createdAt": datetime.now().isoformat(timespec="seconds"),
             "durationMode": "raw+pedal", "pedalExtensionStats": pedal_stats,
+            "handAssignment": score.get("handAssignment"),
             "clip": {"startSec": round(clip_start, 3), "endSec": round(clip_end, 3),
                      "durationSec": round(clip_duration, 3),
                      "sourceDurationSec": round(source_duration, 3)},
@@ -668,6 +671,7 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
             "measureCount": int(score["measureCount"]),
             "bpm": score["bpm"], "key": score["key"], "keySig": score.get("keySig", ""),
             "rhythm": build_rhythm_report(structure),
+            "handAssignment": result.get("handAssignment"),
             "limitations": report_limitations,
         }
         (folder / "job_result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

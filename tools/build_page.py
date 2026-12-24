@@ -82,6 +82,11 @@ def main() -> int:
                 raise SystemExit("guitar roll string/fret disagrees with the quantised score")
             if int(item["pitch"]) != tuning[s] + f:
                 raise SystemExit("guitar string/fret does not sound the stored pitch")
+    if not guitar_mode:
+        hand_counts = {"L": sum(1 for n in roll["notes"] if n.get("hand") == "L"),
+                       "R": sum(1 for n in roll["notes"] if n.get("hand") == "R")}
+        if roll.get("handAssignment") and sum(hand_counts.values()) != len(roll["notes"]):
+            raise SystemExit("piano handAssignment is present but not every roll note has a hand")
     placeholders = ("__SONG_JSON__", "__SCORE_JSON__", "__STAFF_PAGES_JSON__",
                     "__SCORE_SHA256__", "__BUILD_ID__", "__PIANO_SAMPLES_JSON__",
                     "__MIDI_BASE64__", "__MIDI_FILENAME__")
@@ -168,6 +173,10 @@ def main() -> int:
         "scoreDiv": score["div"],
         "transcriptionMode": "guitar" if guitar_mode else "piano",
         "guitarPositionCount": len(score.get("guitar", {}).get("positions", [])) if guitar_mode else 0,
+        "handAssignment": roll.get("handAssignment") if not guitar_mode else None,
+        "handLeftCount": sum(1 for n in roll["notes"] if n.get("hand") == "L") if not guitar_mode else 0,
+        "handRightCount": sum(1 for n in roll["notes"] if n.get("hand") == "R") if not guitar_mode else 0,
+        "handColorPalette": {"left": "#43e0cb", "right": "#ff7eaa"} if not guitar_mode else None,
         "guitarStaffClef": staff.get("clef") if guitar_mode else None,
         "scoreDurationMs": score["durationMs"],
         "scoreSha256": score_sha256,
