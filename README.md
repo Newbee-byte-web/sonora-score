@@ -10,7 +10,7 @@ Sonora 是一个在本机运行的深色音乐转谱工作台：注册账号、�
 - **公版曲谱已导入谱库**：从 Mutopia Project 下载3首明确标记 **Public Domain** 的钢琴小步舞曲：J. S. Bach BWV Anh. 118（降B）、120（A小调）、121（C小调）。本地 `web/assets/public-scores` 保存原PDF/原始MIDI/LilyPond源/`SOURCES.json`（来源URL、许可、SHA256）。钢琴谱库/工作台里会出现“公版曲谱 · Mutopia”，可打开本地原谱PDF、下载原始MIDI、访问来源授权页；不计入“我的生成谱”。它们是公版原谱与MIDI，不是自动转谱页。
 - **已解压 v1.9.0 便携版的人**：**只下载 `Sonora-Piano-v1.9.0-to-v1.9.1-update.zip`（小）**，把更新ZIP全部解压到原来的 Sonora-Piano 文件夹并允许合并（与 `Sonora.exe` 同层），先关闭正在运行的黑色启动窗口，再双击根目录 `应用此更新.cmd`。它会校验旧文件哈希、备份、替换并复核SHA256；不联网、不要管理员/Python，不重下/解压1GB runtime。成功后再双击 `Sonora.exe`。
 - **第一次安装/换电脑的人**：下载完整 **`Sonora-Piano-v1.9.1.zip`**，完整解压后双击 `Sonora.exe`（和v1.9.0一样无需Python/安装器/补下载）。
-- **GitHub 慢**：Release另附校验下载助手（如 `Sonora-下载助手-v1.9.1.zip`）：双击后固定HTTPS来源按顺序尝试，可用断点续传/重试；只GET公开文件，不读取账号/浏览器数据，也不执行下载文件。**每个来源最终必须匹配内置SHA256和字节数**，不一致会删除并换来源，绝不把坏文件当成功。第三方备用通道可能较慢/不可用，官方GitHub始终在列表；也可用U盘/网盘复制同一ZIP并核对SHA。
+- **GitHub 慢**：Release另附校验下载助手（Release附件名为 `Sonora-Download-Helper-v1.9.1.zip`，解压后双击里面的 `下载Sonora.cmd`）：双击后固定HTTPS来源按顺序尝试，可用断点续传/重试；只GET公开文件，不读取账号/浏览器数据，也不执行下载文件。**每个来源最终必须匹配内置SHA256和字节数**，不一致会删除并换来源，绝不把坏文件当成功。第三方备用通道可能较慢/不可用，官方GitHub始终在列表；也可用U盘/网盘复制同一ZIP并核对SHA。
 - 包内还有 `开始使用.txt`、`更新说明_v1.9.1.txt`、验证记录 `logs/web/UPDATE_V191_VALIDATION.md`。本轮依据默认小更新规则为 **v1.9.1 / API 0.12.1**。
 
 ## 上一版：离线钢琴便携版 v1.9.0（下载→解压→双击就用）

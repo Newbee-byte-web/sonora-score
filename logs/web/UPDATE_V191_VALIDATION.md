@@ -42,7 +42,7 @@
 
 ### C. 安全下载助手
 
-- Release新增 `Sonora-下载助手-v1.9.1.zip`（内含`下载Sonora.cmd`+`Sonora-下载助手.ps1`，WindowsPowerShell5）。可下完整包或小更新；用系统自带`curl.exe --continue-at -`断点续传/重试，依次尝试固定HTTPS的GitHub官方和两个公共只读镜像。**不登录、不带cookies、不读账号/浏览器数据、不执行下载ZIP**，仅GET公开Release文件。
+- Release新增 `Sonora-Download-Helper-v1.9.1.zip`（GitHub附件名用ASCII；压缩包内含`下载Sonora.cmd`+`Sonora-下载助手.ps1`，WindowsPowerShell5）。可下完整包或小更新；用系统自带`curl.exe --continue-at -`断点续传/重试，依次尝试固定HTTPS的GitHub官方和两个公共只读镜像。**不登录、不带cookies、不读账号/浏览器数据、不执行下载ZIP**，仅GET公开Release文件。
 - **安全保证是下载后强制字节数+SHA256校验**：哈希/大小固定写死助手；官方或镜像都相同规则，不匹配就删除（若完整大小但错hash）或保留分片换来源续传，绝不将坏文件改名为成功；已有同名文件校验不符不覆盖；已存在正确文件直接验证返回。镜像慢/不可用则继续；全失败exit1并提示U盘/网盘同文件/相同SHA。
 - 助手会用最终full/update真实SHA256与字节数填充；实测见`logs/web/v191_download_helper_test.log`。从固定HTTPS来源把完整文件/修订ZIP下到独立临时路径，结果hash与本地发布一致；恶意/损坏校验路径逻辑在报告中说明（下载后校验，不执行）。
 
@@ -56,3 +56,14 @@
 - 公版曲目是原谱PDF+原始MIDI，不是自动转谱练习页；本版对3首曲子的“导入”是只读内置库卡，不写用户库、不改其原文件。音乐历史归属按Mutopia元数据注明，不作真伪定论。
 - 下载助手/镜像不能保证用户网络速度；它提供断点续传、重试、备用通道和失败安全校验。第三方镜像仅为公开文件只读通道，可能不可用；如全部慢/失败，建议网盘/U盘复制并核对SHA。未发现/使用绕过GitHub安全性的系统设置或来路不明工具。
 - 区间转谱只减少送入模型的音频，不修正源录音质量；任意混音/噪声准确率仍有限。10分钟上限由源完整长度变成所选区间，原文件仍受上传320MiB上限及浏览器解码能力约束。
+
+## 6. 最终发布与真实下载复核
+
+- 本地源码提交 **`a91290a7d566fb50270662cf3d24a03d3257974a`**，tree **`daa751ecc07ae5e422e4c1afa40f424ba7c4612d`**，parent`7e3384e…`；远程 main **`1782d785fb54551240b86d1c191e1d913113122a`**，annotated tag v1.9.1对象 **`7d3580e8971b76729a08c862b59bd9753602352a`**→1782…。
+- Release **495781670** `https://github.com/Newbee-byte-web/sonora-score/releases/tag/v1.9.1`，非草稿/预发布，四个资产（GitHub digest均与本地一致）：
+  - **新用户完整包** asset **933090407** `Sonora-Piano-v1.9.1.zip`：**411,499,245 B / 28,136条**，SHA256 `ee54a6bb137dda65a8d640618a1c97691286be7833fd6905e53273092f4c333e`；`testzip()==None`，内置便携marker、新区间UI/公版资源/验证报告均在。ZIP压缩约6分钟（本机磁盘慢），runtime/权重同v1.9.0，压缩包约392MiB。
+  - **v1.9.0用户小更新** asset **933089645** `Sonora-Piano-v1.9.0-to-v1.9.1-update.zip`：**433,796 B**，SHA256 `693ab3dd24450dfcf1f38827d280a71ac172beb6b18e95c3997cbde3c47cd2ef`；含30文件manifest/payload+更新器+验证报告，CRC通过；相对完整包小约950倍。
+  - **下载助手** asset **933089580** `Sonora-Download-Helper-v1.9.1.zip`：**3,418 B**，SHA256 `49bc4f914f6dbba5dc12ff2ddb57d5992c4a3fb5145c39d837260b40ffcccbed`；内含`下载Sonora.cmd`,`Sonora-下载助手.ps1`。GitHub对初始上传的非ASCII资产名自动替换为`Sonora-.-v1.9.1.zip`，已PATCH为稳定ASCII名称并同步Release说明；内部脚本/压缩包功能不受影响。
+  - 完整源码 asset **933089769** `sonora-score-v1.9.1.zip`：**8,034,389 B / 236条**，SHA256 `fac801b76dd8343d888cedcd13e9e7fa564a531b6ed7d894aa9c1387d2fb9c95`，由commita912归档构建，保留吉他源码。
+- **下载助手真实运行**：用最终helper `-Mode update -Destination logs/web/helper_test_download/Sonora-update-v1.9.1.zip -Yes` 经Windows PowerShell5运行；官方GitHub成功，输出“字节数与SHA256均已通过校验”，exit0；实际落盘433,796B/SHA `693ab3…cd2ef`与本地发布一致。日志`logs/web/v191_download_helper_test.log`。先前对两个镜像做过HTTPS Range 206/8MiB读取实测，可取得同文件；镜像可用性/速度会波动，不保证。助手校验失败/断点续传路径为同一强制哈希逻辑；不会执行ZIP。
+- **上传完整性**：本次四资产直接使用curl流式POST全部GitHub digest与本地一致；未出现v1.9.0初次上传损坏。

@@ -10,6 +10,8 @@
 - **下载/更新**：新增极小增量更新包 `Sonora-Piano-v1.9.0-to-v1.9.1-update.zip`，只带本版变化文件；`应用此更新.cmd`→`ApplySonoraUpdate.ps1` 检查v1.9.0旧文件哈希/服务未运行，备份后按manifest替换并校验SHA256，失败回滚，不需要管理员/Python/网络。新用户仍用完整 `Sonora-Piano-v1.9.1.zip`（runtime未变，重新压包）。`Sonora下载助手`只从固定HTTPS地址下载公开Release，不读取账号凭据，支持 `curl.exe --continue-at -` 断点续传/重试与备用通道，**任何来源下载后必须匹配内置SHA256+字节数**，不匹配即删除并失败；助手不会执行下载文件。
 - **验收**：`web/piano_interval_v191_test.py` **24/24**（完整源码模式真实5秒区间：UI滑块→3–8s→Transkun→BeatThis→五线谱/MIDI/页面→谱库区间标签；公版PDF/MIDI/许可三卡 reload 不重复；本地请求/零JS错误）；旧版本回归和便携/补丁验证、发布哈希见 `logs/web/UPDATE_V191_VALIDATION.md` 与验证 JSON。
 
+- **最终公开发布**：本地commit`a91290a7…`tree`daa751ec…`，remote main **`1782d785fb54551240b86d1c191e1d913113122a`**、tag对象`7d3580e8…`；Release **495781670** latest：完整便携 `Sonora-Piano-v1.9.1.zip` asset933090407，411,499,245B/28,136条/SHA256 `ee54a6bb137dda65a8d640618a1c97691286be7833fd6905e53273092f4c333e`；小更新 asset933089645，433,796B/SHA `693ab3dd…cd2ef`（比完整包小约950倍，真实在全新解压v1.9.0上应用exit0、30文件校验、重复运行幂等，更新后便携22/22）；下载助手 asset933089580 `Sonora-Download-Helper-v1.9.1.zip`3418B（助手从发布源真实下载update、SHA校验exit0）；源码 asset933089769 8,034,389B/SHA `fac801b7…2fb9c95`。最终源码回归/interval24/24，报告`logs/web/UPDATE_V191_VALIDATION.md`。局限：未商业签名、未第二台实机、公版是原谱PDF/MIDI不是自动转谱页、镜像不保证速度。
+
 ## 2026-12-23 — v1.9.0：离线钢琴便携版，下载完解压双击即用（API 0.12.0）
 
 - **用户选择的小白交付**：用户反馈换电脑下载难、启动难、启动后仍显示缺组件需补下载；给出5条路线后选择“离线便携钢琴优先版”。按版本规则，用户描述的交付形态大升级：**v1.8.1 → v1.9.0 / API 0.12.0**（`SonoraApp/0.12.0`）。
