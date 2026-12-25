@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-25 — v1.9.4：钢琴三连音/装饰音量化升级（API 0.12.4，默认小更新）
+
+- **版本/范围**：用户“继续三连音/装饰音量子化升级”；按默认小更新`v1.9.3→v1.9.4/API0.12.3→0.12.4`，health features新增`piano_triplet_grace_quantization`；无新模型/权重，吉他路径不动。
+- **三连音**：`tools/quantize_piano.py`保留旧60tick二进制1/32；逐拍计算原始起音到60/80tick网格的RMSE（允许≤±24tick共通相位漂移仅作证据，写入用canonical网格；距拍边界早≤30tick归下一拍），满足至少3个distinct三连音位置且t<.70b、改善≥6tick才切80tick十六分三连音网格；刻意不做全曲整体升级（普通四分/八分正好也是80倍数会被误标）。80tick网格覆盖八分三连音(160tick)及十六分三连音(80tick)，边界/时值/拍内rest由后续MusicXML自动写tuplets。无三连音证据仍保留旧行为，不凭pitch。记录`quantization{version:'piano-adaptive-triplet-grace-v194',tripletDetection{scope,evidence,selectedBeats},tripletBeatCount,tripletOnsetCount,tripletGridNoteCount,...}`及qmap每行`gridKind/gridStepTicks`；tripletOnsetCount只计非60二进制网格能表达的onset（不把同时拍点的普通bass算三连音），gridNoteCount另报。
+- **时值**：非grace的音符在所选拍网格上由raw duration取最近正整数步（binary≥60/三连音≥80），不改onset；`durationRefinement`记录与旧binary独立snap before比较；qmap错误统计排除ornament slot；受控夹具时长平均误差13.913→0.0 tick。
+- **装饰音候选**：检测器条件（rawduration>0且≤106tick、远端主音onset在174tick内、主音时长≥max(2.2×候选时长,216tick)、音高差≤7半音、候选release与主音onset间隔≤86tick）保守标`ornament{kind:'grace',principalEventId,principalSourceIndex,playbackSlotTicks}`；按principal分组，为单/连续grace分配≤40tick短演奏槽（roll/MIDI顺序保留），不声称原谱记号真值。`build_staff`按eventId给这些行`GraceDuration()`→真实MusicXML`<grace slash="yes"/>`；三连音由music21自动写`time-modification`/tuplet标记；`build_page`/transcribe roll/raw/pedal沿eventId复制ornament；result/report/export log带quantization摘要；app.js转谱报告在计数>0时显示三连音/装饰音候选说明。
+- **兼容**：`check_staff.py`合并分数起止加精确浮点再round并接受grace零时值（仍核对每音），`check_score.py`通过；`apply_edits.load_events`保留ornament，validate接受60/80tick和grace槽；旧无手/旧谱未重写。未支持：32分三连音(40tick)、五/六连音/复合连音；trill/mordent/turn展开及真正手稿装饰音识别尚未做，快速普通短音可能被标候选；需原音/原谱人工判断。
+- **验收**：unit **19/19**、受控集成 **14/14**（24音→code24行5列；on ticks0/160/320/480/560/640/720/800/880；exports44 MIDI保留；MusicXML grace1+actual-notes3；SVG page；page嵌入；check_staff/check_score都过）、browser **6/6**（roll/staff无JS错截图、full hand map仍解锁）、piano_v181 **26/26**、真实源右手颜色/手别+新quant摘要回归待发布验证补记。原3首公版合成基准用v1.9.4重算：original onset/offset/hand/beat等不变；triplet候选0，grace候选118=7/120=4/121=0；all-event notation onsetF1 .9951→.9808，paired measured-only .9942；原因真实装饰候选被写成无时值grace，不能拿全事件onset当回归下降；benchmark v193旧报告留存，新`logs/web/piano_benchmark_v194.json/.md`。实音频三连音识别提升未建立（基准没有此类）；本轮证明受控记谱结构不丢音/时长。发布和报告`logs/web/QUANTIZATION_V194_REPORT.md`随后补全。
 ## 2026-12-25 — v1.9.3：钢琴基准数据与关键指标（API 0.12.3，默认小更新）
 
 - **范围/版本**：用户选定先做基准数据 + 关键指标；按默认小更新`v1.9.2→v1.9.3 / API0.12.2→0.12.3`，health新增`piano_benchmark_suite`；**不改模型/权重/界面流程**。

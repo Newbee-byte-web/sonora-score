@@ -1,0 +1,48 @@
+Sonora 离线钢琴便携版 v1.9.4 — 三连音/装饰音量化升级
+==================================================
+本版：v1.9.4 / API 0.12.4（2026-12-25，默认小更新）
+
+一、本版新增（不改模型/权重/界面框架）
+1. 三连音：新增自适应80tick十六分三连音网格（旧60tick二进制保留）。
+   逐拍根据起音残差判断；至少3个三连音位置且明显更优才切。
+   覆盖八分三连音(160tick)与十六分三连音(80tick)，写真实MusicXML
+   tuplet bracket/number。无证据仍用原1/32网格，不会整曲误标。
+2. 短倚音/装饰性引子候选：短时值、紧邻更长近主音者标grace，
+   写真正MusicXML <grace/>、卷帘/MIDI保留短前置槽。它是节奏/装饰音
+   建议，不是原谱记号真值；三连音末尾短音不会被误当grace。
+3. 三连音长bass仍二进制时长，短连音尾音封到下一邻近onset，避免
+   Transkun拖尾产生怪异12:7连音或叠影。封尾可能让raw时长误差略大，
+   是谱面可读性取舍。
+4. roll/MIDI/页面/result/report带tripletOnsetCount/graceCount等摘要；
+   转谱报告有计数提示。旧生成谱不自动重写。
+
+二、验证摘要
+- 受控24音夹具：19/19单测+14/14集成；3组三连音、12个非二进制
+  onset、1grace；Midi保留0/160/320tick；MusicXML真实grace/tuplets；
+  check_score、check_staff、apply_edits验证均过。
+- 真实模型4s合成探针（本地Salamander根音）：Transkun找回24音；新量化
+  识别3组三连音/12个非二进制onset/1grace；异常12连音消失。
+- 旧基准复评：BWV121源真有2处三连音被找到，三连音onset MAE
+  16.376→7.521ms；118/120无误检三连音，有7/4个grace候选。全事件
+  notation onset会因grace改记谱而下降，paired measured-only基本持平；
+  无新模型、无真人录音总体准确率承诺。
+- 完整报告：logs\web\QUANTIZATION_V194_REPORT.md。
+- 限制：不支持32分三连音、五/六连音、跨两拍连音；grace为时间/音高
+  候选，不识别具体装饰音名称，可能把实际短装饰音当grace；未做真人多样性
+  基准与第二台实体机人工验收。
+
+三、已解压 v1.9.3 的便携版（优先小更新）
+1. 先关闭 Sonora 黑色启动窗口。
+2. 下载 Sonora-Piano-v1.9.3-to-v1.9.4-update.zip，全部解压合并到原
+   Sonora-Piano 文件夹（与 Sonora.exe、runtime 同层）。
+3. 双击根目录“应用此更新.cmd”。它核验旧/新SHA256、备份到
+   logs\web\update_backup_v1.9.4_日期时间、替换并复核；不联网、
+   不需管理员/Python。成功后重开Sonora.exe。
+4. 重复运行会识别“已更新”。还在v1.9.2及更早：先按上一版升v1.9.3，
+   或下载v1.9.4完整包。
+
+四、新用户/换电脑
+下载完整 Sonora-Piano-v1.9.4.zip，解压后双击 Sonora.exe。
+仍自带Python/钢琴依赖/权重，无需安装/补下载，仅支持钢琴。
+下载慢可用Release的Sonora-Download-Helper-v1.9.4.zip
+（断点续传/备用HTTPS镜像/强制SHA256校验；失败不冒充成功）。

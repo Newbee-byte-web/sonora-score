@@ -67,6 +67,8 @@ def build_raw_roll(base_roll: dict, perf: dict, qmap: dict) -> dict:
             "eventId": e["eventId"],
             "sourceIndex": src,
         }
+        if isinstance(e.get("ornament"), dict) and e["ornament"].get("kind"):
+            item["ornament"] = dict(e["ornament"])
         if isinstance(e.get("string"), int) and isinstance(e.get("fret"), int):
             item.update({
                 "string": int(e["string"]), "fret": int(e["fret"]),

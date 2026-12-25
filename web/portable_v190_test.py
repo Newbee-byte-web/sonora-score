@@ -37,7 +37,7 @@ def check(condition: bool, label: str) -> None:
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     health = requests.get(BRIDGE + "/api/v1/health", timeout=10).json()
-    check(health.get("version") == "0.12.3", "portable health is API0.12.3 / v1.9.3")
+    check(health.get("version") == "0.12.4", "portable health is API0.12.4 / v1.9.4")
     check({"offline_piano_portable", "no_setup_or_weight_download"}.issubset(health.get("features", [])),
           "portable profile is explicit")
     modes = health.get("transcriptionModes", [])

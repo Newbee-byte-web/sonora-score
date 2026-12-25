@@ -198,6 +198,7 @@ def build_guitar_musicxml(score_doc: dict, structure: dict, out_path: Path) -> d
 
 def build_musicxml(score_doc: dict, structure: dict, out_path: Path) -> dict:
     from music21 import clef
+    from music21 import duration as m21duration
     from music21 import key as m21key
     from music21 import metadata, meter, note, stream, tempo
     from music21.layout import StaffGroup
@@ -228,10 +229,19 @@ def build_musicxml(score_doc: dict, structure: dict, out_path: Path) -> dict:
 
     tick = 0
     n_top = n_bottom = 0
-    for dt, midi, dur, vel, hand in score_doc["code"]:
+    ornaments = score_doc.get("ornaments") or {}
+    event_ids = score_doc.get("eventIds") or []
+    for i, (dt, midi, dur, vel, hand) in enumerate(score_doc["code"]):
         tick += int(dt)
         n = note.Note(int(midi))
-        n.quarterLength = int(dur) / float(score_doc["div"])
+        ornament = ornaments.get(event_ids[i]) if i < len(event_ids) else None
+        if isinstance(ornament, dict) and ornament.get("kind") == "grace":
+            # Real MusicXML grace note: zero measured duration, slash flag and
+            # attached to the principal that follows. The code tick gap only
+            # gives the roll/MIDI a short visible/audible lead-in.
+            n.duration = m21duration.GraceDuration()
+        else:
+            n.quarterLength = int(dur) / float(score_doc["div"])
         try:
             n.volume.velocity = int(vel)
         except Exception:

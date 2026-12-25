@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import statistics
 import sys
 from pathlib import Path
@@ -160,16 +161,18 @@ def rhythm_metrics(gold: dict, structure: dict) -> dict:
     }
 
 
-def notation_metrics(gold_notes: list[dict], score: dict, structure: dict, kpi: dict) -> dict:
+def notation_metrics(gold_notes: list[dict], score: dict, structure: dict, kpi: dict,
+                     *, qmap: dict | None = None, raw_notes: list[dict] | None = None) -> dict:
     events = load_events(score)
     pred = []
-    for e in events.values():
+    grace_ids = {str(x) for x in (score.get("ornaments") or {})}
+    for event_id, e in events.items():
         on = tick_to_seconds(int(e["onTick"]), structure)
         off = tick_to_seconds(int(e["onTick"] + e["durTicks"]), structure)
         if off <= on:
             off = on + 0.01
         pred.append({"pitch": float(e["pitch"]), "onset_s": float(on), "offset_s": float(off),
-                     "velocity": int(e["vel"]), "hand": e.get("hand", "")})
+                     "velocity": int(e["vel"]), "hand": e.get("hand", ""), "eventId": event_id})
     pred.sort(key=lambda n: (n["onset_s"], n["pitch"], n["offset_s"]))
     cfg = kpi["metrics"]["onset_f1"]
     result = {}
@@ -183,7 +186,71 @@ def notation_metrics(gold_notes: list[dict], score: dict, structure: dict, kpi: 
         "f1": (2 * matches / (n_ref + n_pred)) if (n_ref + n_pred) else None,
     }
     result["score_event_count"] = n_pred
+    result["grace_event_count"] = sum(1 for n in pred if n["eventId"] in grace_ids)
     result["note"] = "Final quantized score events converted back to seconds through predicted beatTimes; onset-only ±50ms."
+    # Grace ornaments are written as unmeasured ornaments at the principal;
+    # their performed lead-in onset must not be compared as a measured onset.
+    # Report a second, paired metric that removes predicted grace events and
+    # their nearest source notes from both sides.
+    if qmap is not None and raw_notes is not None:
+        grace_source = {int(e["sourceIndex"]) for e in qmap.get("events", [])
+                        if str(e.get("eventId")) in grace_ids and "sourceIndex" in e}
+        grace_raw = [raw_notes[i] for i in sorted(grace_source) if 0 <= i < len(raw_notes)]
+        used_ref: set[int] = set()
+        for g in grace_raw:
+            candidates = [(abs(float(n["onset_s"]) - float(g["onset_s"])), i)
+                          for i, n in enumerate(gold_notes)
+                          if i not in used_ref and int(round(float(n["pitch"]))) == int(round(float(g["pitch"])))]
+            if candidates:
+                delta, i = min(candidates)
+                if delta <= 0.20:
+                    used_ref.add(i)
+        gold_measured = [n for i, n in enumerate(gold_notes) if i not in used_ref]
+        pred_measured = [n for n in pred if n["eventId"] not in grace_ids]
+        measured_pairs = _matches(gold_measured, pred_measured)
+        matched_measured = len(measured_pairs)
+        nr, np = len(gold_measured), len(pred_measured)
+        qmap_by_id = {str(e.get("eventId")): e for e in qmap.get("events", [])}
+        # Same matched pairs, comparing the canonical adaptive onset with what
+        # the old binary 60-tick snap would have written. This isolates the
+        # onset-grid choice; it ignores all other old/new differences.
+        def _old_binary_seconds(event_id: str) -> float | None:
+            qe = qmap_by_id.get(str(event_id))
+            if not qe or "raw_on_tick" not in qe:
+                return None
+            old_tick = int(math.floor(float(qe["raw_on_tick"]) / 60.0 + 0.5)) * 60
+            return tick_to_seconds(old_tick, structure)
+        new_mae = [abs(float(pred_measured[pi]["onset_s"]) - float(gold_measured[ri]["onset_s"]))
+                   for ri, pi in measured_pairs]
+        old_mae = []
+        for ri, pi in measured_pairs:
+            old_s = _old_binary_seconds(pred_measured[pi]["eventId"])
+            if old_s is not None:
+                old_mae.append(abs(old_s - float(gold_measured[ri]["onset_s"])))
+        triplet_ids = {str(e.get("eventId")) for e in qmap.get("events", [])
+                       if e.get("gridKind") == "triplet"}
+        triplet_pairs = [(ri, pi) for ri, pi in measured_pairs
+                         if str(pred_measured[pi]["eventId"]) in triplet_ids]
+        triplet_new, triplet_old = [], []
+        for ri, pi in triplet_pairs:
+            triplet_new.append(abs(float(pred_measured[pi]["onset_s"]) - float(gold_measured[ri]["onset_s"])))
+            old_s = _old_binary_seconds(pred_measured[pi]["eventId"])
+            if old_s is not None:
+                triplet_old.append(abs(old_s - float(gold_measured[ri]["onset_s"])))
+        result["onset_measured_excluding_grace"] = {
+            "precision": matched_measured / np if np else None,
+            "recall": matched_measured / nr if nr else None,
+            "f1": (2 * matched_measured / (nr + np)) if (nr + np) else None,
+            "n_ref": nr, "n_pred": np, "matches": matched_measured,
+            "grace_events_excluded": len(grace_ids),
+            "reference_notes_excluded": len(used_ref),
+            "onset_mae_ms": round(statistics.fmean(new_mae) * 1000, 3) if new_mae else None,
+            "onset_mae_ms_legacy_binary": round(statistics.fmean(old_mae) * 1000, 3) if old_mae else None,
+            "onset_mae_note": "Matched measured notes only; legacy-binary is same pairs snapped to 60 ticks, isolating grid-choice error versus gold performance onsets on this synthetic constant-tempo set.",
+            "triplet_grid_matched_notes": len(triplet_pairs),
+            "triplet_grid_onset_mae_ms": round(statistics.fmean(triplet_new) * 1000, 3) if triplet_new else None,
+            "triplet_grid_onset_mae_ms_legacy_binary": round(statistics.fmean(triplet_old) * 1000, 3) if triplet_old else None,
+        }
     return result
 
 
@@ -206,7 +273,8 @@ def evaluate_item(item: dict, folder: Path, kpi: dict, dataset_dir: Path | None 
     notation = None
     if score_path.exists() and structure:
         score = json.loads(score_path.read_text(encoding="utf-8"))
-        notation = notation_metrics(gold_notes, score, structure, kpi)
+        notation = notation_metrics(gold_notes, score, structure, kpi,
+                                    qmap=qmap, raw_notes=raw.get("notes", []))
     result = {
         "id": item["id"], "title": item["title"], "split": item.get("split"),
         "category": item.get("category"), "n_ref": gold["noteCount"], "n_pred": len(pred),
@@ -247,6 +315,8 @@ def _summary(items: list[dict]) -> dict:
         "time_signature_match_rate": (sum(1 for i in items if (i.get("rhythm") or {}).get("time_signature_match")) / len(items)),
         "key_match_rate": (sum(1 for i in items if (i.get("rhythm") or {}).get("key_match")) / len(items)),
         "notation_onset_f1": mean(["notation", "onset", "f1"]),
+        "notation_onset_measured_f1": mean(["notation", "onset_measured_excluding_grace", "f1"]),
+        "notation_onset_mae_ms": mean(["notation", "onset_measured_excluding_grace", "onset_mae_ms"]),
         "runtime_seconds": mean(["runtimeSeconds"]),
     }
 
@@ -271,11 +341,11 @@ def write_markdown(report: dict, path: Path) -> None:
     lines = [f"# Piano benchmark — {report['dataset']} ({report['split']})", "",
              "数据为公版Mutopia MIDI经随包CC-BY Salamander采样合成的干净独奏，**合成数据、非真人录音/非通用准确率承诺**。",
              "手别参考是源MIDI upper=右/lower=左的版本标签，非演奏者真实手别。", "",
-             "| id | split | notes ref/pred | onset F1 | onset+offset F1 | hand acc | matched | tempo err | beat F1 | downbeat F1 | meter | key | notation onset F1 | runtime s |",
-             "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---:|---:|"]
+             "| id | split | notes ref/pred | onset F1 | onset+offset F1 | hand acc | matched | tempo err | beat F1 | downbeat F1 | meter | key | notation onset F1 | notation measured F1 | runtime s |",
+             "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---:|---:|---:|"]
     for it in report["items"]:
         p, h, r, n = it["performance"], it["hands"], it.get("rhythm") or {}, it.get("notation") or {}
-        lines.append("| {id} | {split} | {nr}/{np} | {on} | {oo} | {ha} | {hm} | {te} | {bf} | {df} | {tm} | {km} | {no} | {rt} |".format(
+        lines.append("| {id} | {split} | {nr}/{np} | {on} | {oo} | {ha} | {hm} | {te} | {bf} | {df} | {tm} | {km} | {no} | {nm} | {rt} |".format(
             id=it["id"], split=it.get("split", ""), nr=it["n_ref"], np=it["n_pred"],
             on=_fmt(p["onset"]["f1"]), oo=_fmt(p["onset_offset"]["f1"]),
             ha=_fmt(h.get("accuracy")), hm=str(h.get("evaluated_on_onset_matches", 0)) + "/" + str(h.get("n_matched_onset", 0)),
@@ -283,13 +353,15 @@ def write_markdown(report: dict, path: Path) -> None:
             df=_fmt((r.get("downbeat_f1_70ms") or {}).get("f1")),
             tm=("✓" if r.get("time_signature_match") else "✗") + str(r.get("predicted_time_signature", "")),
             km=("✓" if r.get("key_match") else "✗") + str(r.get("predicted_key", "")),
-            no=_fmt((n.get("onset") or {}).get("f1")), rt=_fmt(it.get("runtimeSeconds"), 1)))
+            no=_fmt((n.get("onset") or {}).get("f1")),
+            nm=_fmt((n.get("onset_measured_excluding_grace") or {}).get("f1")),
+            rt=_fmt(it.get("runtimeSeconds"), 1)))
     lines += ["", "## 口径",
               "- **onset F1**：同音高（±50 cents=整数MIDI必须同音）+ `|onset_pred-onset_ref|≤50ms` + mir_eval一对一最大匹配；不计offset。",
               "- **onset+offset F1**：再加 `|offset误差|≤max(50ms, 参考时值20%)`。",
               "- **hand acc**：仅在onset一对一匹配上的音符比较预测L/R vs 参考upper/lower；matched列=有手别可比较数/全部onset匹配数。",
               "- **tempo**：|BPM预测-参考|/参考；**beat/downbeat F1**：70ms一对一匹配（参考是合成MIDI恒定节拍网格）；**meter/key**为精确匹配。",
-              "- **notation onset F1**：取最终量化60_score_code，用预测beatTimes换回秒，与参考MIDI onset ±50ms匹配；反映固定网格/节拍估计带来的记谱层偏差。",
+              "- **notation onset F1**：取最终量化60_score_code，用预测beatTimes换回秒，与参考MIDI onset ±50ms匹配；反映固定网格/节拍估计带来的记谱层偏差。带装饰音的版本另报 **notation measured F1**：从预测删除被标记为grace的行并成对删除其最近同音高源参考音，剩余实测音符再按同口径匹配；因为真正的装饰音本就不保留原performance onset。",
               "- 这些数值只适用于本合成基准；现有MAESTRO真实录音仅测performance note F1/offset，不能替代真人录音总体准确率。"]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 

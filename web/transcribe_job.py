@@ -269,6 +269,7 @@ def _build_quantized_roll(score: dict, structure: dict, meta: dict, perf: dict) 
     events = load_events(score)
     guitar_meta = dict(score.get("guitar") or {})
     positions = {str(p["eventId"]): p for p in guitar_meta.get("positions", [])}
+    ornaments = score.get("ornaments") or {}
     notes = []
     for event in sorted(events.values(), key=lambda e: (e["onTick"], e["pitch"], e["eventId"])):
         on_ms = int(round(tick_to_seconds(event["onTick"], structure) * 1000))
@@ -278,6 +279,9 @@ def _build_quantized_roll(score: dict, structure: dict, meta: dict, perf: dict) 
             "vel": int(event["vel"]), "hand": event.get("hand") or "",
             "eventId": event["eventId"]
         }
+        ornament = ornaments.get(event["eventId"])
+        if isinstance(ornament, dict) and ornament.get("kind"):
+            note["ornament"] = dict(ornament)
         position = positions.get(str(event["eventId"]))
         if position is not None:
             note.update({
@@ -573,6 +577,13 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
             "midiBytes": out_midi.stat().st_size, "createdAt": datetime.now().isoformat(timespec="seconds"),
             "durationMode": "raw+pedal", "pedalExtensionStats": pedal_stats,
             "handAssignment": score.get("handAssignment"),
+            "quantization": {
+                "version": (score.get("quantization") or {}).get("version"),
+                "tripletBeatCount": int((score.get("quantization") or {}).get("tripletBeatCount") or 0),
+                "tripletOnsetCount": int((score.get("quantization") or {}).get("tripletOnsetCount") or 0),
+                "graceCount": int((score.get("quantization") or {}).get("graceCount") or 0),
+                "note": "Triplet/grace classification is a deterministic rhythm estimate, not original notation ground truth.",
+            },
             "clip": {"startSec": round(clip_start, 3), "endSec": round(clip_end, 3),
                      "durationSec": round(clip_duration, 3),
                      "sourceDurationSec": round(source_duration, 3)},
@@ -672,6 +683,7 @@ def transcribe_new_audio(audio_source: str | Path, *, title: str | None = None,
             "bpm": score["bpm"], "key": score["key"], "keySig": score.get("keySig", ""),
             "rhythm": build_rhythm_report(structure),
             "handAssignment": result.get("handAssignment"),
+            "quantization": result.get("quantization"),
             "limitations": report_limitations,
         }
         (folder / "job_result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

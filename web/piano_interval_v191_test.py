@@ -41,7 +41,7 @@ def set_range(page, selector: str, value: float) -> None:
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     health = requests.get(BRIDGE + "/api/v1/health", timeout=10).json()
-    check(health.get("version") == "0.12.3", "health is API 0.12.3 / v1.9.2")
+    check(health.get("version") == "0.12.4", "health is API 0.12.4 / v1.9.2")
     check({"piano_transcription_interval", "public_domain_score_library"}.issubset(health.get("features", [])),
           "health advertises interval transcription and public-domain library")
     if not CLIP.exists():

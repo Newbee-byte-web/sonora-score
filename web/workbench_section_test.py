@@ -103,7 +103,7 @@ def main() -> int:
 
     api = Client(API)
     health = requests.get(API + "/api/v1/health", timeout=20).json()
-    check(health.get("version") == "0.12.3" and
+    check(health.get("version") == "0.12.4" and
           {"split_workbench", "separate_piano_guitar_workspaces", "guitar_demo_audio"}.issubset(set(health.get("features", []))),
           "API 0.11 advertises split workbench, separate workspaces and guitar demo audio")
     status, body, _ = api.request("/api/auth/register", {

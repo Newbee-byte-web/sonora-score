@@ -42,7 +42,7 @@ def set_range(page, selector: str, value: float) -> None:
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     health = requests.get(BRIDGE + "/api/v1/health", timeout=10).json()
-    check(health.get("version") == "0.12.3", "health is API 0.12.3 / v1.9.3")
+    check(health.get("version") == "0.12.4", "health is API 0.12.4 / v1.9.4")
     check("piano_hand_assignment" in health.get("features", []),
           "health advertises piano hand assignment")
     if not CLIP.exists():
@@ -166,6 +166,14 @@ def main() -> int:
               "transcription report carries the same hand-assignment metadata")
         folder = ROOT / "曲目" / score_id
         score = json.loads((folder / "60_score_code.json").read_text(encoding="utf-8"))
+        qsum = result.get("quantization") or {}
+        qscore = score.get("quantization") or {}
+        check(qsum.get("version") == "piano-adaptive-triplet-grace-v194"
+              and qsum.get("tripletBeatCount") == qscore.get("tripletBeatCount")
+              and qsum.get("tripletOnsetCount") == qscore.get("tripletOnsetCount")
+              and qsum.get("graceCount") == qscore.get("graceCount")
+              and (result.get("report") or {}).get("quantization", {}).get("version") == qsum.get("version"),
+              "real job/report carry consistent triplet/grace quantization metadata")
         hands_code = [row[4] for row in score.get("code", [])]
         check(len(hands_code) == result.get("noteCount") and set(hands_code) == {"L", "R"},
               "60_score_code.json stores L/R on every piano code row")

@@ -177,6 +177,12 @@ def main() -> int:
         "handLeftCount": sum(1 for n in roll["notes"] if n.get("hand") == "L") if not guitar_mode else 0,
         "handRightCount": sum(1 for n in roll["notes"] if n.get("hand") == "R") if not guitar_mode else 0,
         "handColorPalette": {"left": "#43e0cb", "right": "#ff7eaa"} if not guitar_mode else None,
+        "quantization": {
+            "version": (score.get("quantization") or {}).get("version"),
+            "tripletBeatCount": int((score.get("quantization") or {}).get("tripletBeatCount") or 0),
+            "tripletOnsetCount": int((score.get("quantization") or {}).get("tripletOnsetCount") or 0),
+            "graceCount": int((score.get("quantization") or {}).get("graceCount") or 0),
+        },
         "guitarStaffClef": staff.get("clef") if guitar_mode else None,
         "scoreDurationMs": score["durationMs"],
         "scoreSha256": score_sha256,

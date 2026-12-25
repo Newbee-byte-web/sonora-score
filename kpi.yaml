@@ -60,6 +60,7 @@ piano_v193_benchmark:
     time_signature_match: "exact 3/4 vs predicted; small sample classification, not general accuracy"
     key_match: "normalized music21 key name (B- major == B-flat major)"
     notation_onset_f1: "final 60_score_code onset mapped to seconds via predicted beatTimes, ±50ms same-pitch match against reference MIDI onset; not MusicXML semantics"
+    notation_onset_measured_f1: "v1.9.4 paired sensitivity: remove predicted grace events and their nearest same-pitch source reference notes from both sides before matching; grace notes are unmeasured ornaments, not literal performed onsets"
   baseline_2026_12_25: {onset_f1: 0.9951430714951393, onset_offset_f1: 0.7909429648560082, hand_accuracy_macro: 0.9669437100309585, beat_f1: 0.9557467011962019, downbeat_f1: 0.4500281202682241, time_signature_match_rate: 0.3333333333333333, key_match_rate: 1.0, notation_onset_f1: 0.9951430714951393}
   thresholds: null
   threshold_note: "Baseline reference only. Only 3 synthetic clips; do not set universal pass/fail targets or claim general accuracy. Tune on dev; test held for acceptance."

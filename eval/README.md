@@ -56,3 +56,8 @@ P1 首个试验口径：**不对踏板做 offset 扩展**，直接使用 MAESTRO
 - 指标工具`tools/piano_benchmark.py`：mir_eval onset和onset+offset（沿用本目录口径）＋手别acc/per-handPRF@onset匹配音＋tempo误差/beat/downbeat F1@70ms/拍号/调性/最终量化notation onset F1。runner：`tools/run_piano_benchmark.py`；数据构建：`tools/build_piano_benchmark_data.py`；完整性：`tools/piano_benchmark_test.py`。
 - 初基线报告：`logs/web/PIANO_BENCHMARK_V193_REPORT.md`、`logs/web/piano_benchmark_v193.json`、`logs/web/piano_benchmark_v193_overall.json`。真实MAESTRO原基线（本目录report*.json）仍只本地、未上传音频；今日复核数字相同。两组不可混算，均非通用准确率；当前3首仅小样本，不设阈值。
 - 本轮基准发现：拍点/tempo强但小节拍号/强拍弱（downbeatF1 .45，拍号1/3）；offset F1 .791显著低于onset .995；手别合成版本参考acc .9669（非真手别 gold）；无记谱语义金标。不要用test调参。
+
+## v1.9.4 量化复评（2026-12-25）
+
+- `logs/web/piano_benchmark_v194.json/.md`：用新自适应60/80tick量化器重算同3首已有raw预测。raw的onset/offset/hand/beat指标不变；BWV121源LilyPond真有2处三连音，新检测找到，三连音匹配音onset MAE旧60tick16.376ms→新7.521ms；118/120无误检三连音。
+- 新`notation.onset_measured_excluding_grace`配对口径：grace是装饰音建议，不保留实测onset；全事件notation F1 .9951→.9808不能当实测节奏退化，paired measured-only .9950。别把旧v193报告覆盖，两版并存；v1.9.4也保留legacy 60tick比较与候选计数。细则`logs/web/QUANTIZATION_V194_REPORT.md`。

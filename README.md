@@ -1,6 +1,18 @@
 # Sonora 声谱
 
-## 最新 v1.9.3 / API 0.12.3（默认小更新）：钢琴转谱基准与关键指标
+## 最新 v1.9.4 / API 0.12.4（默认小更新）：三连音／装饰音量化升级
+
+**不改模型/权重。** 解决固定1/32量化把三连音写成怪时值、把短装饰引子当实测音的问题。
+
+- **三连音网格**：在旧60tick二进制1/32网格旁新增80tick十六分三连音网格；逐拍根据原始起音残差（允许小相位漂移作证据）选择，至少3个不同三连音位置且明显更优才切。覆盖八分三连音（160tick）与十六分三连音（80tick）；不把普通四分/八分整曲误升级成三连音。tick/时长/roll/MIDI都保留；MusicXML由music21写真实tuplet bracket/number，不再用半点近似。
+- **装饰音候选**：短时值（≤0.22拍）+紧邻更长主音（同音高附近、释放/起音紧邻）的短倚音型候选，写成**真正的MusicXML grace note**（`<grace slash="yes"/>`），卷帘/MIDI保留一小段前置演奏槽；报告注明是节奏/装饰音建议、**不是原谱记号真值**。三连音最后一个短音不会被误吃成grace。
+- **时值整理**：三连音拍上很长的bass/chord tone仍按二进制时长（避免12:7奇怪tuplet）；短连音尾音若跨过后一邻近音onset会封到该onset，减少Transkun拖尾造成的重叠；这一封口是记谱可读性取舍，可能让raw时长误差略大，诚实记入报告。
+- **实际验证**：受控24音夹具 **19/19** 单测+**14/14** 集成（3组三连音12个非二进制onset、1grace；44 MIDI保留0/160/320等tick；MusicXML grace1+tuplets；check_score/check_staff/编辑验证全PASS）；1440 Chrome **6/6** 无JS错（卷帘/五线谱、手别仍完整）。另把同一夹具渲染成4s FLAC走真实Transkun→BeatThis!→量化：24音找回、3组三连音、12个非二进制三连音onset、1grace；封尾后异常12连音消失，check_score/check_staff PASS。  
+- **旧基准复评**：118/120无误检三连音；121源LilyPond两处`\times 2/3`被找到（2拍），三连音网格匹配onset MAE **16.376→7.521ms**。118/120产生7/4个grace候选（trill尾音/装饰型）；全事件notation onsetF1 .9951→.9808是grace改记谱性质，**成对去掉grace的measured-only .9950**基本持平；raw onset/offset/hand/beat指标不变。报告`logs/web/QUANTIZATION_V194_REPORT.md`、`piano_benchmark_v194.json`。v193基线保留。
+- **限制**：未支持32分三连音/五连音/六连音/跨两拍连音；grace只按timing/pitch启发式、不命名appoggiatura/trill/mordent或还原原谱；真实4s探针是合成Salamander音频非真人录音；旧生成谱不自动重写。下一步仍需真人多样性基准与拍号/offset改进。
+- **新版下载**：完整 **`Sonora-Piano-v1.9.4.zip`**；已解压v1.9.3优先 **`Sonora-Piano-v1.9.3-to-v1.9.4-update.zip`**（先关黑色窗口→全解压合并原目录→双击`应用此更新.cmd`）；校验助手 **`Sonora-Download-Helper-v1.9.4.zip`**。v1.9.2及更早可先按上一版升到v1.9.3或使用完整包。
+
+## v1.9.3 / API 0.12.3（默认小更新）：钢琴转谱基准与关键指标
 
 **本轮不改模型/权重/界面，只把“转谱到底准不准、有没有变好”做成可重复的数字。**
 

@@ -1,9 +1,10 @@
-# Sonora 本机服务 API 约定 v0.12.3（已实现本地版）
+# Sonora 本机服务 API 约定 v0.12.4（已实现本地版）
 
 > 实现：`web/bridge_server.py` + `web/auth_service.py` + `web/transcribe_job.py`。
 > 默认 `http://127.0.0.1:8765`，只监听回环地址；**本机个人版，不是公网生产 API**。
 > 同一个源同时提供 `/web/`、`/dist/` 静态文件、账号/谱库和转谱作业。
 > 前端默认服务 ID：`transkun-2+beat-this`（标识整个本地桥接服务，不是界面上的类型选择；前端从 `/app/piano`、`/app/guitar` 两个固定工作区进入，作业提交仍带明确的 `transcriptionMode`）。
+> 2026-12-25 v1.9.4 / API **0.12.4**（默认小更新）：health `version:"0.12.4"`/`SonoraApp/0.12.4`，features新增`piano_triplet_grace_quantization`。新转谱`score_code.quantization`为`piano-adaptive-triplet-grace-v194`（60/80tick自适应，tripletDetection/tripletBeatCount/tripletOnsetCount/tripletGridNoteCount/omitted...）；`ornaments`含eventId→grace/principalEventId/playbackSlotTicks，qmap每行gridKind/gridStepTicks/ornament；roll/pedal沿eventId保留。result与report新增`quantization{version,tripletBeatCount,tripletOnsetCount,graceCount,note}`。旧谱不受影响。
 > 2026-12-25 v1.9.3 / API **0.12.3**（默认小更新）：health `version:"0.12.3"`/`SonoraApp/0.12.3`，features新增`piano_benchmark_suite`。仅评测/基准资产与追踪小更新，无模型/权重/API表单变动；基准不是运行时转谱功能。
 > 2026-12-24 晚 v1.9.2 / API **0.12.2**（默认小更新）：health `version:"0.12.2"`/`SonoraApp/0.12.2`，features增`piano_hand_assignment`。钢琴量化后规则DP估计左右手（`handAssignment:{method:"rule-dp-v192",noteCount,leftCount,rightCount,leftPitchRange,rightPitchRange,...}`），每个code row hand∈{L,R}；guitar仍空。quantize/map/roll/pedal-roll/result/report沿eventId保留hand。MIDI `44_score_export.mid`/`43_score_hands.mid`右声道=通道1（0基0）、左=通道2（0基1），旧无手别MIDI字节不变。页面卷帘左手青绿/右手粉红并解锁单手过滤。仅建议手别，不是原演奏者真值，无新模型/权重。
 > 2026-12-24 v1.9.1 / API **0.12.1**（默认小更新）：health `version:"0.12.1"` / `SonoraApp/0.12.1`，features增`piano_transcription_interval`,`public_domain_score_library`。`POST /api/v1/jobs`新增可选multipart秒数字段`startSeconds`,`endSeconds`（省略=整段；有限非负且end>start）；仅所选区间经`preprocess.py --start/--end`进入Transkun/BeatThis/五线谱等管线，区间须≥1s且≤600s（原音频可更长）。job及result `clip:{startSec,endSec,durationSec,sourceDurationSec}`，`result.durationSec`/`report.audioDurationSec`是选中总时长；谱库项目可带`clip`用于显示片段。内置`web/assets/public-scores`三首Mutopia公版MIDI/PDF/LilyPond（见SOURCES.json），只读内置卡不写DB。无新模型/权重；便携profile兼容以上端点。

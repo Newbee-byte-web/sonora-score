@@ -42,8 +42,8 @@ def main() -> int:
     app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
     check("不超过 10 分钟（600 秒）的转谱区间" in app, "upload hint visibly states 10 minutes / 600 seconds selection cap")
     server = (ROOT / "web" / "bridge_server.py").read_text(encoding="utf-8")
-    check('SERVICE_VERSION = "0.12.3"' in server and "SonoraApp/0.12.3" in server,
-          "current runtime uses API 0.12.3")
+    check('SERVICE_VERSION = "0.12.4"' in server and "SonoraApp/0.12.4" in server,
+          "current runtime uses API 0.12.4")
     for feature in ("piano_long_audio_10min", "piano_duration_refinement", "piano_roll_rounded_visuals"):
         check(f'"{feature}"' in server, f"health advertises {feature}")
 

@@ -8,6 +8,11 @@ Transkun + Beat This! → 量化谱面 → 卷帘 / 五线谱 / 简谱 → 保�
 
 > 当前是**本机使用版**，没有公网部署，没有 HTTPS 终止、邮件验证、找回密码或 OAuth；不要把服务直接暴露到公网。
 
+## v1.9.4 / API 0.12.4（2026-12-25，默认小更新）：三连音/装饰音量化
+
+- `tools/quantize_piano.py`自适应60tick二进制 vs80tick十六分三连音网格（逐拍、相位容忍的onset残差证据，覆盖八/十六分三连音；不做全曲升级）；时长按所选网格量化；短倚音候选标grace，MusicXML真实grace note，tuplets由music21写出；roll/MIDI/page/result/report保留ornament/quantization信息。不新增模型/权重。
+- health features新增`piano_triplet_grace_quantization`。`tools/quantize_piano_test.py`19/19、集成14/14、浏览器6/6、piano_v181 26/26；v194复评MAESTRO/公版基准详`logs/web/QUANTIZATION_V194_REPORT.md`，全事件notation onset下降来自grace记谱性质，paired measured-only .9942；限制32分三连音/其他连音/装饰类型及候选非真值见报告。
+
 ## v1.9.3 / API 0.12.3（2026-12-25，默认小更新）：钢琴基准数据与关键指标
 
 - health `version:"0.12.3"`、`SonoraApp/0.12.3`，features新增`piano_benchmark_suite`；本机械更新仅给评测/发布追踪，无界面/模型/权重变动。

@@ -32,7 +32,7 @@
 2. **onset+offset P/R/F1**：onset同上，且 `|offset_pred-offset_ref|≤max(50 ms, 20%参考时值)`。
 3. **hand accuracy**：仅在一个onset一对一匹配上计算 `predicted L/R == gold upper/lower`；同时报告每手precision/recall/F1、预测手别覆盖率、基准L/R计数。模型漏掉的音不计入手别正确率分母，因此**必须和note recall一起看**。
 4. **tempo relative error**：`|predicted_bpm-reference_bpm| / reference_bpm`。**beat F1/downbeat F1**：predicted `41_structure.json` 的 `beatTimes/downbeats` 与参考恒定节拍/小节头做绝对±70ms一对一匹配。**time signature / key match**为字符串精确匹配；它们是小样本分类命中率，不是可靠通用分类准确率。
-5. **notation onset F1**：取最终 `60_score_code.json` 的音符起音（由预测 `beatTimes` 经 `tick_to_seconds` 换回秒）与参考MIDI onset按±50ms/同音高匹配。它测的是“固定量化网格 + 拍速估计”进入谱面后丢了多少起音；不是MusicXML/小节正确率，也没有真实记谱金标。
+5. **notation onset F1（v1.9.4起另有measured-only配对口径）**：取最终 `60_score_code.json` 的音符起音（由预测 `beatTimes` 经 `tick_to_seconds` 换回秒）与参考MIDI onset按±50ms/同音高匹配。它测的是“固定量化网格 + 拍速估计”进入谱面后丢了多少起音；不是MusicXML/小节正确率，也没有真实记谱金标。**v1.9.4起**被算法标为grace的候选写成无时值装饰音，其执行起音不再等于谱面起音，因此另报`notation.onset_measured_excluding_grace`：从预测去掉grace行，并成对去掉其最近同音高源参考音后，剩余实测音匹配。报告两者；不要把全事件下降误读为实测节奏退化。
 
 **为什么另存 v1.9.3 新基准**：P1 已有三项真实MAESTRO性能基准（`eval/gold_manifest.json`、`eval/report*`：2 dev + 1 test，只标performance音高/起止），maestro音频受CC BY-NC-SA限制只可本地评测不可随包上传；它没有手别和记谱层金标。本组是**可再分发的补充基准**，不要把两组数字混在一起，也不能互相替代。v1.9.3报告保留MAESTRO原有onset/onset+offset数值作为真实录音性能对照。
 

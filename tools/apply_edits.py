@@ -51,6 +51,9 @@ def load_events(score: dict) -> dict[str, dict]:
         tick += int(dt)
         events[ids[i]] = {"eventId": ids[i], "onTick": tick, "pitch": int(pitch),
                           "durTicks": int(dur), "vel": int(vel), "hand": hand}
+    for eid, ornament in (score.get("ornaments") or {}).items():
+        if eid in events and isinstance(ornament, dict) and ornament.get("kind"):
+            events[eid]["ornament"] = dict(ornament)
     return events
 
 
@@ -81,8 +84,12 @@ def validate_events(events: dict[str, dict], total_ticks: int) -> None:
             raise SystemExit(f"{e['eventId']}: onTick out of range: {e['onTick']}")
         if not (21 <= e["pitch"] <= 108):
             raise SystemExit(f"{e['eventId']}: pitch out of MIDI range: {e['pitch']}")
-        if e["durTicks"] < 60 or e["durTicks"] % 60 != 0:
-            raise SystemExit(f"{e['eventId']}: durTicks must be a positive multiple of 60")
+        is_grace = (e.get("ornament") or {}).get("kind") == "grace"
+        if e["durTicks"] <= 0 or (not is_grace and e["durTicks"] < 60
+                                  and not (e["durTicks"] % 60 == 0 or e["durTicks"] % 80 == 0)):
+            raise SystemExit(f"{e['eventId']}: duration must be positive; measured notes use 60/80-tick grid, grace slots are exempt")
+        if not is_grace and not (e["durTicks"] % 60 == 0 or e["durTicks"] % 80 == 0):
+            raise SystemExit(f"{e['eventId']}: durTicks must be a positive multiple of the 60-tick binary or 80-tick triplet grid")
         if e["onTick"] + e["durTicks"] > total_ticks:
             raise SystemExit(f"{e['eventId']}: note runs past the score end")
         if not (1 <= e["vel"] <= 127):
@@ -198,9 +205,12 @@ def rebuild_score_derivatives(folder: Path, args_id: str) -> dict:
     for e in sorted(events.values(), key=lambda e: (e["onTick"], e["pitch"], e["eventId"])):
         on_ms = int(round(tick_to_seconds(e["onTick"], structure) * 1000))
         off_ms = int(round(tick_to_seconds(e["onTick"] + e["durTicks"], structure) * 1000))
-        new_notes.append({"onMs": on_ms, "offMs": max(off_ms, on_ms + 10),
-                          "pitch": e["pitch"], "vel": e["vel"], "hand": e["hand"],
-                          "eventId": e["eventId"]})
+        note = {"onMs": on_ms, "offMs": max(off_ms, on_ms + 10),
+                "pitch": e["pitch"], "vel": e["vel"], "hand": e["hand"],
+                "eventId": e["eventId"]}
+        if isinstance(e.get("ornament"), dict):
+            note["ornament"] = dict(e["ornament"])
+        new_notes.append(note)
     roll = copy.deepcopy(old_roll)
     roll["notes"] = new_notes
     roll["noteCount"] = len(new_notes)

@@ -14,8 +14,10 @@ Outputs:
   曲目/<id>/60_score_code.json             ticks at PPQ=480, not div=100
   曲目/<id>/60_quantize_map.json            event_id -> original note mapping (incl. hand)
 
-v1 quantizer: snap onsets and offsets to 1/32 note (60 ticks), minimum duration
-one 32nd note. It does NOT recognize triplets/graces yet.
+Piano v1.9.4 quantizer: whole-piece/per-beat adaptive choice of legacy binary
+1/32 (60 ticks) or sixteenth-note triplet (80 ticks), plus conservative grace
+note candidates written as real MusicXML grace notes. Guitar keeps the
+verified v1.8.1 binary policy.
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ from pathlib import Path
 import mido
 
 from assign_hands import apply_hands
+from quantize_piano import quantize_piano_rows
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -147,38 +150,13 @@ def main() -> int:
 
     rows.sort(key=lambda r: (r["on_tick"], r["pitch"], r["off_tick"], r["sourceIndex"]))
 
-    # Piano duration refinement (v1.8.1).  Snapping note-off independently to
-    # the 32nd grid can bias length by the difference of two rounding errors.
-    # Keep each onset where it was, but quantize the *duration* from that
-    # onset: this preserves performed note length much more faithfully in the
-    # score/MIDI export while remaining on the same editable grid.  Guitar
-    # keeps its existing absolute-offset policy and onset-collision handling.
-    duration_before_ticks: list[float] = []
-    duration_after_ticks: list[float] = []
+    # Piano v1.9.4: adaptive binary/triplet grid and grace-note candidates.
+    # The legacy v1.8.1 binary duration policy remains inside this module for
+    # rows not fitting triplets; guitar keeps its old path entirely.
+    piano_quant = None
     if not guitar_mode:
-        for row in rows:
-            old_duration = row["off_tick"] - row["on_tick"]
-            raw_duration = max(1.0, float(row["raw_off_tick"]) - float(row["raw_on_tick"]))
-            duration_ticks = max(MIN_DURATION, int(round(raw_duration / ONSET_STEP)) * ONSET_STEP)
-            off_tick = row["on_tick"] + duration_ticks
-            if off_tick > total_ticks:
-                off_tick = total_ticks
-            if off_tick <= row["on_tick"]:
-                # Only the very tail of a track can lack one grid cell of room.
-                row["on_tick"] = max(0, total_ticks - MIN_DURATION)
-                off_tick = total_ticks
-            row["off_tick"] = off_tick
-            duration_before_ticks.append(old_duration - raw_duration)
-            duration_after_ticks.append((off_tick - row["on_tick"]) - raw_duration)
-        # The rounding change must never introduce same-pitch ambiguity.
-        after_by_pitch: dict[int, list[tuple[int, int]]] = {}
-        for row in rows:
-            after_by_pitch.setdefault(row["pitch"], []).append((row["on_tick"], row["off_tick"]))
-        for intervals in after_by_pitch.values():
-            intervals.sort()
-            if any(c < b for (_a, b), (c, _d) in zip(intervals, intervals[1:])):
-                raise SystemExit("duration-preserving quantisation created a same-pitch overlap")
-        rows.sort(key=lambda r: (r["on_tick"], r["pitch"], r["off_tick"], r["sourceIndex"]))
+        rows, piano_quant = quantize_piano_rows(rows, total_ticks)
+    rows.sort(key=lambda r: (r["on_tick"], r["pitch"], r["off_tick"], r["sourceIndex"]))
 
     # Validate same-pitch overlap after quantisation (would be ambiguous in the score).
     overlap = 0
@@ -280,13 +258,20 @@ def main() -> int:
         "totalTicks": total_ticks,
         "beatTimes": [round(float(x), 6) for x in beats],
         "beatPositions": structure["beatPositions"],
-        "quantization": {
+        "quantization": ({
             "onsetStepTicks": ONSET_STEP,
             "offsetStepTicks": OFFSET_STEP,
             "minDurationTicks": MIN_DURATION,
             "method": "snap to beat-relative 32nd grid; no triplets or grace handling in v1",
             "overflowNotes": 0,
-        },
+        } if guitar_mode else {
+            **piano_quant,
+            # Compatibility aliases for v1-era readers (binary base grid).
+            "onsetStepTicks": ONSET_STEP,
+            "offsetStepTicks": OFFSET_STEP,
+            "minDurationTicks": MIN_DURATION,
+            "overflowNotes": 0,
+        }),
         "handNote": ("v1.9.2 rule-DP estimate: every piano note has L or R from pitch register, "
                      "chord span and hand-movement continuity; not original-hand ground truth."
                      if not guitar_mode else "hand is unknown in P3 v1."),
@@ -310,14 +295,8 @@ def main() -> int:
             "hand stays empty because this is not a piano-hand split.")
     else:
         score_code["handAssignment"] = hand_info
-        score_code["durationRefinement"] = {
-            "version": "piano-duration-relative-v181",
-            "method": "quantise duration from snapped onset; do not snap note-off independently",
-            "gridTicks": ONSET_STEP,
-            "meanAbsErrorTicksBefore": round(sum(abs(x) for x in duration_before_ticks) / len(duration_before_ticks), 3),
-            "meanAbsErrorTicksAfter": round(sum(abs(x) for x in duration_after_ticks) / len(duration_after_ticks), 3),
-            "noteCount": len(rows),
-        }
+        score_code["durationRefinement"] = piano_quant["durationRefinement"]
+        score_code["ornaments"] = piano_quant["ornaments"]
     (folder / "60_score_code.json").write_text(
         json.dumps(score_code, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -326,25 +305,38 @@ def main() -> int:
         "id": args.id,
         "source": "20_perf_primary.json",
         "structure": "41_structure.json",
-        "params": {"ppq": PPQ, "onsetStepTicks": ONSET_STEP,
-                   "offsetStepTicks": OFFSET_STEP, "minDurationTicks": MIN_DURATION},
+        "params": ({"ppq": PPQ, "onsetStepTicks": ONSET_STEP,
+                    "offsetStepTicks": OFFSET_STEP, "minDurationTicks": MIN_DURATION}
+                   if guitar_mode else {
+                       "ppq": PPQ, "onsetStepTicks": ONSET_STEP,
+                       "offsetStepTicks": OFFSET_STEP, "minDurationTicks": MIN_DURATION,
+                       "gridMode": "adaptive-v194", "binaryOnsetStepTicks": 60,
+                       "tripletOnsetStepTicks": 80, "tripletDurationMinTicks": 80,
+                       "ornamentGraceSlotTicks": 40}),
         "pickupBeats": pickup_beats,
         "pickupTicks": pickup_ticks,
         "totalTicks": total_ticks,
         "noteCount": len(rows),
         "events": rows,
         "stats": {
-            "onsetAbsErrorTicksMean": round(sum(abs(r["on_tick"] - r["raw_on_tick"]) for r in rows) / len(rows), 2),
-            "onsetAbsErrorTicksMax": round(max(abs(r["on_tick"] - r["raw_on_tick"]) for r in rows), 2),
+            "onsetAbsErrorTicksMean": round(sum(abs(r["on_tick"] - r["raw_on_tick"]) for r in rows
+                                                   if r.get("gridKind") != "grace") / max(1, sum(1 for r in rows if r.get("gridKind") != "grace")), 2),
+            "onsetAbsErrorTicksMax": round(max([abs(r["on_tick"] - r["raw_on_tick"]) for r in rows
+                                                   if r.get("gridKind") != "grace"] or [0]), 2),
             "overlapSamePitch": overlap,
             # Guitar onset-collision policy: keep the higher-confidence
             # same-pitch note; record intentional trims/drops for audit.
             "overlapTrimmed": overlap_trimmed,
             "overlapDropped": overlap_dropped,
             **({} if guitar_mode else {
-                "durationQuantization": "relative-to-onset-v181",
-                "durationAbsErrorTicksMeanBefore": round(sum(abs(x) for x in duration_before_ticks) / len(duration_before_ticks), 3),
-                "durationAbsErrorTicksMeanAfter": round(sum(abs(x) for x in duration_after_ticks) / len(duration_after_ticks), 3),
+                "durationQuantization": "adaptive-triplet-grace-duration-v194",
+                "durationAbsErrorTicksMeanBefore": piano_quant["durationRefinement"]["meanAbsErrorTicksBefore"],
+                "durationAbsErrorTicksMeanAfter": piano_quant["durationRefinement"]["meanAbsErrorTicksAfter"],
+                "tripletBeatCount": piano_quant["tripletBeatCount"],
+                "tripletOnsetCount": piano_quant["tripletOnsetCount"],
+                "graceCount": piano_quant["graceCount"],
+                "onsetAbsErrorExcludesOrnamentSlots": True,
+                "samePitchTrimmedForGrace": piano_quant["samePitchTrimmedForGrace"],
             }),
         },
     }
@@ -353,7 +345,12 @@ def main() -> int:
 
     print(f"{args.id}: {len(rows)} notes -> PPQ {PPQ}, {score_code['measureCount']} measures, "
           f"{score_code['timeSig']}, bpm {structure['bpm']}, key {structure['key']['name']}")
-    print(f"  quantisation: onset {ONSET_STEP} ticks, offset {OFFSET_STEP}, min {MIN_DURATION}; overlaps {overlap}")
+    if guitar_mode:
+        print(f"  quantisation: onset {ONSET_STEP} ticks, offset {OFFSET_STEP}, min {MIN_DURATION}; overlaps {overlap}")
+    else:
+        print(f"  quantisation: adaptive binary {ONSET_STEP}/triplet 80 ticks; "
+              f"triplet beats {piano_quant['tripletBeatCount']}, triplet onsets {piano_quant['tripletOnsetCount']}, "
+              f"grace candidates {piano_quant['graceCount']}; overlaps {overlap}")
     print(f"  error: mean {qmap['stats']['onsetAbsErrorTicksMean']} ticks, max {qmap['stats']['onsetAbsErrorTicksMax']}")
     print(f"  wrote {folder / '60_score_code.json'}")
     print(f"  wrote {midi_paths[0].name} and {midi_paths[1].name}")
