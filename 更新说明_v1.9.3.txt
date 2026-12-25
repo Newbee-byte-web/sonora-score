@@ -1,0 +1,45 @@
+Sonora 离线钢琴便携版 v1.9.3 — 钢琴转谱基准与关键指标
+==================================================
+本版：v1.9.3 / API 0.12.3（2026-12-25，默认小更新）
+
+一、本版新增（不改模型/权重/转谱界面）
+1. 保留已有真实录音 MAESTRO 性能基准（仅本地，不随包上传）：
+   dev onset F1 0.9828 / onset+offset 0.7887；
+   test onset F1 0.9873 / onset+offset 0.9363。
+   仅3段小样本，不是通用准确率。
+2. 新增可再分发 Sonora Piano Benchmark v1：
+   3首随包 Mutopia 公版 MIDI 用随包 Salamander CC-BY 根音合成
+   干净独奏 FLAC（3.5MiB），539个参考音，逐音含
+   pitch/onset/offset/velocity/hand L/R，及tempo/3:4/拍点/
+   小节头/调性金标。dev=118、120，test=121已冻结。
+   这是干净合成数据，不是真人录音；手别是源MIDI upper/lower
+   版本分轨标签，不是演奏者真值。
+3. 文件在 eval\piano_benchmark_v1\，工具：
+   tools\piano_benchmark.py（算指标）
+   tools\run_piano_benchmark.py（跑当前流水线）
+   tools\build_piano_benchmark_data.py（重建数据）
+   tools\piano_benchmark_test.py（哈希/计数/完整性）
+   完整报告在 logs\web\PIANO_BENCHMARK_V193_REPORT.md。
+4. 首次基线（3首宏平均）：onset F1 0.9951；onset+offset 0.7909；
+   手别acc 0.9669（522/539=0.9685微平均）；tempo误差0.703%；
+   beat F1 0.9557；downbeat F1 0.4500；拍号1/3；调性3/3；
+   notation onset F1 0.9951。运行成功60.46s均值；一次BeatThis
+   卡死30分钟重试后成功，报告已记录，非通用准确率承诺。
+5. 基线结论：拍点准但3/4小节拍号/强拍弱（两首dev猜错）；
+   offset/时值明显弱于onset。下一步优先修拍号强拍与offset。
+
+二、已解压 v1.9.2 的便携版（优先小更新）
+1. 先关闭 Sonora 黑色启动窗口。
+2. 下载 Sonora-Piano-v1.9.2-to-v1.9.3-update.zip，全部解压合并到
+   原 Sonora-Piano 文件夹（与 Sonora.exe、runtime 同层）。
+3. 双击根目录“应用此更新.cmd”。它核验旧/新SHA256、备份到
+   logs\web\update_backup_v1.9.3_日期时间、替换并复核；不联网、
+   不需管理员/Python。成功后重开Sonora.exe。
+4. 重复运行会识别“已更新”。旧生成谱不自动重写；本版无界面变化。
+   还在v1.9.1及更早：先按上一版升v1.9.2，或下载v1.9.3完整包。
+
+三、新用户/换电脑
+下载完整 Sonora-Piano-v1.9.3.zip，解压后双击 Sonora.exe。
+仍自带Python/钢琴依赖/权重，无需安装/补下载，仅支持钢琴。
+下载慢可用Release的Sonora-Download-Helper-v1.9.3.zip
+（断点续传/备用HTTPS镜像/强制SHA256校验；失败不冒充成功）。

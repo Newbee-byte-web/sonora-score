@@ -8,6 +8,12 @@ Transkun + Beat This! → 量化谱面 → 卷帘 / 五线谱 / 简谱 → 保�
 
 > 当前是**本机使用版**，没有公网部署，没有 HTTPS 终止、邮件验证、找回密码或 OAuth；不要把服务直接暴露到公网。
 
+## v1.9.3 / API 0.12.3（2026-12-25，默认小更新）：钢琴基准数据与关键指标
+
+- health `version:"0.12.3"`、`SonoraApp/0.12.3`，features新增`piano_benchmark_suite`；本机械更新仅给评测/发布追踪，无界面/模型/权重变动。
+- `eval/piano_benchmark_v1/` 3首公版Mutopia MIDI本地Salamander根音合成FLAC + gold逐音hand/onset/offset/velocity/beats/downbeats/tempo/meter/key，dev2/test1冻结；原MAESTRO真实录音基准保留并今日复核。
+- `tools/piano_benchmark.py`复用mir_eval onset/offset，加入手别acc@匹配音、tempo相对误差、beat/downbeat F1(70ms)、meter/key、notation onset F1；首基线onsetF1 .9951 / onset+offset .7909 / hand acc .9669 / beatF1 .9557 / downbeatF1 .45 / meter1of3 / key3of3 / notation onsetF1 .9951。报告`logs/web/PIANO_BENCHMARK_V193_REPORT.md`。基准是合成、公版、小样本，不能称真人通用准确率。
+
 ## v1.9.2 / API 0.12.2（2026-12-24 晚，默认小更新）：自动左右手建议 + 卷帘双色 + 单手练习
 
 - **规则手别**：`tools/assign_hands.py` `rule-dp-v192`在量化音符上按onset分组束搜索（24状态），组内音高单调分L/R；代价为C4软音区、手跨度、手位移动连续性与休止衰减；全部piano音符恰有L/R，guitar仍空。不是演奏者真值/无新权重。`build_score`把`handAssignment`及每行hand写入`60_score_code.json`/qmap，经roll/pedal-roll/result/report传至页面；新页MIDI通道1右、2左。

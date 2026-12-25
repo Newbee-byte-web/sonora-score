@@ -43,8 +43,8 @@ def main() -> int:
     except Exception as exc:
         print("health request failed:", exc)
         return 2
-    check(health.get("version") == "0.12.2" and health.get("ok") is True,
-          "repaired service reports ok and version 0.12.2")
+    check(health.get("version") == "0.12.3" and health.get("ok") is True,
+          "repaired service reports ok and version 0.12.3")
     check("engine_repair" in health.get("features", []) and
           "environment_checkup" in health.get("features", []),
           "health advertises engine_repair and environment_checkup")

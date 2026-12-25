@@ -42,7 +42,7 @@ def set_range(page, selector: str, value: float) -> None:
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     health = requests.get(BRIDGE + "/api/v1/health", timeout=10).json()
-    check(health.get("version") == "0.12.2", "health is API 0.12.2 / v1.9.2")
+    check(health.get("version") == "0.12.3", "health is API 0.12.3 / v1.9.3")
     check("piano_hand_assignment" in health.get("features", []),
           "health advertises piano hand assignment")
     if not CLIP.exists():

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-25 — v1.9.3：钢琴基准数据与关键指标（API 0.12.3，默认小更新）
+
+- **范围/版本**：用户选定先做基准数据 + 关键指标；按默认小更新`v1.9.2→v1.9.3 / API0.12.2→0.12.3`，health新增`piano_benchmark_suite`；**不改模型/权重/界面流程**。
+- **复用真实录音基准**：原`eval/gold_manifest.json`（MAESTRO v3.0.0，dev2+test1，只本地、CC BY-NC-SA）与`tools/eval.py`/kpi v2.1保持；今天重跑原口径，raw结果与P1冻结基线一致：dev onset F1 0.9828 / onset+offset0.7887，test0.9873/0.9363。它没有手别/节拍金标，仍不对外传音频。
+- **新增公版合成基准** `eval/piano_benchmark_v1/`：3首随包Mutopia Public Domain MIDI（BWV Anh.118/120/121）→本地随包Salamander CC-BY根音合成FLAC（约3.5MiB，44.1k mono PCM16）；539音；`gold/*_gold.json`由源MIDI tick精确换算，逐音含pitch/onset_s/offset_s/velocity/hand与beats/downbeats/tempo/meter/key。hand来自源MIDI upper/lower版本轨（upper=R/lower=L，非真人真值）。dev={118,120}、test={121}冻结；合成干净独奏、常数速度、无踏板/rubato/噪声，无新版权素材/新权重。
+- **工具/指标**：`tools/build_piano_benchmark_data.py`确定性重建数据+声明SHA；`tools/run_piano_benchmark.py`独立`test_pianobench_v193_*`预测；`tools/piano_benchmark.py`重用mir_eval onset/onset+offset（同eval.py），新增手别acc与L/R P/R/F1@onset匹配音、tempo相对误差、beat/downbeat F1@70ms、time-signature/key exact、notation量化onset F1（60_score_code经预测beatTimes换秒对参考onset）。`tools/piano_benchmark_test.py`数据哈希/计数/split/基线完整性；`--self-test`7/7、完整性34/34、原eval self-test PASS。
+- **首次基线（3首宏平均/合规限定）**：onset F1 0.9951、onset+offset F1 0.7909、手别acc0.9669（522/539=0.9685微平均）、tempo误差0.703%、beat F1 0.9557、downbeat F1 0.4500、拍号1/3、调性3/3、notation onset F1 0.9951；成功重跑runtime72.47/28.39/80.52s均值60.46s。首次test clip BeatThis挂起至30分钟超时，单独重试/重跑成功；稳定性问题单列，不作为准确率。
+- **直接结论**：beat/tempo已经强，但两首dev的3/4被猜2/4/4/4且强拍F1低，下一优先修拍号/强拍；offset/时值明显弱于onset；三连音/装饰音未在本简单基准覆盖、暂非第一瓶颈。报告：`logs/web/PIANO_BENCHMARK_V193_REPORT.md`、`logs/web/piano_benchmark_v193.json`、`..._overall.json`。基线是参照非通用准确率/不设通过线。
 ## 2026-12-24 晚 — v1.9.2：钢琴自动左右手判断、卷帘青/粉双色与单手练习（API 0.12.2，默认小更新）
 
 - **版本**：用户要求实现左右手判断与卷帘分色；按默认规则 `v1.9.1→v1.9.2 / API0.12.1→0.12.2`，health features新增`piano_hand_assignment`，无新模型/权重。

@@ -1,0 +1,1169 @@
+{
+  "schemaVersion": "1.0",
+  "noteSource": "Mutopia Project source MIDI note_on/off and velocity",
+  "handSource": "MIDI track labels: upper -> R (right), lower -> L (left); edition reference labels",
+  "tempo_bpm": 108.000108,
+  "timeSignature": "3/4",
+  "meter": [
+    3,
+    4
+  ],
+  "key": "C minor",
+  "duration_s": 39.99996,
+  "beatInterval_s": 0.555555,
+  "beats": [
+    0.0,
+    0.555555,
+    1.11111,
+    1.666665,
+    2.22222,
+    2.777775,
+    3.33333,
+    3.888885,
+    4.44444,
+    4.999995,
+    5.55555,
+    6.111105,
+    6.66666,
+    7.222215,
+    7.77777,
+    8.333325,
+    8.88888,
+    9.444435,
+    9.99999,
+    10.555545,
+    11.1111,
+    11.666655,
+    12.22221,
+    12.777765,
+    13.33332,
+    13.888875,
+    14.44443,
+    14.999985,
+    15.55554,
+    16.111095,
+    16.66665,
+    17.222205,
+    17.77776,
+    18.333315,
+    18.88887,
+    19.444425,
+    19.99998,
+    20.555535,
+    21.11109,
+    21.666645,
+    22.2222,
+    22.777755,
+    23.33331,
+    23.888865,
+    24.44442,
+    24.999975,
+    25.55553,
+    26.111085,
+    26.66664,
+    27.222195,
+    27.77775,
+    28.333305,
+    28.88886,
+    29.444415,
+    29.99997,
+    30.555525,
+    31.11108,
+    31.666635,
+    32.22219,
+    32.777745,
+    33.3333,
+    33.888855,
+    34.44441,
+    34.999965,
+    35.55552,
+    36.111075,
+    36.66663,
+    37.222185,
+    37.77774,
+    38.333295,
+    38.88885,
+    39.444405,
+    39.99996
+  ],
+  "downbeats": [
+    0.0,
+    1.666665,
+    3.33333,
+    4.999995,
+    6.66666,
+    8.333325,
+    9.99999,
+    11.666655,
+    13.33332,
+    14.999985,
+    16.66665,
+    18.333315,
+    19.99998,
+    21.666645,
+    23.33331,
+    24.999975,
+    26.66664,
+    28.333305,
+    29.99997,
+    31.666635,
+    33.3333,
+    34.999965,
+    36.66663,
+    38.333295,
+    39.99996
+  ],
+  "noteCount": 149,
+  "handCounts": {
+    "L": 69,
+    "R": 80
+  },
+  "notes": [
+    {
+      "pitch": 48,
+      "onset_s": 0.0,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 1.11111
+    },
+    {
+      "pitch": 72,
+      "onset_s": 0.0,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 0.555555
+    },
+    {
+      "pitch": 72,
+      "onset_s": 0.555555,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 1.11111
+    },
+    {
+      "pitch": 74,
+      "onset_s": 1.11111,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 1.666665
+    },
+    {
+      "pitch": 48,
+      "onset_s": 1.666665,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 2.22222
+    },
+    {
+      "pitch": 75,
+      "onset_s": 1.666665,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 2.22222
+    },
+    {
+      "pitch": 48,
+      "onset_s": 2.22222,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 2.777775
+    },
+    {
+      "pitch": 75,
+      "onset_s": 2.22222,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 2.777775
+    },
+    {
+      "pitch": 50,
+      "onset_s": 2.777775,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 3.33333
+    },
+    {
+      "pitch": 77,
+      "onset_s": 2.777775,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 3.33333
+    },
+    {
+      "pitch": 51,
+      "onset_s": 3.33333,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 3.888885
+    },
+    {
+      "pitch": 79,
+      "onset_s": 3.33333,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 3.888885
+    },
+    {
+      "pitch": 51,
+      "onset_s": 3.888885,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 4.44444
+    },
+    {
+      "pitch": 79,
+      "onset_s": 3.888885,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 4.44444
+    },
+    {
+      "pitch": 48,
+      "onset_s": 4.44444,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 4.999995
+    },
+    {
+      "pitch": 80,
+      "onset_s": 4.44444,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 4.999995
+    },
+    {
+      "pitch": 50,
+      "onset_s": 4.999995,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 5.55555
+    },
+    {
+      "pitch": 78,
+      "onset_s": 4.999995,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 6.111105
+    },
+    {
+      "pitch": 48,
+      "onset_s": 5.55555,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 6.111105
+    },
+    {
+      "pitch": 47,
+      "onset_s": 6.111105,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 6.66666
+    },
+    {
+      "pitch": 79,
+      "onset_s": 6.111105,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 6.9444375
+    },
+    {
+      "pitch": 46,
+      "onset_s": 6.66666,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 7.77777
+    },
+    {
+      "pitch": 80,
+      "onset_s": 6.9444375,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 7.222215
+    },
+    {
+      "pitch": 77,
+      "onset_s": 7.222215,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 7.4999925
+    },
+    {
+      "pitch": 76,
+      "onset_s": 7.4999925,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 7.77777
+    },
+    {
+      "pitch": 45,
+      "onset_s": 7.77777,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 8.333325
+    },
+    {
+      "pitch": 77,
+      "onset_s": 7.77777,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 8.611102500000001
+    },
+    {
+      "pitch": 44,
+      "onset_s": 8.333325,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 9.444435
+    },
+    {
+      "pitch": 79,
+      "onset_s": 8.611102500000001,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 8.88888
+    },
+    {
+      "pitch": 75,
+      "onset_s": 8.88888,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 9.166657500000001
+    },
+    {
+      "pitch": 74,
+      "onset_s": 9.166657500000001,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 9.444435
+    },
+    {
+      "pitch": 43,
+      "onset_s": 9.444435,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 9.99999
+    },
+    {
+      "pitch": 75,
+      "onset_s": 9.444435,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 9.99999
+    },
+    {
+      "pitch": 44,
+      "onset_s": 9.99999,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 11.1111
+    },
+    {
+      "pitch": 72,
+      "onset_s": 9.99999,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 10.277767500000001
+    },
+    {
+      "pitch": 71,
+      "onset_s": 10.277767500000001,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 10.555545
+    },
+    {
+      "pitch": 72,
+      "onset_s": 10.555545,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 11.1111
+    },
+    {
+      "pitch": 41,
+      "onset_s": 11.1111,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 11.666655
+    },
+    {
+      "pitch": 74,
+      "onset_s": 11.1111,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 11.666655
+    },
+    {
+      "pitch": 43,
+      "onset_s": 11.666655,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 12.22221
+    },
+    {
+      "pitch": 67,
+      "onset_s": 11.666655,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 13.33332
+    },
+    {
+      "pitch": 55,
+      "onset_s": 12.22221,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 12.499987500000001
+    },
+    {
+      "pitch": 53,
+      "onset_s": 12.499987500000001,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 12.777765
+    },
+    {
+      "pitch": 51,
+      "onset_s": 12.777765,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 13.055542500000001
+    },
+    {
+      "pitch": 50,
+      "onset_s": 13.055542500000001,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 13.33332
+    },
+    {
+      "pitch": 48,
+      "onset_s": 13.33332,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 14.999985
+    },
+    {
+      "pitch": 67,
+      "onset_s": 13.33332,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 13.888875
+    },
+    {
+      "pitch": 52,
+      "onset_s": 13.888875,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 14.44443
+    },
+    {
+      "pitch": 67,
+      "onset_s": 13.888875,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 14.44443
+    },
+    {
+      "pitch": 53,
+      "onset_s": 14.44443,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 14.999985
+    },
+    {
+      "pitch": 68,
+      "onset_s": 14.44443,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 14.999985
+    },
+    {
+      "pitch": 55,
+      "onset_s": 14.999985,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 15.55554
+    },
+    {
+      "pitch": 70,
+      "onset_s": 14.999985,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 15.277762500000001
+    },
+    {
+      "pitch": 68,
+      "onset_s": 15.277762500000001,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 15.55554
+    },
+    {
+      "pitch": 52,
+      "onset_s": 15.55554,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 16.111095000000002
+    },
+    {
+      "pitch": 67,
+      "onset_s": 15.55554,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 15.833317500000001
+    },
+    {
+      "pitch": 68,
+      "onset_s": 15.833317500000001,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 16.111095000000002
+    },
+    {
+      "pitch": 48,
+      "onset_s": 16.111095000000002,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 16.66665
+    },
+    {
+      "pitch": 70,
+      "onset_s": 16.111095000000002,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 16.66665
+    },
+    {
+      "pitch": 52,
+      "onset_s": 16.66665,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 17.222205000000002
+    },
+    {
+      "pitch": 60,
+      "onset_s": 16.66665,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 17.222205000000002
+    },
+    {
+      "pitch": 48,
+      "onset_s": 17.222205000000002,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 17.77776
+    },
+    {
+      "pitch": 64,
+      "onset_s": 17.222205000000002,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 17.77776
+    },
+    {
+      "pitch": 52,
+      "onset_s": 17.77776,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 18.333315000000002
+    },
+    {
+      "pitch": 67,
+      "onset_s": 17.77776,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 17.962945
+    },
+    {
+      "pitch": 68,
+      "onset_s": 17.962945,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 18.148130000000002
+    },
+    {
+      "pitch": 70,
+      "onset_s": 18.148130000000002,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 18.333315000000002
+    },
+    {
+      "pitch": 53,
+      "onset_s": 18.333315000000002,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 19.166647500000003
+    },
+    {
+      "pitch": 68,
+      "onset_s": 18.333315000000002,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 18.6110925
+    },
+    {
+      "pitch": 67,
+      "onset_s": 18.6110925,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 18.88887
+    },
+    {
+      "pitch": 65,
+      "onset_s": 18.88887,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 19.99998
+    },
+    {
+      "pitch": 55,
+      "onset_s": 19.166647500000003,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 19.444425000000003
+    },
+    {
+      "pitch": 53,
+      "onset_s": 19.444425000000003,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 19.7222025
+    },
+    {
+      "pitch": 51,
+      "onset_s": 19.7222025,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 19.99998
+    },
+    {
+      "pitch": 50,
+      "onset_s": 19.99998,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 21.11109
+    },
+    {
+      "pitch": 65,
+      "onset_s": 19.99998,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 20.555535000000003
+    },
+    {
+      "pitch": 46,
+      "onset_s": 20.555535000000003,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 21.666645000000003
+    },
+    {
+      "pitch": 65,
+      "onset_s": 20.555535000000003,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 21.11109
+    },
+    {
+      "pitch": 51,
+      "onset_s": 21.11109,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 21.666645000000003
+    },
+    {
+      "pitch": 67,
+      "onset_s": 21.11109,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 21.666645000000003
+    },
+    {
+      "pitch": 53,
+      "onset_s": 21.666645000000003,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 22.2222
+    },
+    {
+      "pitch": 68,
+      "onset_s": 21.666645000000003,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 21.9444225
+    },
+    {
+      "pitch": 67,
+      "onset_s": 21.9444225,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 22.2222
+    },
+    {
+      "pitch": 50,
+      "onset_s": 22.2222,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 22.777755000000003
+    },
+    {
+      "pitch": 65,
+      "onset_s": 22.2222,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 22.499977500000004
+    },
+    {
+      "pitch": 67,
+      "onset_s": 22.499977500000004,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 22.777755000000003
+    },
+    {
+      "pitch": 48,
+      "onset_s": 22.777755000000003,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 23.33331
+    },
+    {
+      "pitch": 68,
+      "onset_s": 22.777755000000003,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 23.33331
+    },
+    {
+      "pitch": 50,
+      "onset_s": 23.33331,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 23.888865000000003
+    },
+    {
+      "pitch": 58,
+      "onset_s": 23.33331,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 23.888865000000003
+    },
+    {
+      "pitch": 46,
+      "onset_s": 23.888865000000003,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 24.44442
+    },
+    {
+      "pitch": 62,
+      "onset_s": 23.888865000000003,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 24.44442
+    },
+    {
+      "pitch": 50,
+      "onset_s": 24.44442,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 24.999975000000003
+    },
+    {
+      "pitch": 65,
+      "onset_s": 24.44442,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 24.629605
+    },
+    {
+      "pitch": 67,
+      "onset_s": 24.629605,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 24.814790000000002
+    },
+    {
+      "pitch": 68,
+      "onset_s": 24.814790000000002,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 24.999975000000003
+    },
+    {
+      "pitch": 51,
+      "onset_s": 24.999975000000003,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 25.833307500000004
+    },
+    {
+      "pitch": 67,
+      "onset_s": 24.999975000000003,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 25.277752500000002
+    },
+    {
+      "pitch": 65,
+      "onset_s": 25.277752500000002,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 25.55553
+    },
+    {
+      "pitch": 63,
+      "onset_s": 25.55553,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 26.66664
+    },
+    {
+      "pitch": 53,
+      "onset_s": 25.833307500000004,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 26.111085000000003
+    },
+    {
+      "pitch": 51,
+      "onset_s": 26.111085000000003,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 26.388862500000002
+    },
+    {
+      "pitch": 50,
+      "onset_s": 26.388862500000002,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 26.66664
+    },
+    {
+      "pitch": 48,
+      "onset_s": 26.66664,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 27.222195000000003
+    },
+    {
+      "pitch": 67,
+      "onset_s": 26.66664,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 27.222195000000003
+    },
+    {
+      "pitch": 53,
+      "onset_s": 27.222195000000003,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 27.77775
+    },
+    {
+      "pitch": 68,
+      "onset_s": 27.222195000000003,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 27.77775
+    },
+    {
+      "pitch": 51,
+      "onset_s": 27.77775,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 28.333305000000003
+    },
+    {
+      "pitch": 69,
+      "onset_s": 27.77775,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 28.333305000000003
+    },
+    {
+      "pitch": 50,
+      "onset_s": 28.333305000000003,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 28.88886
+    },
+    {
+      "pitch": 70,
+      "onset_s": 28.333305000000003,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 28.88886
+    },
+    {
+      "pitch": 55,
+      "onset_s": 28.88886,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 29.444415000000003
+    },
+    {
+      "pitch": 71,
+      "onset_s": 28.88886,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 29.444415000000003
+    },
+    {
+      "pitch": 51,
+      "onset_s": 29.444415000000003,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 29.99997
+    },
+    {
+      "pitch": 72,
+      "onset_s": 29.444415000000003,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 29.99997
+    },
+    {
+      "pitch": 50,
+      "onset_s": 29.99997,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 30.555525000000003
+    },
+    {
+      "pitch": 71,
+      "onset_s": 29.99997,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 30.555525000000003
+    },
+    {
+      "pitch": 48,
+      "onset_s": 30.555525000000003,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 31.11108
+    },
+    {
+      "pitch": 72,
+      "onset_s": 30.555525000000003,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 31.11108
+    },
+    {
+      "pitch": 47,
+      "onset_s": 31.11108,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 31.666635000000003
+    },
+    {
+      "pitch": 74,
+      "onset_s": 31.11108,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 31.666635000000003
+    },
+    {
+      "pitch": 48,
+      "onset_s": 31.666635000000003,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 32.222190000000005
+    },
+    {
+      "pitch": 75,
+      "onset_s": 31.666635000000003,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 32.222190000000005
+    },
+    {
+      "pitch": 46,
+      "onset_s": 32.222190000000005,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 32.777745
+    },
+    {
+      "pitch": 76,
+      "onset_s": 32.222190000000005,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 32.777745
+    },
+    {
+      "pitch": 45,
+      "onset_s": 32.777745,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 33.3333
+    },
+    {
+      "pitch": 77,
+      "onset_s": 32.777745,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 33.3333
+    },
+    {
+      "pitch": 47,
+      "onset_s": 33.3333,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 33.888855
+    },
+    {
+      "pitch": 74,
+      "onset_s": 33.3333,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 33.888855
+    },
+    {
+      "pitch": 48,
+      "onset_s": 33.888855,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 34.444410000000005
+    },
+    {
+      "pitch": 75,
+      "onset_s": 33.888855,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 34.444410000000005
+    },
+    {
+      "pitch": 46,
+      "onset_s": 34.444410000000005,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 34.999965
+    },
+    {
+      "pitch": 76,
+      "onset_s": 34.444410000000005,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 34.999965
+    },
+    {
+      "pitch": 45,
+      "onset_s": 34.999965,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 35.55552
+    },
+    {
+      "pitch": 77,
+      "onset_s": 34.999965,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 35.55552
+    },
+    {
+      "pitch": 44,
+      "onset_s": 35.55552,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 36.11107500000001
+    },
+    {
+      "pitch": 78,
+      "onset_s": 35.55552,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 36.11107500000001
+    },
+    {
+      "pitch": 43,
+      "onset_s": 36.11107500000001,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 36.666630000000005
+    },
+    {
+      "pitch": 79,
+      "onset_s": 36.11107500000001,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 36.666630000000005
+    },
+    {
+      "pitch": 51,
+      "onset_s": 36.666630000000005,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 37.222185
+    },
+    {
+      "pitch": 67,
+      "onset_s": 36.666630000000005,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 37.222185
+    },
+    {
+      "pitch": 53,
+      "onset_s": 37.222185,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 37.77774
+    },
+    {
+      "pitch": 77,
+      "onset_s": 37.222185,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 37.4999625
+    },
+    {
+      "pitch": 75,
+      "onset_s": 37.4999625,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 37.77774
+    },
+    {
+      "pitch": 55,
+      "onset_s": 37.77774,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 38.33329500000001
+    },
+    {
+      "pitch": 74,
+      "onset_s": 37.77774,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 38.0555175
+    },
+    {
+      "pitch": 75,
+      "onset_s": 38.0555175,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 38.33329500000001
+    },
+    {
+      "pitch": 48,
+      "onset_s": 38.33329500000001,
+      "velocity": 90,
+      "hand": "L",
+      "offset_s": 39.99996
+    },
+    {
+      "pitch": 72,
+      "onset_s": 38.33329500000001,
+      "velocity": 90,
+      "hand": "R",
+      "offset_s": 39.99996
+    }
+  ],
+  "license": "MIDI/music: Mutopia Project Public Domain; rendered samples: Salamander CC BY 3.0",
+  "synthetic": true,
+  "note": "Synthesized from the score MIDI with bundled Salamander roots. Not a human recording; edition hand labels, not original performer ground truth."
+}

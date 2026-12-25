@@ -1,0 +1,118 @@
+{
+  "schemaVersion": "1.0",
+  "name": "Sonora Piano Benchmark v1",
+  "created": "2026-12-25",
+  "kind": "redistributable_synthetic_piano",
+  "purpose": "Performance note metrics + hand-label accuracy + beat/tempo/meter/key metrics on public-domain MIDI rendered with bundled CC-BY piano samples.",
+  "license": "Mutopia MIDI: Public Domain; rendering samples: Salamander CC BY 3.0 (attribution retained in bundle).",
+  "splits": {
+    "dev": [
+      "mutopia_bwv_anh118",
+      "mutopia_bwv_anh120"
+    ],
+    "test": [
+      "mutopia_bwv_anh121"
+    ]
+  },
+  "splitsFrozenNote": "Dataset v1 designed 2026-12-25; tune on dev only, test is held for acceptance. All clips are synthetic clean piano, not general recordings.",
+  "metrics": [
+    "note onset P/R/F1 (50 ms, one-to-one)",
+    "onset+offset P/R/F1",
+    "hand accuracy@onset-matched notes and per-hand P/R/F1 (gold = upper/lower edition tracks)",
+    "tempo relative error",
+    "beat F1 (70ms)",
+    "downbeat F1 (70ms)",
+    "time-signature exact match",
+    "key exact match",
+    "notation-quantized onset F1"
+  ],
+  "items": [
+    {
+      "id": "mutopia_bwv_anh118",
+      "midi": "web/assets/public-scores/bach-bwv-anh118.midi",
+      "pdf": "web/assets/public-scores/bach-bwv-anh118.pdf",
+      "title": "Minuet in B-flat major",
+      "shortTitle": "小步舞曲 · 降B大调（BWV Anh. 118）",
+      "composer": "J. S. Bach (Mutopia attribution)",
+      "catalog": "BWV Anh. 118",
+      "mutopiaId": 1014,
+      "key": "B-flat major",
+      "split": "dev",
+      "audio": "audio/mutopia_bwv_anh118.flac",
+      "audioBytes": 1545411,
+      "audioSha256": "125188404f121ab42336e096ea429a2708712cd84acc7f81ad64e7e9e7415d9d",
+      "audioDurationSeconds": 78.0,
+      "sampleRate": 44100,
+      "channels": 1,
+      "gold": "gold/mutopia_bwv_anh118_gold.json",
+      "goldSha256": "df0fcd39230babb8a4fe46dc81a5117d45a0715156bbe35123433029d0eb5324",
+      "goldNoteCount": 225,
+      "goldHandCounts": {
+        "L": 123,
+        "R": 102
+      },
+      "category": "synthetic_clean_piano",
+      "license": "Public Domain (Mutopia MIDI); CC-BY 3.0 Salamander samples",
+      "sourcePage": "https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1014",
+      "sourceMidiSha256": "6b4c28b80a5a4ce6119468a75a020ad94ea4de227f62d175bd626b4e32307f07"
+    },
+    {
+      "id": "mutopia_bwv_anh120",
+      "midi": "web/assets/public-scores/bach-bwv-anh120.midi",
+      "pdf": "web/assets/public-scores/bach-bwv-anh120.pdf",
+      "title": "Minuet in A minor",
+      "shortTitle": "小步舞曲 · A小调（BWV Anh. 120）",
+      "composer": "J. S. Bach (Mutopia attribution)",
+      "catalog": "BWV Anh. 120",
+      "mutopiaId": 1612,
+      "key": "A minor",
+      "split": "dev",
+      "audio": "audio/mutopia_bwv_anh120.flac",
+      "audioBytes": 1299917,
+      "audioSha256": "87da26c9255bdcdcc64c95f4a748c6949d310641d3516833b984b7e0d4e2ddb1",
+      "audioDurationSeconds": 63.75,
+      "sampleRate": 44100,
+      "channels": 1,
+      "gold": "gold/mutopia_bwv_anh120_gold.json",
+      "goldSha256": "953e54a8615e78b5ea0b0cb0b4fb197cad1d761b3d28c4ec143466a8017180a5",
+      "goldNoteCount": 165,
+      "goldHandCounts": {
+        "L": 81,
+        "R": 84
+      },
+      "category": "synthetic_clean_piano",
+      "license": "Public Domain (Mutopia MIDI); CC-BY 3.0 Salamander samples",
+      "sourcePage": "https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1612",
+      "sourceMidiSha256": "0946fa8ab89a3340e53edacb213bbc3e21e45522057b062614ccdfc8e99ffc66"
+    },
+    {
+      "id": "mutopia_bwv_anh121",
+      "midi": "web/assets/public-scores/bach-bwv-anh121.midi",
+      "pdf": "web/assets/public-scores/bach-bwv-anh121.pdf",
+      "title": "Minuet in C minor",
+      "shortTitle": "小步舞曲 · C小调（BWV Anh. 121）",
+      "composer": "J. S. Bach (Mutopia attribution)",
+      "catalog": "BWV Anh. 121",
+      "mutopiaId": 1613,
+      "key": "C minor",
+      "split": "test",
+      "audio": "audio/mutopia_bwv_anh121.flac",
+      "audioBytes": 841922,
+      "audioSha256": "50e8d2ec3149c981f58ebe8941ea5fa13b6a08e62d68f8e0b418244237f1551a",
+      "audioDurationSeconds": 40.0,
+      "sampleRate": 44100,
+      "channels": 1,
+      "gold": "gold/mutopia_bwv_anh121_gold.json",
+      "goldSha256": "f7e69347f44507c8f271457dbec26ba08c536a3650dd297d6e86c7d9112a45d2",
+      "goldNoteCount": 149,
+      "goldHandCounts": {
+        "L": 69,
+        "R": 80
+      },
+      "category": "synthetic_clean_piano",
+      "license": "Public Domain (Mutopia MIDI); CC-BY 3.0 Salamander samples",
+      "sourcePage": "https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1613",
+      "sourceMidiSha256": "197d23ad4db1d3d6bb1963d3898e1cb0a4419d8078fbd34f9e9a1210357f1485"
+    }
+  ]
+}

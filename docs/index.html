@@ -31,7 +31,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="pulse"></span> LOCAL-FIRST MUSIC TRANSCRIPTION STUDIO</p>
         <h1>把一段音乐，<br><span class="grad">变成能跟弹的谱。</span></h1>
-        <p class="lede">Sonora 声谱是一套在本机运行的音乐转谱工作台。已实现钢琴/吉他独立工作区、最长10分钟钢琴、可选区间转谱、公版曲库和“离线钢琴便携版”。<b>最新 v1.9.2：钢琴自动判断左右手——卷帘左手青绿色、右手粉红色，图例显示手别数量，并可切换双手/左手/右手练习；这是规则估算建议，不是演奏者真实手别。</b>它更适合<b>较纯净的钢琴或吉他录音</b>。</p>
+        <p class="lede">Sonora 声谱是一套在本机运行的音乐转谱工作台。已实现钢琴/吉他独立工作区、最长10分钟钢琴、可选区间转谱、公版曲库和“离线钢琴便携版”。<b>最新 v1.9.3：新增公开钢琴基准v1（539个公版合成音，逐音手别/节拍/调性金标）与onset/offset/手别/强拍/量化关键指标；保留v1.9.2自动左右手、卷帘青绿/粉红分色和单手练习。</b>它更适合<b>较纯净的钢琴或吉他录音</b>。</p>
         <div class="actions">
           <a class="btn primary" href="https://github.com/Newbee-byte-web/sonora-score/releases/latest">下载发布包 <span>↓</span></a>
           <a class="btn ghost" href="https://github.com/Newbee-byte-web/sonora-score">查看源码 <span>↗</span></a>
@@ -75,7 +75,7 @@
         <p>不是只有“上传一个文件”。从试听、识别、量化、五线谱到练习页，每一步都有真实输出。</p>
       </div>
       <div class="feature-grid">
-        <article class="feature"><span class="f-icon">⇩</span><h3>v1.9.2 · 自动左右手 + 卷帘双色 + 单手练习</h3><p><b>离线钢琴便携版已内置 Python 运行时、钢琴依赖、Transkun 与 Beat This! 权重。</b>每个钢琴音自动估算左手/右手：卷帘青绿色=L、粉红色=R，顶部图例有手数并解锁单手练习，过滤卷帘/键盘/声音；五线谱与简谱保留完整参考。手别算法不使用新权重、不冒充原演奏者真值。保留区间转谱、3首Mutopia公版曲谱、校验下载助手与断点续传。便携包仍明确只含钢琴；完整源码保留吉他。</p><span class="f-tag">OFFLINE PIANO PORTABLE</span></article>
+        <article class="feature"><span class="f-icon">⇩</span><h3>v1.9.2 · 自动左右手 + 卷帘双色 + 单手练习</h3><p><b>离线钢琴便携版已内置 Python 运行时、钢琴依赖、Transkun 与 Beat This! 权重。</b>每个钢琴音自动估算左手/右手：卷帘青绿色=L、粉红色=R，顶部图例有手数并解锁单手练习，过滤卷帘/键盘/声音；五线谱与简谱保留完整参考。手别算法不使用新权重、不冒充原演奏者真值。保留区间转谱、3首Mutopia公版曲谱、校验下载助手与断点续传。便携包仍明确只含钢琴；完整源码保留吉他。</p><span class="f-tag">PIANO BENCHMARK v1.9.3 · OFFLINE PIANO PORTABLE</span></article>
         <article class="feature"><span class="f-icon">♪</span><h3>v1.8.1 · 钢琴更耐用、更好看</h3><p><b>10分钟（600秒）钢琴音频上限</b>，修复长曲在五线谱构建阶段失败的字体缓存问题，并实测597.8秒音频全流程。试听不再在结束时提前60ms淡出，导出MIDI采用实际/踏板卷帘的演奏时长；钢琴卷帘改为真圆弧圆角、柔光当前音、更清楚的车道与半秒网格。没有新增权重或依赖。</p><span class="f-tag">PIANO POLISH · PATCH</span></article>
         <article class="feature"><span class="f-icon">◉</span><h3>真实转谱流水线</h3><p>Transkun / Basic Pitch → Beat This! 节拍 → PPQ 480 量化 → 五线谱 → MIDI → 单文件跟弹页。引擎页报告双模式就绪与缓存；完成谱还带结构化转谱报告，拍号近似/拍位回退会明确 warning。</p><span class="f-tag">END-TO-END</span></article>
         <article class="feature"><span class="f-icon">⌁</span><h3>三板块 · 两个独立工作区</h3><p>工作台先显示钢琴转谱、吉他转谱、敬请期待。前两者各有固定模式，不再共用同一张上传卡或模式单选：无跨类型重转，不共享任务/草稿/最近谱面的视图，可分别筛选谱库。钢琴有原创大钢琴示例；吉他新增原声吉他原创指弹示例。干净吉他（六轨能量吉他≥97%）用官方 SynthTab 直接预测六弦/品位；含其它乐器的混音仍走保守回退，可能不准。</p><span class="f-tag">SEPARATE WORKSPACES</span></article>
@@ -106,10 +106,10 @@
     </section>
 
     <section id="start" class="wrap section">
-      <div class="section-head compact"><div><p class="eyebrow">GET STARTED</p><h2>四步，开弹。</h2></div><p>选区间 → 转谱 → 看左右手颜色/单手跟弹；已装v1.9.1先打小补丁。</p></div>
+      <div class="section-head compact"><div><p class="eyebrow">GET STARTED</p><h2>四步，开弹。</h2></div><p>选区间 → 转谱 → 看左右手颜色/单手跟弹；已装v1.9.2先打小补丁。</p></div>
       <div class="steps">
-<article class="step"><span class="step-n">01</span><h3>新手下载便携包并解压</h3><p>从 <a href="https://github.com/Newbee-byte-web/sonora-score/releases/latest">Releases</a> 取 <code>Sonora-Piano-v1.9.2.zip</code>（新用户）或 <code>Sonora-Piano-v1.9.1-to-v1.9.2-update.zip</code>（已解压v1.9.1的人，仅本次变化）。GitHub慢时用Release里的校验下载助手；每个来源都必须匹配内置SHA256。无需Python、安装器或补下载。需要吉他/开发才取完整源码包。</p></article>
-        <article class="step"><span class="step-n">02</span><h3>解压 / 小更新</h3><p>完整新装：把ZIP完整解压，例如 <code>D:\Sonora-Piano</code>。已解压v1.9.1：先关闭黑色启动窗口，把update小ZIP全部解压合并到原目录（与Sonora.exe同层），双击 <code>应用此更新.cmd</code>；它核对旧/新SHA256、备份并替换，不重下1GB、不联网、不需管理员。旧v1.9.0可先按上一版升v1.9.1或直接用完整包。</p></article>
+<article class="step"><span class="step-n">01</span><h3>新手下载便携包并解压</h3><p>从 <a href="https://github.com/Newbee-byte-web/sonora-score/releases/latest">Releases</a> 取 <code>Sonora-Piano-v1.9.3.zip</code>（新用户）或 <code>Sonora-Piano-v1.9.2-to-v1.9.3-update.zip</code>（已解压v1.9.2的人，仅本次变化）。GitHub慢时用Release里的校验下载助手；每个来源都必须匹配内置SHA256。无需Python、安装器或补下载。需要吉他/开发才取完整源码包。</p></article>
+        <article class="step"><span class="step-n">02</span><h3>解压 / 小更新</h3><p>完整新装：把ZIP完整解压，例如 <code>D:\Sonora-Piano</code>。已解压v1.9.2：先关闭黑色启动窗口，把update小ZIP全部解压合并到原目录（与Sonora.exe同层），双击 <code>应用此更新.cmd</code>；它核对旧/新SHA256、备份并替换，不重下1GB、不联网、不需管理员。旧v1.9.1及更早可先按上一版升v1.9.2或直接用完整包。</p></article>
         <article class="step"><span class="step-n">03</span><h3>双击 Sonora.exe</h3><p>自动启动本机服务并打开钢琴工作区，无需连接引擎、体检或补权重。保持黑色启动窗口打开；关闭它即停止服务。完整源码版仍可按旧安装器准备Python环境并使用吉他能力。</p></article>
         <article class="step"><span class="step-n">04</span><h3>选区间 → 转谱 → 看颜色/单手跟弹</h3><p>用演示账号或自己注册。导入钢琴音频后拖起点/终点滑块，例如只选00:03–00:08这5秒；点开始转谱，结果只对应这段。打开新生成的跟弹页：左手音符是青绿色、右手是粉红色，图例显示手数；点“左手/右手”可只听/只看那一手。手别是自动建议，不是原演奏者的真实指法。谱库仍有3首Mutopia公版原谱与原始MIDI。</p></article>
       </div>

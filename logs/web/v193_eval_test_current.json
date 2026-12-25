@@ -1,0 +1,49 @@
+{
+  "schemaVersion": "2.1",
+  "generated_at": "2026-12-25T03:37:56+00:00",
+  "split": "test",
+  "kpi_version": "2.1",
+  "manifest": "eval\\gold_manifest.json",
+  "items": [
+    {
+      "n_ref": 795,
+      "n_pred": 775,
+      "n_match_onset": 775,
+      "n_match_onset_offset": 735,
+      "onset": {
+        "precision": 1.0,
+        "recall": 0.9748427672955975,
+        "f1": 0.9872611464968153
+      },
+      "onset_offset": {
+        "precision": 0.9483870967741935,
+        "recall": 0.9245283018867925,
+        "f1": 0.9363057324840764
+      },
+      "id": "maestro_test_scarlatti",
+      "split": "test",
+      "category": "clean_solo",
+      "title": "Sonata K. 525"
+    }
+  ],
+  "skipped": [],
+  "summary": {
+    "n_items": 1,
+    "n_ref_total": 795,
+    "n_pred_total": 775,
+    "macro": {
+      "onset": {
+        "precision": 1.0,
+        "recall": 0.9748427672955975,
+        "f1": 0.9872611464968153
+      },
+      "onset_offset": {
+        "precision": 0.9483870967741935,
+        "recall": 0.9245283018867925,
+        "f1": 0.9363057324840764
+      }
+    },
+    "ci95": null,
+    "ci_method": null
+  }
+}

@@ -1,0 +1,259 @@
+{
+  "schemaVersion": "1.0",
+  "generatedAt": "2026-12-25",
+  "pipeline": "v1.9.3 / API 0.12.3",
+  "versionNote": "default small update from v1.9.2/API0.12.2 to v1.9.3/API0.12.3; no model/weight changes",
+  "layers": {
+    "maestro_existing_real_recordings": {
+      "scope": "Existing P1 benchmark; performance note gold only; real MAESTRO recordings; local-use only (CC BY-NC-SA), not redistributable",
+      "sourceManifest": "eval/gold_manifest.json",
+      "reports": {
+        "dev": "logs/web/v193_eval_dev_current.json",
+        "test": "logs/web/v193_eval_test_current.json"
+      },
+      "clips": {
+        "dev": 2,
+        "test": 1
+      },
+      "metrics": {
+        "dev": {
+          "n_ref": 1265,
+          "n_pred": 1230,
+          "onset": {
+            "precision": 0.9967453149456407,
+            "recall": 0.9692171361150272,
+            "f1": 0.9827759036144579
+          },
+          "onset_offset": {
+            "precision": 0.8000708574812809,
+            "recall": 0.7776619571847097,
+            "f1": 0.78869718875502
+          }
+        },
+        "test": {
+          "n_ref": 795,
+          "n_pred": 775,
+          "onset": {
+            "precision": 1.0,
+            "recall": 0.9748427672955975,
+            "f1": 0.9872611464968153
+          },
+          "onset_offset": {
+            "precision": 0.9483870967741935,
+            "recall": 0.9245283018867925,
+            "f1": 0.9363057324840764
+          }
+        }
+      },
+      "note": "No hand/beat/key gold for MAESTRO in this pilot; raw predictions rerun 2026-12-25 reproduce P1 zero-hand version baseline."
+    },
+    "mutopia_synthetic_public_v1": {
+      "scope": "Performance note metrics + hand-label accuracy + beat/tempo/meter/key metrics on public-domain MIDI rendered with bundled CC-BY piano samples.",
+      "manifest": "eval/piano_benchmark_v1/manifest.json",
+      "report": "logs/web/piano_benchmark_v193.json",
+      "markdown": "logs/web/piano_benchmark_v193.md",
+      "clips": 3,
+      "notes": 539,
+      "hand_labels": {
+        "L": 273,
+        "R": 266
+      },
+      "summary": {
+        "n_clips": 3,
+        "onset_precision": 0.9903504705717094,
+        "onset_recall": 1.0,
+        "onset_f1": 0.9951430714951393,
+        "onset_offset_f1": 0.7909429648560082,
+        "hand_accuracy": 0.9669437100309585,
+        "tempo_relative_error": 0.007029651666335966,
+        "beat_f1": 0.9557467011962019,
+        "downbeat_f1": 0.4500281202682241,
+        "time_signature_match_rate": 0.3333333333333333,
+        "key_match_rate": 1.0,
+        "notation_onset_f1": 0.9951430714951394,
+        "runtime_seconds": 60.46
+      },
+      "bySplit": {
+        "dev": {
+          "n_clips": 2,
+          "onset_precision": 0.9888590391908976,
+          "onset_recall": 1.0,
+          "onset_f1": 0.9943868480453846,
+          "onset_offset_f1": 0.8419328419328419,
+          "hand_accuracy": 0.9638383838383838,
+          "tempo_relative_error": 0.006562499999999982,
+          "beat_f1": 0.9850906400295968,
+          "downbeat_f1": 0.348955223880597,
+          "time_signature_match_rate": 0.0,
+          "key_match_rate": 1.0,
+          "notation_onset_f1": 0.9943868480453846,
+          "runtime_seconds": 50.43
+        },
+        "test": {
+          "n_clips": 1,
+          "onset_precision": 0.9933333333333333,
+          "onset_recall": 1.0,
+          "onset_f1": 0.9966555183946488,
+          "onset_offset_f1": 0.688963210702341,
+          "hand_accuracy": 0.9731543624161074,
+          "tempo_relative_error": 0.007963954999007934,
+          "beat_f1": 0.8970588235294118,
+          "downbeat_f1": 0.6521739130434783,
+          "time_signature_match_rate": 1.0,
+          "key_match_rate": 1.0,
+          "notation_onset_f1": 0.9966555183946488,
+          "runtime_seconds": 80.52
+        }
+      },
+      "perClip": [
+        {
+          "id": "mutopia_bwv_anh118",
+          "split": "dev",
+          "n_ref": 225,
+          "n_pred": 226,
+          "performance": {
+            "n_ref": 225,
+            "n_pred": 226,
+            "n_match_onset": 225,
+            "n_match_onset_offset": 205,
+            "onset": {
+              "precision": 0.995575221238938,
+              "recall": 1.0,
+              "f1": 0.9977827050997783
+            },
+            "onset_offset": {
+              "precision": 0.9070796460176991,
+              "recall": 0.9111111111111111,
+              "f1": 0.9090909090909091
+            }
+          },
+          "hand_accuracy": 0.9822222222222222,
+          "hand_correct": 221,
+          "hand_evaluated": 225,
+          "tempo_relative_error": 0.0,
+          "beat_f1": 0.9937106918238994,
+          "downbeat_f1": 0.417910447761194,
+          "predicted_meter": "2/4",
+          "predicted_key": "B- major",
+          "notation_onset_f1": 0.9977827050997783,
+          "runtimeSeconds": 72.47
+        },
+        {
+          "id": "mutopia_bwv_anh120",
+          "split": "dev",
+          "n_ref": 165,
+          "n_pred": 168,
+          "performance": {
+            "n_ref": 165,
+            "n_pred": 168,
+            "n_match_onset": 165,
+            "n_match_onset_offset": 129,
+            "onset": {
+              "precision": 0.9821428571428571,
+              "recall": 1.0,
+              "f1": 0.9909909909909909
+            },
+            "onset_offset": {
+              "precision": 0.7678571428571429,
+              "recall": 0.7818181818181819,
+              "f1": 0.7747747747747747
+            }
+          },
+          "hand_accuracy": 0.9454545454545454,
+          "hand_correct": 156,
+          "hand_evaluated": 165,
+          "tempo_relative_error": 0.013124999999999965,
+          "beat_f1": 0.9764705882352942,
+          "downbeat_f1": 0.28,
+          "predicted_meter": "4/4",
+          "predicted_key": "A minor",
+          "notation_onset_f1": 0.990990990990991,
+          "runtimeSeconds": 28.39
+        },
+        {
+          "id": "mutopia_bwv_anh121",
+          "split": "test",
+          "n_ref": 149,
+          "n_pred": 150,
+          "performance": {
+            "n_ref": 149,
+            "n_pred": 150,
+            "n_match_onset": 149,
+            "n_match_onset_offset": 103,
+            "onset": {
+              "precision": 0.9933333333333333,
+              "recall": 1.0,
+              "f1": 0.9966555183946488
+            },
+            "onset_offset": {
+              "precision": 0.6866666666666666,
+              "recall": 0.6912751677852349,
+              "f1": 0.688963210702341
+            }
+          },
+          "hand_accuracy": 0.9731543624161074,
+          "hand_correct": 145,
+          "hand_evaluated": 149,
+          "tempo_relative_error": 0.007963954999007934,
+          "beat_f1": 0.8970588235294118,
+          "downbeat_f1": 0.6521739130434783,
+          "predicted_meter": "3/4",
+          "predicted_key": "C minor",
+          "notation_onset_f1": 0.9966555183946488,
+          "runtimeSeconds": 80.52
+        }
+      ],
+      "hand_micro_accuracy": 0.9684601113172542,
+      "hand_correct": 522,
+      "hand_evaluated": 539,
+      "runtime_note": "Mean over completed reruns = 60.46 s. Initial test clip 121 Beat This! invocation hung until 30-minute timeout; manual retry succeeded and final prediction completed (80.52 s runtime). Reliability observation, not counted as accuracy."
+    }
+  },
+  "findings": [
+    {
+      "rank": 1,
+      "metric": "downbeat/meter",
+      "baseline": "downbeat F1 macro 0.4500; meter 1/3 correct (118 predicted2/4,120 predicted4/4,121 predicted3/4)",
+      "interpretation": "Beat tracking and tempo are strong, but measure grouping/phase is weak on these 3/4 minuets. Highest priority next for notation usability."
+    },
+    {
+      "rank": 2,
+      "metric": "offset/duration",
+      "baseline": "synthetic onset+offset F1 0.7909 vs onset F1 0.9951; MAESTRO dev 0.7887 vs onset 0.9828",
+      "interpretation": "Note onset is strong; durations/pedal/release are much weaker and should be optimized next."
+    },
+    {
+      "rank": 3,
+      "metric": "hand",
+      "baseline": "macro accuracy 0.96694; micro522/539=0.96846; per clip 0.9822/0.9455/0.9732",
+      "interpretation": "Promising on clean synthetic edition labels but not proof of general hand accuracy; clip120 underassigns left (72±pred vs gold81)."
+    },
+    {
+      "rank": 4,
+      "metric": "notation quantized onset",
+      "baseline": "onset F1 0.99514",
+      "interpretation": "Fixed32nd grid preserved onsets at50ms tolerance in these constant-tempo simple pieces; does not validate triplet/grace or semantic notation."
+    },
+    {
+      "rank": 5,
+      "metric": "runtime/reliability",
+      "baseline": "successful runs 72.47s,28.39s,80.52s; mean60.46s; one transient Beat This hang required retry",
+      "interpretation": "Do not ignore random beat worker hangs; handle retry/health separately."
+    }
+  ],
+  "limitations": [
+    "Synthetic benchmark =3 public-domain MIDI rendered with Salamander samples, clean solo, no pedal/rubato/noise; small and not real performer accuracy.",
+    "Gold hand=upper/lower edition track labels, not original performer ground truth.",
+    "No semantic notation/MusicXML gold; notation onset only.",
+    "MAESTRO is non-redistributable local real-recording performance-note benchmark; no MAESTRO hand/rhythm gold evaluated here.",
+    "Thresholds intentionally not set from3 clips; baseline reference only."
+  ],
+  "artifacts": {
+    "datasetManifest": "eval/piano_benchmark_v1/manifest.json",
+    "datasetReadme": "eval/piano_benchmark_v1/README.md",
+    "metricTool": "tools/piano_benchmark.py",
+    "runner": "tools/run_piano_benchmark.py",
+    "datasetBuilder": "tools/build_piano_benchmark_data.py",
+    "integrityTest": "tools/piano_benchmark_test.py"
+  }
+}

@@ -1,0 +1,65 @@
+schema_version: "2.1"
+updated: "2026-12-25"
+status: "P1 real MAESTRO performance baseline retained; v1.9.3 adds a redistributable synthetic benchmark with note/hand/beat/meter/key/notation-onset metrics; thresholds still not set"
+
+data:
+  categories: [clean_solo, synth, mixed, non_piano]
+  splits: [dev, test]
+  rule: "Tune on dev only. test is frozen and is run only for milestone acceptance."
+
+metrics:
+  onset_f1:
+    description: "pitch is the same semitone and |onset_pred - onset_ref| <= 50 ms; offsets are ignored"
+    onset_tolerance_s: 0.05
+    pitch_tolerance_cents: 50.0
+    offset_ratio: null
+    offset_min_tolerance_s: 0.05
+  onset_offset_f1:
+    description: "onset_f1 plus |offset_pred - offset_ref| <= max(50 ms, 20% of the reference duration)"
+    onset_tolerance_s: 0.05
+    pitch_tolerance_cents: 50.0
+    offset_ratio: 0.2
+    offset_min_tolerance_s: 0.05
+
+implementation:
+  library: "mir_eval"
+  function: "mir_eval.transcription.precision_recall_f1_overlap"
+  matching: "one-to-one maximum matching (mir_eval); no custom greedy matcher"
+  pitch_unit: "MIDI number converted to Hz with mir_eval.util.midi_to_hz"
+  note: "pitch_tolerance 50 cents accepts a quarter tone; integer MIDI outputs differ by 100 cents, so only the same semitone matches"
+  gold_offset_convention: "MAESTRO MIDI note-off times as-is; sustain-pedal extension is NOT applied in the P1 pilot"
+
+reporting:
+  required: [precision, recall, f1]
+  per_track: true
+  aggregate: macro_mean
+  include_split: true
+  include_note_counts: true
+  confidence_interval: "clip-level bootstrap 95% when >= 2 evaluated clips"
+  bootstrap_resamples: 1000
+  random_seed: 0
+
+targets:
+  clean_solo: null
+  synth: null
+  mixed: null
+  note: "Fill after the P1 baseline. Never use literature numbers as our own results."
+
+piano_v193_benchmark:
+  dataset: "eval/piano_benchmark_v1/manifest.json"
+  report: "logs/web/piano_benchmark_v193.json"
+  overall_report: "logs/web/PIANO_BENCHMARK_V193_REPORT.md"
+  real_recordings_note: "P1 MAESTRO dev2/test1 remains local-only performance-note gold; no hand/rhythm gold there. Do not mix its numbers with the synthetic set."
+  synthetic_scope: "3 Mutopia public-domain MIDI rendered locally with bundled Salamander CC-BY samples; clean solo, constant tempo, no pedal/rubato/noise. Not general real-recording accuracy."
+  splits: {dev: [mutopia_bwv_anh118, mutopia_bwv_anh120], test: [mutopia_bwv_anh121]}
+  metrics:
+    hand_accuracy: "pred L/R == source upper/lower label on one-to-one onset-matched notes only; also report coverage and per-hand P/R/F1"
+    tempo_relative_error: "abs(predicted_bpm - ref_bpm) / ref_bpm"
+    beat_f1_70ms: "one-to-one event match, absolute tolerance 70ms; reference beatTimes from source MIDI"
+    downbeat_f1_70ms: "same on measure-head downbeats"
+    time_signature_match: "exact 3/4 vs predicted; small sample classification, not general accuracy"
+    key_match: "normalized music21 key name (B- major == B-flat major)"
+    notation_onset_f1: "final 60_score_code onset mapped to seconds via predicted beatTimes, ±50ms same-pitch match against reference MIDI onset; not MusicXML semantics"
+  baseline_2026_12_25: {onset_f1: 0.9951430714951393, onset_offset_f1: 0.7909429648560082, hand_accuracy_macro: 0.9669437100309585, beat_f1: 0.9557467011962019, downbeat_f1: 0.4500281202682241, time_signature_match_rate: 0.3333333333333333, key_match_rate: 1.0, notation_onset_f1: 0.9951430714951393}
+  thresholds: null
+  threshold_note: "Baseline reference only. Only 3 synthetic clips; do not set universal pass/fail targets or claim general accuracy. Tune on dev; test held for acceptance."
